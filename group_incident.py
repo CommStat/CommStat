@@ -26,7 +26,7 @@ from constants import (
     COLOR_BTN_GREEN, COLOR_BTN_BLUE, COLOR_BTN_CYAN, COLOR_BTN_HELP, COLOR_BTN_RED,
     RIG_FREQ_DELAY_MS,
 )
-from theme import color as _c, recolor_html
+from theme import color as _c
 from db_utils import db_connect
 from id_utils import generate_time_based_id
 from statrep import STATUS_EVENT, STATUS_ATTACK, make_uppercase
@@ -611,7 +611,7 @@ class GroupIncidentDialog(RigDialogMixin, QDialog):
 
     def _on_help_clicked(self) -> None:
         """Show a styled help dialog explaining Events, Attacks, and how pinning works."""
-        show_help_dialog(self, "Group Incident Help", recolor_html(_HELP_HTML), width=470)
+        show_help_dialog(self, "Group Incident Help", _HELP_HTML, width=470)
 
     def _validate(self, enforce_min: bool = True) -> bool:
         """Validate all form fields. Returns True if valid.

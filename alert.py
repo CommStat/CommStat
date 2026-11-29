@@ -25,7 +25,7 @@ from constants import (
     COMMSRVR_URL,
     COLOR_BTN_BLUE, COLOR_BTN_CYAN, COLOR_BTN_RED, COLOR_BTN_HELP,
 )
-from theme import color as _c, recolor_html
+from theme import color as _c
 from db_utils import db_connect
 from id_utils import generate_time_based_id
 from transmit_base import RigDialogMixin
@@ -291,7 +291,7 @@ class AlertDialog(RigDialogMixin, QDialog):
         body.addLayout(btn_row)
 
     def _on_help_clicked(self) -> None:
-        show_help_dialog(self, "Alert Help", recolor_html(_HELP_HTML), width=470, height=440)
+        show_help_dialog(self, "Alert Help", _HELP_HTML, width=470, height=440)
 
     # =========================================================================
     # Config / DB

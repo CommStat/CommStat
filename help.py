@@ -16,15 +16,16 @@ from PyQt5 import QtWidgets
 from PyQt5.QtCore import Qt, QUrl
 
 from constants import DEFAULT_COLORS, COLOR_BTN_CLOSE, TELEGRAM_INVITE_URL
+from theme import color as _c
 from ui_helpers import (
     make_button, make_title_strip, apply_standard_dialog_chrome, show_help_dialog, open_external_url,
 )
 
 
-_PROG_BG  = DEFAULT_COLORS.get("program_background", "#000000")
-_PROG_FG  = DEFAULT_COLORS.get("program_foreground", "#FFFFFF")
-_PANEL_BG = DEFAULT_COLORS.get("module_background",  "#FFFFFF")
-_PANEL_FG = DEFAULT_COLORS.get("module_foreground",  "#000000")
+_PROG_BG  = _c("program_background")
+_PROG_FG  = _c("program_foreground")
+_PANEL_BG = _c("module_background")
+_PANEL_FG = _c("module_foreground")
 
 
 # ── Menu bar ▸ Help ────────────────────────────────────────────────────────────
@@ -34,7 +35,7 @@ _PANEL_FG = DEFAULT_COLORS.get("module_foreground",  "#000000")
 class HelpDialog(QtWidgets.QDialog):
     """Menu-bar Help: a small card with the Telegram community link.
 
-    The colors default to DEFAULT_COLORS; the main window passes the live theme."""
+    The colors default to theme.py; the main window passes the live theme."""
 
     def __init__(self, parent=None, panel_bg=None, panel_fg=None, prog_bg=None, prog_fg=None):
         super().__init__(parent)

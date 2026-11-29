@@ -22,19 +22,19 @@ from PyQt5.QtCore import Qt, QTimer, pyqtSignal
 from PyQt5.QtGui import QFontDatabase, QIcon
 
 from constants import (
-    DEFAULT_COLORS, COLOR_INPUT_BORDER,
     COLOR_BTN_RED, COLOR_BTN_CYAN,
 )
+from theme import color as _c
 from ui_helpers import (
     make_button, make_input, make_title_strip, apply_standard_dialog_chrome, dialog_table_qss,
 )
 
-_PANEL_BG = DEFAULT_COLORS.get("module_background",    "#DDDDDD")
-_PANEL_FG = DEFAULT_COLORS.get("module_foreground",    "#000000")
-_TITLE_BG = DEFAULT_COLORS.get("title_bar_background", "#F07800")
-_TITLE_FG = DEFAULT_COLORS.get("title_bar_foreground", "#FFFFFF")
-_DATA_BG  = DEFAULT_COLORS.get("data_background",      "#F8F6F4")
-_DATA_FG  = DEFAULT_COLORS.get("data_foreground",      "#000000")
+_PANEL_BG = _c("module_background")
+_PANEL_FG = _c("module_foreground")
+_TITLE_BG = _c("title_bar_background")
+_TITLE_FG = _c("title_bar_foreground")
+_DATA_BG  = _c("data_background")
+_DATA_FG  = _c("data_foreground")
 
 _COL_CANCEL = "#555555"
 
@@ -185,7 +185,7 @@ class GridFinderApp(QMainWindow):
         self.table.horizontalHeader().setStyleSheet(f"""
             QHeaderView::section {{
                 background-color: {_TITLE_BG}; color: {_TITLE_FG};
-                border: 1px solid {COLOR_INPUT_BORDER};
+                border: 1px solid {_c('input_border')};
                 padding: 4px; font-family: Roboto; font-size: 13px; font-weight: bold;
             }}
         """)
@@ -198,7 +198,7 @@ class GridFinderApp(QMainWindow):
             QHeaderView {{ background-color: {self.data_bg}; }}
             QHeaderView::section {{
                 background-color: {_TITLE_BG}; color: {_TITLE_FG};
-                border: 1px solid {COLOR_INPUT_BORDER};
+                border: 1px solid {_c('input_border')};
                 padding: 2px; font-family: Roboto; font-size: 13px; font-weight: bold;
             }}
         """)
@@ -206,7 +206,7 @@ class GridFinderApp(QMainWindow):
         if corner is not None:
             corner.setStyleSheet(
                 f"QAbstractButton {{ background-color: {_TITLE_BG}; "
-                f"border: 1px solid {COLOR_INPUT_BORDER}; }}"
+                f"border: 1px solid {_c('input_border')}; }}"
             )
             lbl = QLabel("Row", corner)
             lbl.setAlignment(Qt.AlignCenter)
@@ -341,8 +341,8 @@ if __name__ == '__main__':
         app.setWindowIcon(QIcon("radiation-32.png"))
 
     window = GridFinderApp(
-        DEFAULT_COLORS.get("module_background", "#DDDDDD"), DEFAULT_COLORS.get("module_foreground", "#000000"),
-        DEFAULT_COLORS.get("data_background", "#F8F6F4"), DEFAULT_COLORS.get("data_foreground", "#000000"),
+        _c("module_background"), _c("module_foreground"),
+        _c("data_background"), _c("data_foreground"),
     )
     window.show()
     sys.exit(app.exec_())

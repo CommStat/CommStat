@@ -23,7 +23,7 @@ from constants import (
     RIG_FETCH_DELAY_MS, RIG_FREQ_DELAY_MS,
     SCOPE_OPTIONS, scope_code_for_text, scope_db_text_for_code,
 )
-from theme import color as _c, recolor_html
+from theme import color as _c
 from db_utils import db_connect
 from id_utils import generate_time_based_id
 from transmit_base import RigDialogMixin
@@ -723,7 +723,7 @@ class StatRepDialog(RigDialogMixin, QDialog):
 
     def _on_help_clicked(self, _link: str = "") -> None:
         """Show a styled help dialog explaining Mode, Delivery, and Color selection."""
-        show_help_dialog(self, "Status Report Help", recolor_html(_HELP_HTML), width=470, height=600)
+        show_help_dialog(self, "Status Report Help", _HELP_HTML, width=470, height=600)
 
     def _validate(self) -> bool:
         """Validate all form fields. Returns True if valid."""

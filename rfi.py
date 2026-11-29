@@ -22,7 +22,7 @@ from PyQt5.QtWidgets import (
 from constants import (
     COLOR_BTN_BLUE, COLOR_BTN_RED, COLOR_BTN_HELP,
 )
-from theme import color as _c, recolor_html
+from theme import color as _c
 from db_utils import db_connect
 from id_utils import generate_time_based_id
 from ui_helpers import (show_error, get_internet_user_settings, make_title_strip,
@@ -309,7 +309,7 @@ class RFIDialog(QDialog):
 
     def _on_help_clicked(self) -> None:
         """Explain Requests for Information and how they are tracked."""
-        show_help_dialog(self, "Request for Information Help", recolor_html(_HELP_HTML), width=520)
+        show_help_dialog(self, "Request for Information Help", _HELP_HTML, width=520)
 
     def _enforce_message_limit(self) -> None:
         """Hard-cap the message at the character limit (measured post-cleaning,

@@ -29,7 +29,7 @@ from constants import (
     COLOR_BTN_HELP, COLOR_BTN_CLOSE,
     CONTACTS_RETENTION_HOURS,
 )
-from theme import color as _c, recolor_html
+from theme import color as _c
 from db_utils import db_connect
 from id_utils import generate_time_based_id
 from qrz_client import get_qrz_cached
@@ -756,7 +756,7 @@ class JS8DirectMessageDialog(RigDialogMixin, QDialog):
 
     def _on_help_clicked(self) -> None:
         """Show a styled help dialog explaining how JS8 Direct Message works."""
-        show_help_dialog(self, "JS8 Direct Message Help", recolor_html(_HELP_HTML), width=900)
+        show_help_dialog(self, "JS8 Direct Message Help", _HELP_HTML, width=900)
 
     def _on_clear(self) -> None:
         """Clear message body only; preserve rig/mode/target/relay."""

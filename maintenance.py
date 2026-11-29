@@ -39,9 +39,10 @@ from PyQt5.QtCore import Qt, QThread, QTimer, QUrl, pyqtSignal
 from PyQt5.QtWidgets import QDialog, QVBoxLayout, QHBoxLayout, QLabel, QFrame, QScrollArea, QWidget
 
 from constants import (
-    DEFAULT_COLORS, COLOR_BTN_GREEN, COLOR_BTN_CLOSE, COMMSRVR_URL,
+    COLOR_BTN_GREEN, COLOR_BTN_CLOSE, COMMSRVR_URL,
     COLOR_BTN_BLUE,
 )
+from theme import color as _c, recolor_html
 from db_utils import db_connect
 from ui_helpers import (
     apply_standard_dialog_chrome, make_button, make_input, make_title_strip, connect_single,
@@ -51,8 +52,8 @@ from ssl_utils import create_verified_ssl_context
 
 # ── Constants ──────────────────────────────────────────────────────────────────
 
-_PANEL_BG = DEFAULT_COLORS.get("module_background", "#DDDDDD")
-_PANEL_FG = DEFAULT_COLORS.get("module_foreground", "#000000")
+_PANEL_BG = _c("module_background")
+_PANEL_FG = _c("module_foreground")
 _BOX_BG = QtGui.QColor(_PANEL_BG).lighter(110).name()
 
 _MAINTENANCE_URL = COMMSRVR_URL + "/maintenance-808585.php"
@@ -313,7 +314,7 @@ class MaintenanceDialog(QDialog):
         """Builds a bordered "code + title + description" box for the Available Codes section."""
         box = QFrame()
         box.setStyleSheet(
-            f"QFrame {{ background-color:{_BOX_BG}; border:1px solid #999999; border-radius:4px; }}"
+            f"QFrame {{ background-color:{_BOX_BG}; border:1px solid {_c('panel_border')}; border-radius:4px; }}"
         )
 
         row = QVBoxLayout(box)
@@ -329,7 +330,7 @@ class MaintenanceDialog(QDialog):
         )
         row.addWidget(lbl_code)
 
-        lbl_description = QLabel(description)
+        lbl_description = QLabel(recolor_html(description))   # note colors follow the theme
         lbl_description.setWordWrap(True)
         lbl_description.linkActivated.connect(
             lambda url: open_external_url(self, QUrl(url), panel_bg=_PANEL_BG)

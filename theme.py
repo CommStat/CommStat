@@ -124,6 +124,16 @@ LIGHT_COLORS: Dict[str, str] = {
     "help_foreground":      COLOR_INPUT_TEXT,
     "help_heading":         "#555555",
     "help_border":          "#C8C8C8",
+    "help_callout_yellow":  "#FFF6DA",   # tinted tip boxes in help pages
+    "help_callout_green":   "#F0F7F1",
+    "help_callout_pink":    "#FDEEF5",
+    "help_callout_blue":    "#EAF2FA",
+    "help_table_header":    "#E6E6E6",   # striped example tables in help pages
+    "help_table_row":       "#FAFAFA",
+    "help_table_row_alt":   "#F2F2F2",
+    "help_caption":         "#888888",   # small grey captions in help pages
+    "panel_border":         "#999999",   # thin border around boxes on a panel
+    "list_group_heading":   "#00008B",   # bold group headings inside drop-down lists
     # Links and note text
     "link":                 "#0000CC",
     # "Note:", "Tip:", "Limitations:" labels. Three reds are in use today; dark
@@ -294,7 +304,10 @@ def colors() -> Dict[str, str]:
 # these (their light values) for the active ones; every other color in the
 # HTML - e.g. the green/yellow/red StatRep examples - is left alone.
 HTML_COLOR_NAMES = ("help_foreground", "help_heading",
-                    "note_foreground", "note_foreground_deep", "note_foreground_bright")
+                    "note_foreground", "note_foreground_deep", "note_foreground_bright",
+                    "help_callout_yellow", "help_callout_green", "help_callout_pink",
+                    "help_callout_blue", "help_table_header", "help_table_row",
+                    "help_table_row_alt", "help_caption")
 
 
 def recolor_html(html: str) -> str:

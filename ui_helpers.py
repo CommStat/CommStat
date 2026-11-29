@@ -34,7 +34,7 @@ from constants import (
     ICON_FILE,
 )
 from db_utils import db_connect
-from theme import color as _c
+from theme import color as _c, recolor_html
 
 
 # ── Button ─────────────────────────────────────────────────────────────────────
@@ -778,7 +778,7 @@ def make_help_dialog(parent, title: str, body_html: str,
 
     body.anchorClicked.connect(_on_link)
     body.setStyleSheet(_HELP_BODY_CSS)
-    body.setHtml(body_html)
+    body.setHtml(recolor_html(body_html))   # help colors follow the theme
     body.moveCursor(QtGui.QTextCursor.Start)
     layout.addWidget(body, 1)
 

@@ -18,7 +18,8 @@ from PyQt5.QtWidgets import (
     QHeaderView, QAbstractItemView,
 )
 
-from constants import DEFAULT_COLORS, COLOR_BTN_CYAN, COLOR_BTN_RED, COLOR_BTN_CLOSE
+from constants import COLOR_BTN_CYAN, COLOR_BTN_RED, COLOR_BTN_CLOSE
+from theme import color as _c
 from ui_helpers import (
     make_button, make_button_cell, make_title_strip, confirm, show_offgrid_notice,
     apply_standard_dialog_chrome, DIALOG_TABLE_QSS,
@@ -26,8 +27,8 @@ from ui_helpers import (
 
 # ── Constants ──────────────────────────────────────────────────────────────────
 
-_PANEL_BG = DEFAULT_COLORS.get("module_background",    "#DDDDDD")
-_PANEL_FG = DEFAULT_COLORS.get("module_foreground",    "#000000")
+_PANEL_BG = _c("module_background")
+_PANEL_FG = _c("module_foreground")
 
 _COL_PLAY  = COLOR_BTN_CYAN
 _COL_DELETE = COLOR_BTN_RED

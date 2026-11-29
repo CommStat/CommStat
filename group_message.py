@@ -25,7 +25,7 @@ from constants import (
     COLOR_BTN_CYAN, COLOR_BTN_BLUE, COLOR_BTN_RED, COLOR_BTN_HELP,
     RIG_FETCH_DELAY_MS,
 )
-from theme import color as _c, recolor_html
+from theme import color as _c
 from db_utils import db_connect
 from id_utils import generate_time_based_id
 from transmit_base import RigDialogMixin
@@ -292,7 +292,7 @@ class GroupMessageDialog(RigDialogMixin, QDialog):
 
     def _on_help_clicked(self) -> None:
         """Explain Save Only / Transmit."""
-        show_help_dialog(self, "Group Message Help", recolor_html(_HELP_HTML), width=520)
+        show_help_dialog(self, "Group Message Help", _HELP_HTML, width=520)
 
     def _on_rig_changed(self, rig_name: str) -> None:
         if not rig_name:
