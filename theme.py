@@ -136,6 +136,7 @@ LIGHT_COLORS: Dict[str, str] = {
     "list_group_heading":   "#00008B",   # bold group headings inside drop-down lists
     # Links and note text
     "link":                 "#0000CC",
+    "detail_link":          "#0078d7",   # links inside message / RFI / StatRep detail text
     # "Note:", "Tip:", "Limitations:" labels. Three reds are in use today; dark
     # mode will draw all three in one lighter red.
     "note_foreground":        "#CC0000",
