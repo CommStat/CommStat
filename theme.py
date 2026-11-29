@@ -150,8 +150,80 @@ LIGHT_COLORS: Dict[str, str] = {
     "note_foreground_bright": "#FF0000",
 }
 
-# Dark is filled in a later step. Until then "dark" shows the light colors.
-DARK_COLORS: Dict[str, str] = {}
+# Dark = standard neutral dark colors (the style of VS Code and most dark apps).
+# CommStat's maroon / blue / orange appear only in light.
+_TEXT      = "#E0E0E0"
+_TEXT_DIM  = "#A0A0A0"
+_BORDER    = "#555555"
+_LINK      = "#4FC1FF"
+_NOTE_RED  = "#FF6B6B"
+
+DARK_COLORS: Dict[str, str] = {
+    # Main window
+    "program_background":   "#1E1E1E",
+    "program_foreground":   _TEXT,
+    "menu_background":      "#37373D",   # menu bar, menu section titles, chosen item
+    "menu_foreground":      _TEXT,
+    "title_bar_background": "#333337",   # table column headers
+    "title_bar_foreground": _TEXT,
+    # Data tables
+    "data_background":      "#252526",
+    "data_foreground":      _TEXT,
+    "grid_line":            _BORDER,
+    "dialog_grid_line":     _BORDER,
+    # Dialogs / modules
+    "module_background":    "#2B2B2B",
+    "module_foreground":    _TEXT,
+    "module_foreground_strong": _TEXT,
+    "tool_foreground":      _TEXT,
+    "secondary_foreground": _TEXT_DIM,
+    "info_box_background":  "#333337",
+    "info_box_foreground":  _TEXT,
+    "info_box_muted":       _TEXT_DIM,
+    # Input boxes
+    "input_background":          "#3C3C3C",
+    "input_foreground":          _TEXT,
+    "input_border":              _BORDER,
+    "input_focus_border":        "#3794FF",
+    "input_disabled_background": "#2D2D30",
+    "input_disabled_foreground": "#6E6E6E",
+    "placeholder_foreground":    "#9A9A9A",
+    "button_disabled_background": "#3C3C3C",
+    "button_disabled_foreground": "#6E6E6E",
+    # Selection
+    "selection_background": "#264F78",
+    "selection_foreground": "#FFFFFF",
+    # Tooltips and right-click menus
+    "tooltip_background":   "#252526",
+    "tooltip_foreground":   _TEXT,
+    "tooltip_selection":    "#264F78",
+    # Main window
+    "toggle_inactive_background": "#3C3C3C",
+    "toggle_inactive_foreground": _TEXT,
+    "menu_indicator_border":      "#8A8A8A",
+    "filter_input_border":        "rgba(255,255,255,0.25)",
+    # Help pages
+    "help_background":      "#1E1E1E",
+    "help_foreground":      _TEXT,
+    "help_heading":         "#C8C8C8",
+    "help_border":          _BORDER,
+    "help_callout_yellow":  "#3A3524",
+    "help_callout_green":   "#24352A",
+    "help_callout_pink":    "#3A2430",
+    "help_callout_blue":    "#23303D",
+    "help_table_header":    "#3C3C3C",
+    "help_table_row":       "#2B2B2B",
+    "help_table_row_alt":   "#303030",
+    "help_caption":         _TEXT_DIM,
+    "panel_border":         _BORDER,
+    "list_group_heading":   "#9CDCFE",
+    # Links and note text
+    "link":                 _LINK,
+    "detail_link":          _LINK,
+    "note_foreground":        _NOTE_RED,
+    "note_foreground_deep":   _NOTE_RED,
+    "note_foreground_bright": _NOTE_RED,
+}
 
 _SETS = {"light": LIGHT_COLORS, "dark": DARK_COLORS}
 
@@ -284,8 +356,6 @@ def mode() -> str:
         chosen = setting()
         if chosen == "auto":
             chosen = "dark" if os_is_dark() else "light"
-        if chosen == "dark" and not DARK_COLORS:
-            chosen = "light"   # dark colors not built yet
         _state["mode"] = chosen
     return _state["mode"]
 
@@ -338,3 +408,53 @@ def color(name: str, fallback: str = "#FFFFFF") -> str:
         print(f"[theme] Unknown color name '{name}'")
         return fallback
     return value
+
+# =============================================================================
+# Qt style and palette
+# =============================================================================
+
+def apply_to_app(app) -> None:
+    """Call once, right after the QApplication is created.
+
+    Light: does nothing - CommStat keeps the platform's own widget style, as today.
+    Dark: switches to Qt's Fusion style (the same on every OS) with a dark
+    palette, so the parts no stylesheet reaches - message boxes, file pickers,
+    scroll bars, plain menus - are dark as well."""
+    if mode() != "dark":
+        return
+    from PyQt5 import QtGui
+
+    def qc(name: str) -> "QtGui.QColor":
+        return QtGui.QColor(color(name))
+
+    pal = QtGui.QPalette()
+    roles = {
+        QtGui.QPalette.Window:          qc("module_background"),
+        QtGui.QPalette.WindowText:      qc("module_foreground"),
+        QtGui.QPalette.Base:            qc("input_background"),
+        QtGui.QPalette.AlternateBase:   qc("data_background"),
+        QtGui.QPalette.Text:            qc("input_foreground"),
+        QtGui.QPalette.Button:          qc("input_background"),
+        QtGui.QPalette.ButtonText:      qc("module_foreground"),
+        QtGui.QPalette.BrightText:      QtGui.QColor("#FFFFFF"),
+        QtGui.QPalette.Highlight:       qc("selection_background"),
+        QtGui.QPalette.HighlightedText: qc("selection_foreground"),
+        QtGui.QPalette.ToolTipBase:     qc("tooltip_background"),
+        QtGui.QPalette.ToolTipText:     qc("tooltip_foreground"),
+        QtGui.QPalette.Link:            qc("link"),
+        QtGui.QPalette.LinkVisited:     qc("link"),
+        QtGui.QPalette.PlaceholderText: qc("placeholder_foreground"),
+        QtGui.QPalette.Light:           QtGui.QColor("#4A4A4A"),
+        QtGui.QPalette.Midlight:        QtGui.QColor("#3A3A3A"),
+        QtGui.QPalette.Mid:             QtGui.QColor("#303030"),
+        QtGui.QPalette.Dark:            QtGui.QColor("#1A1A1A"),
+        QtGui.QPalette.Shadow:          QtGui.QColor("#000000"),
+    }
+    for role, value in roles.items():
+        pal.setColor(role, value)
+    disabled = qc("input_disabled_foreground")
+    for role in (QtGui.QPalette.WindowText, QtGui.QPalette.Text,
+                 QtGui.QPalette.ButtonText, QtGui.QPalette.HighlightedText):
+        pal.setColor(QtGui.QPalette.Disabled, role, disabled)
+    app.setStyle("Fusion")
+    app.setPalette(pal)

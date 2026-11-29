@@ -145,10 +145,21 @@ class ChoosingTheMode(unittest.TestCase):
                     mock.patch.dict(theme.DARK_COLORS, {"program_background": "#1E1E1E"}):
                 self.assertEqual(theme.mode(), expected)
 
-    def test_dark_without_dark_colors_shows_light(self):
-        with mock.patch.dict(os.environ, {theme.ENV_OVERRIDE: "dark"}), \
-                mock.patch.object(theme, "DARK_COLORS", {}):
-            self.assertEqual(theme.mode(), "light")
+    def test_every_light_name_has_a_dark_value(self):
+        self.assertEqual(sorted(theme.LIGHT_COLORS), sorted(theme.DARK_COLORS))
+
+    def test_dark_setting_gives_dark_colors(self):
+        with mock.patch.dict(os.environ, {theme.ENV_OVERRIDE: "dark"}):
+            self.assertEqual(theme.mode(), "dark")
+            self.assertEqual(theme.color("program_background"), theme.DARK_COLORS["program_background"])
+            for key in theme.FIXED_COLORS:      # meaning colors identical in dark
+                self.assertEqual(theme.color(key), theme.FIXED_COLORS[key], key)
+
+    def test_dark_values_are_valid_colors(self):
+        import re
+        ok = re.compile(r"^(#[0-9A-Fa-f]{6}|rgba\(\d+,\d+,\d+,[0-9.]+\))$")
+        for key, value in theme.DARK_COLORS.items():
+            self.assertRegex(value, ok, key)
 
     def test_fixed_colors_win_in_dark(self):
         fake_dark = {"program_background": "#1E1E1E", "condition_red": "#000000"}

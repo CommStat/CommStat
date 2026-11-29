@@ -1217,6 +1217,7 @@ class ConfigManager:
             'wildfire_refresh': 30,
             'shown_watchlists': '',
             'map_theme': 'dark',
+            'theme': theme.DEFAULT_MODE,   # light / dark / auto; read by theme.py at start-up
             'carto_api_key': '',
         }
 
@@ -1396,6 +1397,15 @@ class ConfigManager:
 
     def set_map_theme(self, value: str) -> None:
         self._save_setting('map_theme', value)
+
+    def get_ui_theme(self) -> str:
+        """The saved Theme choice (light / dark / auto). theme.py reads it once
+        at start-up, so a change shows after CommStat restarts."""
+        value = str(self.directed_config.get('theme', theme.DEFAULT_MODE)).lower()
+        return value if value in theme.MODES else theme.DEFAULT_MODE
+
+    def set_ui_theme(self, value: str) -> None:
+        self._save_setting('theme', value)
 
     def get_carto_api_key(self) -> str:
         return self.directed_config.get('carto_api_key', '')
@@ -3967,6 +3977,22 @@ class MainWindow(QtWidgets.QMainWindow):
         alerts_messages_help = QtWidgets.QAction("Help", self)
         alerts_messages_help.triggered.connect(self._on_alerts_messages_help)
         self.menu.addAction(alerts_messages_help)
+
+        # THEME section: Auto follows the operating system's light/dark setting.
+        # Applied at start-up only (stylesheets are built when windows open).
+        theme_label = QtWidgets.QAction("Theme", self)
+        theme_label.setEnabled(False)  # Disabled as a section title
+        self.menu.addAction(theme_label)
+        self.ui_theme_group = QtWidgets.QActionGroup(self)
+        self.ui_theme_group.setExclusive(True)
+        saved_theme = self.config.get_ui_theme()
+        for value, text in (("auto", "Auto (follow system)"), ("light", "Light"), ("dark", "Dark")):
+            action = QtWidgets.QAction(text, self)
+            action.setCheckable(True)
+            action.setChecked(saved_theme == value)
+            action.triggered.connect(lambda _checked, v=value: self._set_ui_theme(v))
+            self.ui_theme_group.addAction(action)
+            self.menu.addAction(action)
 
         # Populate group checkboxes (will be called after menu setup)
         # Deferred to after db initialization in __init__
@@ -10023,6 +10049,16 @@ window.commstatBouncePin = function(srid) {
         """Save all incoming YouTube video shares. Behavior TBD."""
         self.config.set_save_all_videos(checked)
 
+    def _set_ui_theme(self, value: str) -> None:
+        """Save the Theme choice; it takes effect the next time CommStat starts."""
+        if value == self.config.get_ui_theme():
+            return
+        self.config.set_ui_theme(value)
+        from ui_helpers import show_info
+        names = {"auto": "Auto (follow system)", "light": "Light", "dark": "Dark"}
+        show_info(self, f"Theme set to {names.get(value, value)}.\n\n"
+                        "Restart CommStat to apply it.", "Theme")
+
     def _on_alerts_messages_help(self) -> None:
         """Explain the Save all Alerts / Videos checkboxes and how Status
         Reports and Messages are saved and filtered."""
@@ -12183,6 +12219,7 @@ def main() -> None:
     QtWidgets.QApplication.setAttribute(Qt.AA_EnableHighDpiScaling, True)
     QtWidgets.QApplication.setAttribute(Qt.AA_UseHighDpiPixmaps, True)
     app = QtWidgets.QApplication(sys.argv)
+    theme.apply_to_app(app)   # dark: Fusion style + dark palette; light: unchanged
 
     # Install tile scheme handler on the default profile
     _tile_handler = TileSchemeHandler("tilesPNG2")
