@@ -96,7 +96,12 @@ LIGHT_COLORS: Dict[str, str] = {
     # Dialogs / modules
     "module_background":    DEFAULT_COLORS["module_background"],
     "module_foreground":    DEFAULT_COLORS["module_foreground"],
+    "module_foreground_strong": "#000000",   # explanatory text drawn in pure black
     "secondary_foreground": "#444444",   # character counters, muted labels
+    # Grey info boxes (e.g. QRZ Settings test result)
+    "info_box_background":  "#f0f0f0",
+    "info_box_foreground":  "#333333",
+    "info_box_muted":       "#555555",
     # Input boxes
     "input_background":          "#FFFFFF",
     "input_foreground":          COLOR_INPUT_TEXT,
@@ -120,7 +125,11 @@ LIGHT_COLORS: Dict[str, str] = {
     "help_border":          "#C8C8C8",
     # Links and note text
     "link":                 "#0000CC",
-    "note_foreground":      "#CC0000",
+    # "Note:", "Tip:", "Limitations:" labels. Three reds are in use today; dark
+    # mode will draw all three in one lighter red.
+    "note_foreground":        "#CC0000",
+    "note_foreground_deep":   "#AA0000",
+    "note_foreground_bright": "#FF0000",
 }
 
 # Dark is filled in a later step. Until then "dark" shows the light colors.

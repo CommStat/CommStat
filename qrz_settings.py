@@ -30,7 +30,8 @@ from PyQt5.QtWidgets import (
     QHeaderView, QMessageBox, QAbstractItemView, QWidget,
 )
 
-from constants import DEFAULT_COLORS, USER_AGENT
+from constants import USER_AGENT
+from theme import color as _c
 from qrz_client import reset_subscription_status
 from ui_helpers import (
     make_button, make_input, make_combobox, confirm, apply_standard_dialog_chrome,
@@ -39,8 +40,8 @@ from ui_helpers import (
 
 # ── Constants ──────────────────────────────────────────────────────────────────
 
-_PANEL_BG = DEFAULT_COLORS.get("module_background",    "#DDDDDD")
-_PANEL_FG = DEFAULT_COLORS.get("module_foreground",    "#000000")
+_PANEL_BG = _c("module_background")
+_PANEL_FG = _c("module_foreground")
 
 _COL_ADD    = "#28a745"
 _COL_EDIT   = "#007bff"
@@ -231,7 +232,7 @@ class QRZSettingsDialog(QDialog):
 
         # ── Note ──────────────────────────────────────────────────────────────
         note_lbl = QLabel(
-            f"<b><span style='color:#FF0000'>Note:</span></b>"
+            f"<b><span style='color:{_c('note_foreground_bright')}'>Note:</span></b>"
             f" <span style='color:{_PANEL_FG}'>QRZ callsign lookups require a paid"
             f" QRZ XML Data subscription. Any active paid QRZ subscription qualifies.</span>"
         )
@@ -280,8 +281,9 @@ class QRZSettingsDialog(QDialog):
         self.test_status_lbl = QLabel("")
         self.test_status_lbl.setWordWrap(True)
         self.test_status_lbl.setStyleSheet(
-            "QLabel { color:#333333; border:1px solid #cccccc; border-radius:4px;"
-            " background-color:#f0f0f0; padding:6px; font-family:Roboto; font-size:13px; }"
+            f"QLabel {{ color:{_c('info_box_foreground')}; border:1px solid {_c('input_border')};"
+            f" border-radius:4px; background-color:{_c('info_box_background')}; padding:6px;"
+            " font-family:Roboto; font-size:13px; }"
         )
         self.test_status_lbl.setVisible(False)
         body.addWidget(self.test_status_lbl)
@@ -463,8 +465,9 @@ class QRZSettingsDialog(QDialog):
         self.btn_test.setEnabled(False)
         self.btn_test.setText("Testing...")
         self.test_status_lbl.setStyleSheet(
-            "color:#555555; border:1px solid #cccccc; border-radius:4px;"
-            " background-color:#f0f0f0; padding:6px; font-family:Roboto; font-size:13px;"
+            f"color:{_c('info_box_muted')}; border:1px solid {_c('input_border')}; border-radius:4px;"
+            f" background-color:{_c('info_box_background')}; padding:6px;"
+            " font-family:Roboto; font-size:13px;"
         )
         self.test_status_lbl.setText("Connecting to QRZ.com…")
         self.test_status_lbl.setVisible(True)
@@ -481,8 +484,9 @@ class QRZSettingsDialog(QDialog):
         self.btn_test.setText("Test")
         color = "#1a7f37" if success else "#AA0000"
         self.test_status_lbl.setStyleSheet(
-            f"color:{color}; border:1px solid #cccccc; border-radius:4px;"
-            " background-color:#f0f0f0; padding:6px; font-family:Roboto; font-size:13px;"
+            f"color:{color}; border:1px solid {_c('input_border')}; border-radius:4px;"
+            f" background-color:{_c('info_box_background')}; padding:6px;"
+            " font-family:Roboto; font-size:13px;"
         )
         self.test_status_lbl.setText(message)
         self.test_status_lbl.setVisible(True)

@@ -18,7 +18,7 @@ from PyQt5.QtWidgets import (
     QHeaderView, QMessageBox, QAbstractItemView, QWidget,
 )
 
-from constants import DEFAULT_COLORS
+from theme import color as _c
 from ui_helpers import (
     make_button, make_input, confirm, apply_standard_dialog_chrome,
     make_title_strip, wrap_fixed, DIALOG_TABLE_QSS,
@@ -26,8 +26,8 @@ from ui_helpers import (
 
 # ── Constants ──────────────────────────────────────────────────────────────────
 
-_PANEL_BG = DEFAULT_COLORS.get("module_background",    "#DDDDDD")
-_PANEL_FG = DEFAULT_COLORS.get("module_foreground",    "#000000")
+_PANEL_BG = _c("module_background")
+_PANEL_FG = _c("module_foreground")
 
 _COL_ADD    = "#28a745"
 _COL_EDIT   = "#007bff"
@@ -101,7 +101,7 @@ class GroupsDialog(QDialog):
 
         # ── Note ──────────────────────────────────────────────────────────────
         note = QLabel(
-            f"<b><span style='color:#AA0000'>Note:</span></b>"
+            f"<b><span style='color:{_c('note_foreground_deep')}'>Note:</span></b>"
             f" <span style='color:{_PANEL_FG}'>The @ symbol is not required"
             f" (e.g., enter MAGNET, not @MAGNET)</span>"
         )

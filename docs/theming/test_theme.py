@@ -193,5 +193,38 @@ class Detection(unittest.TestCase):
         self.assertIsNone(theme._run(["no-such-program-commstat-test"]))
 
 
+class OlderPythonSafe(unittest.TestCase):
+    """CommStat must start on the Python versions older Pis and PCs still have.
+
+    Before Python 3.12, a string inside an f-string's {...} may not reuse the
+    f-string's own quote character: f"{_c("x")}" is a SyntaxError there, while
+    f"{_c('x')}" works everywhere. Python 3.12's tokenizer shows those inner
+    strings, so this test finds them in every CommStat file."""
+
+    @unittest.skipIf(sys.version_info < (3, 12), "needs the Python 3.12 tokenizer")
+    def test_no_same_quote_inside_fstrings(self):
+        import io
+        import tokenize
+        root = Path(__file__).resolve().parents[2]
+        problems = []
+        for path in sorted(root.glob("*.py")):
+            stack = []   # quote character of each open f-string
+            tokens = tokenize.generate_tokens(io.StringIO(path.read_text()).readline)
+            for tok in tokens:
+                if tok.type == tokenize.FSTRING_START:
+                    quote = tok.string.lstrip("rRfFbBuU")[:3]
+                    quote = quote if quote in ('"""', "'''") else quote[0]
+                    if stack and quote[0] == stack[-1][0]:
+                        problems.append(f"{path.name}:{tok.start[0]}")
+                    stack.append(quote)
+                elif tok.type == tokenize.FSTRING_END:
+                    stack.pop()
+                elif tok.type == tokenize.STRING and stack:
+                    body = tok.string.lstrip("rRbBuU")
+                    if body[:1] == stack[-1][0] and len(stack[-1]) == 1:
+                        problems.append(f"{path.name}:{tok.start[0]}")
+        self.assertEqual(problems, [], "f-strings that only work on Python 3.12+")
+
+
 if __name__ == "__main__":
     unittest.main()

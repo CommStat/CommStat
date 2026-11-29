@@ -28,10 +28,10 @@ from PyQt5.QtWidgets import (
 )
 
 from constants import (
-    DEFAULT_COLORS,
     COLOR_BTN_GREEN, COLOR_BTN_BLUE, COLOR_BTN_CLOSE,
-    COLOR_INPUT_TEXT, COLOR_INPUT_BORDER, FONT_MONO_STACK,
+    FONT_MONO_STACK,
 )
+from theme import color as _c
 from ui_helpers import (
     make_button, make_input, confirm, apply_standard_dialog_chrome,
     make_title_strip, make_checkbox_cell, DIALOG_TABLE_QSS, UpperCaseLineEdit,
@@ -41,8 +41,8 @@ from gridfinder import format_grid
 
 # ── Constants ──────────────────────────────────────────────────────────────────
 
-_PANEL_BG = DEFAULT_COLORS.get("module_background",    "#DDDDDD")
-_PANEL_FG = DEFAULT_COLORS.get("module_foreground",    "#000000")
+_PANEL_BG = _c("module_background")
+_PANEL_FG = _c("module_foreground")
 
 _COL_ADD    = "#28a745"
 _COL_REMOVE = "#dc3545"
@@ -139,8 +139,8 @@ class _BulkFailedDialog(QDialog):
         self.list_box.setPlainText(self._failed_text)
         self.list_box.setReadOnly(True)
         self.list_box.setStyleSheet(
-            f"QPlainTextEdit {{ background-color:white; color:{COLOR_INPUT_TEXT};"
-            f" border:1px solid {COLOR_INPUT_BORDER}; border-radius:4px;"
+            f"QPlainTextEdit {{ background-color:{_c('input_background')}; color:{_c('input_foreground')};"
+            f" border:1px solid {_c('input_border')}; border-radius:4px;"
             f" padding:4px 8px; font-family:{FONT_MONO_STACK}; font-size:13px; }}"
         )
         body.addWidget(self.list_box)
