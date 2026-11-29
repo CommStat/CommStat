@@ -23,10 +23,14 @@ python3 -I docs/theming/compare_shots.py /tmp/commstat-shots
 
 `snap_dialogs.py` uses the real `config.ini` and `traffic.db3`. If JS8Call isn't running, CommStat turns the JS8 connectors off after 12 failed reconnects; the script turns them back to how they were when it finishes. To try a mode without changing `config.ini`, set `COMMSTAT_THEME=light`, `dark` or `auto` in front of the command.
 
+## Warning: CommStat's self-update overwrites this folder
+
+When the CommStat server announces an update, CommStat downloads `updates/update.zip`. The next start through `commstat.py` (the normal launcher) unpacks it over the program files here, replacing any changed code with the official version. This happened once on 2026-11-29; the work was recovered from git. Commit before starting CommStat from this folder, or start `little_gucci.py` directly (as `snap_dialogs.py` does), which skips the update step.
+
 ## Phases
 
 - **Phase 0** (done): inventory and baseline pictures.
 - **Phase 1** (done): `theme.py` holds the colors and the light/dark/auto setting (`theme = light` under `[DIRECTEDCONFIG]` in `config.ini`, default light). The main window's `get_color()` reads from it. Nothing looks different.
 - **Phase 2** (done): every themed color in the code goes through `theme.color("<job name>")`. Help pages are recolored centrally by `theme.recolor_html()` in `ui_helpers.make_help_dialog`. Fixed colors stay written where they are. `constants.py` still holds the light values that `theme.py` reads. `convert.py` did the mechanical part. The inventory CSV's line numbers are from before Phase 2.
-- **Phase 3**: the dark colors, the Fusion style and dark Qt palette, and the Theme menu.
+- **Phase 3** (done): the dark colors, the Fusion style and dark Qt palette (dark only), and the Theme section in the Settings menu (Auto / Light / Dark, saved as `theme` in `config.ini`, restart to apply). `baseline-light/01-menu-00-Settings.png` was retaken to include the new section.
 - **Phase 3b**: user color picker.

@@ -124,6 +124,7 @@ LIGHT_COLORS: Dict[str, str] = {
     "toggle_inactive_background": "#DDDDDD",   # map-panel buttons (US, EU, Images ...) when off
     "toggle_inactive_foreground": "#000000",
     "menu_indicator_border":      "#7f7f7f",   # check boxes inside menus
+    "menu_indicator_checked":     DEFAULT_COLORS["menu_background"],   # ticked menu check boxes
     "filter_input_border":        "rgba(0,0,0,0.25)",   # custom filter bar boxes
     # Help pages
     "help_background":      "#FFFFFF",
@@ -201,6 +202,7 @@ DARK_COLORS: Dict[str, str] = {
     "toggle_inactive_background": "#3C3C3C",
     "toggle_inactive_foreground": _TEXT,
     "menu_indicator_border":      "#8A8A8A",
+    "menu_indicator_checked":     "#3794FF",
     "filter_input_border":        "rgba(255,255,255,0.25)",
     # Help pages
     "help_background":      "#1E1E1E",

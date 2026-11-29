@@ -3891,8 +3891,8 @@ class MainWindow(QtWidgets.QMainWindow):
                 border-radius: 2px;
             }}
             QMenu::indicator:checked {{
-                background-color: {menu_bg};
-                border: 1px solid {menu_bg};
+                background-color: {_c('menu_indicator_checked')};
+                border: 1px solid {_c('menu_indicator_checked')};
             }}
             QMenu::indicator:exclusive {{
                 border-radius: 6px;
