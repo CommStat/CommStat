@@ -99,7 +99,7 @@ from id_utils import parse_message_datetime
 from text_utils import base_callsign, title_case
 from constants import (
     COLOR_BTN_CLOSE, COLOR_BTN_CYAN, COLOR_BTN_GRAY, COLOR_BTN_GREEN, COLOR_BTN_HELP,
-    COLOR_BTN_RED, COLOR_INPUT_BORDER, COLOR_INPUT_TEXT, COMMSRVR_URL, CONFIG_FILE,
+    COLOR_BTN_RED, COMMSRVR_URL, CONFIG_FILE,
     CONTACTS_RETENTION_HOURS, ConsoleColors, DATABASE_FILE, DEFAULT_COLORS,
     DEFAULT_FILTER_START, DEFAULT_OBJECT_COLOR, DEFAULT_OBJECT_SHAPE, DEFAULT_RSS_FEEDS,
     DEV_RELOAD_DIALOGS, FONT_MONO, HEARTBEAT_DELAY_MS, HEARTBEAT_INTERVAL_MS, ICON_FILE,
@@ -108,6 +108,7 @@ from constants import (
     SLIDESHOW_INTERVAL, SOUNDS_DIR, STATREP_HEADERS, USER_AGENT, VERSION,
     WATCHLIST_OBJECT_COLORS, WINDOW_SIZE, WINDOW_TITLE, scope_db_text_for_code,
 )
+from theme import color as _c
 from db_utils import db_connect
 from ssl_utils import create_verified_ssl_context
 import netguard
@@ -124,7 +125,7 @@ _PING = _COMMSRVR + "/heartbeat-808585.php"
 
 # Default hyperlink blue - used to style the StatRep table's clickable
 # From/TID columns like links (color + underline, always on, not just hover).
-_LINK_COLOR = "#0000CC"
+_LINK_COLOR = _c("link")
 
 # Backoff interval after repeated commsrvr heartbeat failures.
 HEARTBEAT_BACKOFF_MS = 30 * 60 * 1000  # 30 minutes
@@ -3875,8 +3876,8 @@ class MainWindow(QtWidgets.QMainWindow):
                 width: 12px;
                 height: 12px;
                 {indicator_rule}
-                background-color: white;
-                border: 1px solid #7f7f7f;
+                background-color: {_c('input_background')};
+                border: 1px solid {_c('menu_indicator_border')};
                 border-radius: 2px;
             }}
             QMenu::indicator:checked {{
@@ -4518,8 +4519,8 @@ class MainWindow(QtWidgets.QMainWindow):
                 color: {data_fg};
                 font-family: Roboto;
                 font-size: 13px;
-                gridline-color: #D2D0CF;
-                border: 1px solid #D2D0CF;
+                gridline-color: {_c('grid_line')};
+                border: 1px solid {_c('grid_line')};
             }}
             QTableWidget QHeaderView::section {{
                 background-color: {title_bg};
@@ -4530,13 +4531,13 @@ class MainWindow(QtWidgets.QMainWindow):
                 border: 1px solid {title_bg};
             }}
             QTableWidget::item:selected {{
-                background-color: #cce5ff;
-                color: #000000;
+                background-color: {_c('selection_background')};
+                color: {_c('selection_foreground')};
             }}
             QToolTip {{
-                background-color: #FFFFE1;
-                color: black;
-                border: 1px solid black;
+                background-color: {_c('tooltip_background')};
+                color: {_c('tooltip_foreground')};
+                border: 1px solid {_c('tooltip_foreground')};
             }}
         """)
         table.setShowGrid(True)
@@ -4789,11 +4790,11 @@ class MainWindow(QtWidgets.QMainWindow):
         # to be a palette role: Qt 5's stylesheet parser has no
         # placeholder-text-color property and warns "Unknown property" for it.
         _ph_palette = QtGui.QPalette()
-        _ph_palette.setColor(QtGui.QPalette.PlaceholderText, QtGui.QColor("#8A8A8A"))
+        _ph_palette.setColor(QtGui.QPalette.PlaceholderText, QtGui.QColor(_c("placeholder_foreground")))
         for edit in self._cf_inputs.values():
             edit.setStyleSheet(
-                f"QLineEdit {{ background-color: #FFFFFF; color: {COLOR_INPUT_TEXT};"
-                " border: 1px solid rgba(0,0,0,0.25); border-radius: 3px;"
+                f"QLineEdit {{ background-color: {_c('input_background')}; color: {_c('input_foreground')};"
+                f" border: 1px solid {_c('filter_input_border')}; border-radius: 3px;"
                 " padding: 1px 5px; font-family: Roboto; font-size: 13px; }"
                 f"QLineEdit:focus {{ border: 1px solid {COLOR_BTN_GREEN}; }}"
             )
@@ -4804,12 +4805,14 @@ class MainWindow(QtWidgets.QMainWindow):
         # is a separate top-level widget, so QAbstractItemView must be styled
         # here or the list falls back to the platform palette.
         _combo_qss = (
-            f"QComboBox {{ background-color: #FFFFFF; color: {COLOR_INPUT_TEXT};"
-            " border: 1px solid rgba(0,0,0,0.25); border-radius: 3px;"
+            f"QComboBox {{ background-color: {_c('input_background')}; color: {_c('input_foreground')};"
+            f" border: 1px solid {_c('filter_input_border')}; border-radius: 3px;"
             " padding: 1px 5px; font-family: Roboto; font-size: 13px; }"
             f"QComboBox:focus {{ border: 1px solid {COLOR_BTN_GREEN}; }}"
-            f"QComboBox QAbstractItemView {{ background-color: #FFFFFF; color: {COLOR_INPUT_TEXT};"
-            " selection-background-color: #cce5ff; selection-color: #000000;"
+            f"QComboBox QAbstractItemView {{ background-color: {_c('input_background')};"
+            f" color: {_c('input_foreground')};"
+            f" selection-background-color: {_c('selection_background')};"
+            f" selection-color: {_c('selection_foreground')};"
             " font-family: Roboto; font-size: 13px; }"
         )
         self._cf_saved_combo.setStyleSheet(_combo_qss)
@@ -5357,7 +5360,9 @@ class MainWindow(QtWidgets.QMainWindow):
 
     def _set_map_view_mode(self, mode: str) -> None:
         """Switch the map panel between region maps, Images, Alerts, and Contacts views."""
-        INACTIVE = "background-color: #DDDDDD; color: #000000; border: none; border-radius: 4px; padding: 2px 10px;"
+        INACTIVE = (f"background-color: {_c('toggle_inactive_background')};"
+                    f" color: {_c('toggle_inactive_foreground')};"
+                    " border: none; border-radius: 4px; padding: 2px 10px;")
         ACTIVE   = "background-color: #28a745; color: white; border: none; border-radius: 4px; padding: 2px 10px;"
 
         # Region presets: (center_lat, center_lng), zoom
@@ -5496,7 +5501,9 @@ class MainWindow(QtWidgets.QMainWindow):
         Pin counts come from self._region_pin_counts (filled by _load_map);
         selected region comes from self._current_view_mode.
         """
-        INACTIVE = "background-color: #DDDDDD; color: #000000; border: none; border-radius: 4px; padding: 2px 10px;"
+        INACTIVE = (f"background-color: {_c('toggle_inactive_background')};"
+                    f" color: {_c('toggle_inactive_foreground')};"
+                    " border: none; border-radius: 4px; padding: 2px 10px;")
         ACTIVE   = "background-color: #28a745; color: white;   border: none; border-radius: 4px; padding: 2px 10px;"
         HASPINS  = "background-color: #F07800; color: white;   border: none; border-radius: 4px; padding: 2px 10px;"
 
@@ -5525,7 +5532,9 @@ class MainWindow(QtWidgets.QMainWindow):
         btn = getattr(self, '_btn_videos', None)
         if not btn:
             return
-        INACTIVE = "background-color: #DDDDDD; color: #000000; border: none; border-radius: 4px; padding: 2px 10px;"
+        INACTIVE = (f"background-color: {_c('toggle_inactive_background')};"
+                    f" color: {_c('toggle_inactive_foreground')};"
+                    " border: none; border-radius: 4px; padding: 2px 10px;")
         ACTIVE   = "background-color: #28a745; color: white;   border: none; border-radius: 4px; padding: 2px 10px;"
         HASPINS  = "background-color: #F07800; color: white;   border: none; border-radius: 4px; padding: 2px 10px;"
 
@@ -7163,7 +7172,7 @@ class MainWindow(QtWidgets.QMainWindow):
         header = _FilterHeader(
             self.message_table, label_h=30, strip_h=30,
             strip_bg=self.config.get_color('data_background'),
-            grid_color="#D2D0CF",
+            grid_color=_c("grid_line"),
         )
         self.message_table.setHorizontalHeader(header)
 
@@ -7182,7 +7191,7 @@ class MainWindow(QtWidgets.QMainWindow):
         filter_font = QtGui.QFont("Kode Mono", -1)
         filter_font.setPixelSize(13)
         filter_style = (
-            "QLineEdit { background-color: white; color: #333333; "
+            f"QLineEdit {{ background-color: {_c('input_background')}; color: {_c('input_foreground')}; "
             "border: none; padding: 1px 3px; }"
         )
         for col in range(self.message_table.columnCount()):
@@ -7275,7 +7284,7 @@ class MainWindow(QtWidgets.QMainWindow):
         header = _FilterHeader(
             self.contacts_table, label_h=30, strip_h=30,
             strip_bg=self.config.get_color('data_background'),
-            grid_color="#D2D0CF",
+            grid_color=_c("grid_line"),
         )
         self.contacts_table.setHorizontalHeader(header)
 
@@ -7298,7 +7307,7 @@ class MainWindow(QtWidgets.QMainWindow):
         filter_font = QtGui.QFont("Kode Mono", -1)
         filter_font.setPixelSize(13)
         filter_style = (
-            "QLineEdit { background-color: white; color: #333333; "
+            f"QLineEdit {{ background-color: {_c('input_background')}; color: {_c('input_foreground')}; "
             "border: none; padding: 1px 3px; }"
         )
         self._contacts_filters: List[Optional[QtWidgets.QLineEdit]] = []
@@ -7307,13 +7316,13 @@ class MainWindow(QtWidgets.QMainWindow):
                 # Fav filters with a checkbox (checked = favorites only)
                 # instead of a text box; see _apply_contacts_filter.
                 fav_box = QtWidgets.QWidget()
-                fav_box.setStyleSheet("background-color: white;")
+                fav_box.setStyleSheet(f"background-color: {_c('input_background')};")
                 fav_layout = QtWidgets.QHBoxLayout(fav_box)
                 fav_layout.setContentsMargins(0, 0, 0, 0)
                 self.contacts_fav_filter = QtWidgets.QCheckBox()
                 self.contacts_fav_filter.setStyleSheet(
                     "QCheckBox { font-family: Roboto; font-size: 13px; "
-                    "color: #333333; background-color: white; }"
+                    f"color: {_c('input_foreground')}; background-color: {_c('input_background')}; }}"
                 )
                 self.contacts_fav_filter.setToolTip("Show favorites only")
                 self.contacts_fav_filter.toggled.connect(self._apply_contacts_filter)
@@ -7389,7 +7398,7 @@ class MainWindow(QtWidgets.QMainWindow):
                 elif col == _IMAGE_COL:
                     if raw:
                         item = QTableWidgetItem("View")
-                        item.setForeground(QColor("#0078d7"))
+                        item.setForeground(QColor(_c("detail_link")))
                         item.setData(Qt.UserRole, raw)
                     else:
                         item = QTableWidgetItem("—")
@@ -7420,7 +7429,7 @@ class MainWindow(QtWidgets.QMainWindow):
             # Far-right "Delete" action link.
             del_item = QTableWidgetItem("Delete")
             del_item.setFont(kode_font)
-            del_item.setForeground(QColor("#cc0000"))
+            del_item.setForeground(QColor(_c("note_foreground")))
             del_item.setTextAlignment(Qt.AlignCenter)
             del_item.setFlags(Qt.ItemIsEnabled | Qt.ItemIsSelectable)
             self.contacts_table.setItem(table_row, _DELETE_COL, del_item)
@@ -7585,8 +7594,10 @@ class MainWindow(QtWidgets.QMainWindow):
             return
         menu = QtWidgets.QMenu(table)
         menu.setStyleSheet(
-            "QMenu { background-color: #FFFFE1; color: black; border: 1px solid black; }"
-            "QMenu::item:selected { background-color: #e6e600; color: black; }"
+            f"QMenu {{ background-color: {_c('tooltip_background')}; color: {_c('tooltip_foreground')};"
+            f" border: 1px solid {_c('tooltip_foreground')}; }}"
+            f"QMenu::item:selected {{ background-color: {_c('tooltip_selection')};"
+            f" color: {_c('tooltip_foreground')}; }}"
         )
         copy_action = menu.addAction("Copy")
         action = menu.exec_(table.viewport().mapToGlobal(pos))
@@ -9617,10 +9628,11 @@ window.commstatBouncePin = function(srid) {
         list_widget.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         list_widget.setStyleSheet(
             f"QListWidget {{ background-color:{data_bg}; alternate-background-color:{alt_bg};"
-            f" color:{data_fg}; border:1px solid {COLOR_INPUT_BORDER};"
+            f" color:{data_fg}; border:1px solid {_c('input_border')};"
             f" font-family:'Kode Mono'; font-size:13px; }}"
             "QListWidget::item { padding:4px 6px; }"
-            "QListWidget::item:selected { background-color:#cce5ff; color:#000000; }"
+            f"QListWidget::item:selected {{ background-color:{_c('selection_background')};"
+            f" color:{_c('selection_foreground')}; }}"
         )
         for i, headline in enumerate(headlines[:20], 1):
             list_widget.addItem(f"{i}. {headline}")
@@ -12183,7 +12195,10 @@ def main() -> None:
     _web_settings.setAttribute(QWebEngineSettings.FullScreenSupportEnabled, True)
 
     # Set tooltip colors to match Windows (tan background, black text)
-    app.setStyleSheet("QToolTip { background-color: #FFFFE1; color: black; border: 1px solid black; }")
+    app.setStyleSheet(
+        f"QToolTip {{ background-color: {_c('tooltip_background')}; color: {_c('tooltip_foreground')};"
+        f" border: 1px solid {_c('tooltip_foreground')}; }}"
+    )
 
     # Load bundled fonts
     from PyQt5.QtGui import QFontDatabase

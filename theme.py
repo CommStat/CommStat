@@ -119,6 +119,12 @@ LIGHT_COLORS: Dict[str, str] = {
     # Tooltips and right-click menus
     "tooltip_background":   "#FFFFE1",
     "tooltip_foreground":   "#000000",
+    "tooltip_selection":    "#e6e600",   # highlighted item in the yellow right-click menu
+    # Main window
+    "toggle_inactive_background": "#DDDDDD",   # map-panel buttons (US, EU, Images ...) when off
+    "toggle_inactive_foreground": "#000000",
+    "menu_indicator_border":      "#7f7f7f",   # check boxes inside menus
+    "filter_input_border":        "rgba(0,0,0,0.25)",   # custom filter bar boxes
     # Help pages
     "help_background":      "#FFFFFF",
     "help_foreground":      COLOR_INPUT_TEXT,
