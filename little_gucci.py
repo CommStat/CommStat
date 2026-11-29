@@ -100,7 +100,7 @@ from text_utils import base_callsign, title_case
 from constants import (
     COLOR_BTN_CLOSE, COLOR_BTN_CYAN, COLOR_BTN_GRAY, COLOR_BTN_GREEN, COLOR_BTN_HELP,
     COLOR_BTN_RED, COMMSRVR_URL, CONFIG_FILE,
-    CONTACTS_RETENTION_HOURS, ConsoleColors, DATABASE_FILE, DEFAULT_COLORS,
+    CONTACTS_RETENTION_HOURS, ConsoleColors, DATABASE_FILE,
     DEFAULT_FILTER_START, DEFAULT_OBJECT_COLOR, DEFAULT_OBJECT_SHAPE, DEFAULT_RSS_FEEDS,
     DEV_RELOAD_DIALOGS, FONT_MONO, HEARTBEAT_DELAY_MS, HEARTBEAT_INTERVAL_MS, ICON_FILE,
     INTERNET_CHECK_INTERVAL, INTERNET_MONITOR_INTERVAL, MAP_HEIGHT, MAP_WIDTH, MAX_GROUP_NAME_LENGTH, NEWSFEED_PAUSE_MS,
@@ -9193,7 +9193,7 @@ window.commstatBouncePin = function(srid) {
 
     def _help_theme_colors(self) -> dict:
         """Live theme colors for help popups, so they track a theme change
-        instead of being stuck on the DEFAULT_COLORS baked in at import."""
+        instead of being stuck on colors fixed at import."""
         return {
             'panel_bg': self.config.get_color('module_background'),
             'prog_bg': self.config.get_color('program_background'),

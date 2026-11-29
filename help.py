@@ -15,7 +15,7 @@ ui_helpers.show_help_dialog; everything below is content.
 from PyQt5 import QtWidgets
 from PyQt5.QtCore import Qt, QUrl
 
-from constants import DEFAULT_COLORS, COLOR_BTN_CLOSE, TELEGRAM_INVITE_URL
+from constants import COLOR_BTN_CLOSE, TELEGRAM_INVITE_URL
 from theme import color as _c
 from ui_helpers import (
     make_button, make_title_strip, apply_standard_dialog_chrome, show_help_dialog, open_external_url,

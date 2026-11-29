@@ -27,6 +27,6 @@ python3 -I docs/theming/compare_shots.py /tmp/commstat-shots
 
 - **Phase 0** (done): inventory and baseline pictures.
 - **Phase 1** (done): `theme.py` holds the colors and the light/dark/auto setting (`theme = light` under `[DIRECTEDCONFIG]` in `config.ini`, default light). The main window's `get_color()` reads from it. Nothing looks different.
-- **Phase 2**: move the hard-coded colors in each file to `theme.color("<job name>")`, checking the pictures after each file.
+- **Phase 2** (done): every themed color in the code goes through `theme.color("<job name>")`. Help pages are recolored centrally by `theme.recolor_html()` in `ui_helpers.make_help_dialog`. Fixed colors stay written where they are. `constants.py` still holds the light values that `theme.py` reads. `convert.py` did the mechanical part. The inventory CSV's line numbers are from before Phase 2.
 - **Phase 3**: the dark colors, the Fusion style and dark Qt palette, and the Theme menu.
 - **Phase 3b**: user color picker.

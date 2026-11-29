@@ -68,6 +68,11 @@ FONT_MONO_STACK   = "'Kode Mono'"
 # UI Colors
 # =============================================================================
 
+# These are the LIGHT theme's values. theme.py builds its light color set from
+# them; code that draws something should ask theme.color("<job name>") instead
+# of using these names directly, so the color follows the light/dark setting.
+# The COLOR_BTN_* action-button colors are fixed and may be used directly.
+
 # Input / form fields
 COLOR_INPUT_TEXT    = "#333333"
 COLOR_INPUT_BORDER  = "#cccccc"
@@ -84,7 +89,7 @@ COLOR_BTN_HELP  = "#e83e8c"  # Help buttons app-wide
 COLOR_BTN_CLOSE = "#555555"  # Close/dismiss buttons app-wide
 
 # =============================================================================
-# Default Color Scheme (used by ConfigManager / config.ini)
+# Default Color Scheme - the light theme's values (read through theme.py)
 # =============================================================================
 
 DEFAULT_COLORS: Dict[str, str] = {
