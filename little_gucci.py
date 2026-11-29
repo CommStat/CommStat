@@ -92,6 +92,7 @@ from PyQt5.QtMultimedia import QSoundEffect
 from connector_manager import ConnectorManager
 from js8_tcp_client import TCPConnectionPool
 from config_utils import read_config, write_config
+import theme
 from html import escape as html_escape
 import functools
 from id_utils import parse_message_datetime
@@ -1181,7 +1182,7 @@ class ConfigManager:
             config_path: Path to the configuration file
         """
         self.config_path = Path(config_path)
-        self.colors = DEFAULT_COLORS.copy()
+        self.colors = theme.colors()
         self.directed_config: Dict[str, str] = {}
         self.filter_settings: Dict[str, Any] = {}
         self._load()
@@ -1286,7 +1287,8 @@ class ConfigManager:
         }
 
     def get_color(self, key: str) -> str:
-        """Get a color value by key. Every color comes from constants.DEFAULT_COLORS."""
+        """Get a color value by key. Every color comes from theme.py (the active light/dark set
+        plus the fixed colors that carry meaning)."""
         return self.colors.get(key, '#FFFFFF')
 
     def _save_setting(self, key: str, value) -> None:

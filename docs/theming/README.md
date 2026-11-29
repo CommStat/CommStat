@@ -1,0 +1,32 @@
+# Theming work (branch `theme-work`)
+
+Working files for adding light/dark theming to CommStat. The plan itself is kept outside this repo (in the author's notes).
+
+| File | What it is |
+|---|---|
+| `color-inventory.md` / `.csv` | Every color in the code, sorted into Fixed (carries meaning) and Themed (decoration) |
+| `scan.py`, `classify.py` | Rebuild the inventory |
+| `baseline-light/` | Pictures of the main window, menus and dialogs before any theming (2026-11-29, Linux Mint, version 5.9.2). The QRZ password is blacked out |
+| `snap_dialogs.py` | Opens CommStat and takes those pictures again |
+| `compare_shots.py` | Compares new pictures against `baseline-light/` |
+| `test_theme.py` | Checks for `theme.py` (no display needed) |
+
+## Checking that Light still looks exactly the same
+
+With CommStat closed, from the CommStat folder:
+
+```bash
+python3 -m unittest docs/theming/test_theme.py
+QT_QPA_PLATFORMTHEME= python3 docs/theming/snap_dialogs.py /tmp/commstat-shots
+python3 -I docs/theming/compare_shots.py /tmp/commstat-shots
+```
+
+`snap_dialogs.py` uses the real `config.ini` and `traffic.db3`. If JS8Call isn't running, CommStat turns the JS8 connectors off after 12 failed reconnects; the script turns them back to how they were when it finishes. To try a mode without changing `config.ini`, set `COMMSTAT_THEME=light`, `dark` or `auto` in front of the command.
+
+## Phases
+
+- **Phase 0** (done): inventory and baseline pictures.
+- **Phase 1** (done): `theme.py` holds the colors and the light/dark/auto setting (`theme = light` under `[DIRECTEDCONFIG]` in `config.ini`, default light). The main window's `get_color()` reads from it. Nothing looks different.
+- **Phase 2**: move the hard-coded colors in each file to `theme.color("<job name>")`, checking the pictures after each file.
+- **Phase 3**: the dark colors, the Fusion style and dark Qt palette, and the Theme menu.
+- **Phase 3b**: user color picker.

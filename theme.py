@@ -1,0 +1,291 @@
+# Copyright (c) 2026 Manuel Ochoa
+# This file is part of CommStat.
+# Licensed under the GNU General Public License v3.0.
+"""
+theme.py - Light / dark color theme for the CommStat user interface.
+
+Every themed color has a *job* name (program_background, input_border,
+selection_background ...) instead of being typed into a stylesheet. The active
+color set fills those names:
+
+  light   today's CommStat colors (the default)
+  dark    standard neutral dark colors (added in a later step)
+  auto    light or dark, following the operating system
+
+Colors that carry meaning (StatRep status, how a message arrived, alerts,
+connection status, action buttons, map overlays ...) are NOT themed: they live
+in FIXED_COLORS and look the same in every mode.
+
+The mode is decided once, the first time a color is asked for, and kept until
+CommStat restarts. It comes from (first match wins):
+  1. the COMMSTAT_THEME environment variable (light / dark / auto) - for testing
+  2. "theme" in the [DIRECTEDCONFIG] section of config.ini
+  3. light
+
+Nothing here may stop CommStat from starting: any error while reading the
+setting or asking the operating system falls back to light.
+"""
+
+import os
+import subprocess
+import sys
+from pathlib import Path
+from typing import Dict, Optional
+
+from config_utils import read_config
+from constants import (
+    CONFIG_FILE, DEFAULT_COLORS,
+    COLOR_INPUT_TEXT, COLOR_INPUT_BORDER, COLOR_DISABLED_BG, COLOR_DISABLED_TEXT,
+    COLOR_BTN_RED, COLOR_BTN_GREEN, COLOR_BTN_BLUE, COLOR_BTN_CYAN, COLOR_BTN_GRAY,
+    COLOR_BTN_HELP, COLOR_BTN_CLOSE,
+)
+
+MODES = ("light", "dark", "auto")
+DEFAULT_MODE = "light"
+SETTING_KEY = "theme"            # [DIRECTEDCONFIG] theme = light | dark | auto
+ENV_OVERRIDE = "COMMSTAT_THEME"
+
+_HERE = Path(__file__).parent.resolve()
+
+# =============================================================================
+# Fixed colors - carry meaning, identical in every mode
+# =============================================================================
+
+_FIXED_KEYS = (
+    # StatRep condition indicators (tables, map, StatRep dialog)
+    "condition_green", "condition_yellow", "condition_red", "condition_gray",
+    "condition_purple", "condition_magenta",
+    # Panels that are already dark in the light theme
+    "newsfeed_background", "newsfeed_foreground",
+    "time_background", "time_foreground",
+    "feed_background", "feed_foreground",
+)
+
+FIXED_COLORS: Dict[str, str] = {key: DEFAULT_COLORS[key] for key in _FIXED_KEYS}
+FIXED_COLORS.update({
+    # Action buttons
+    "button_red":   COLOR_BTN_RED,
+    "button_green": COLOR_BTN_GREEN,
+    "button_blue":  COLOR_BTN_BLUE,
+    "button_cyan":  COLOR_BTN_CYAN,
+    "button_gray":  COLOR_BTN_GRAY,
+    "button_help":  COLOR_BTN_HELP,
+    "button_close": COLOR_BTN_CLOSE,
+    "button_text":  "#FFFFFF",
+})
+
+# =============================================================================
+# Themed colors - one value per job
+# =============================================================================
+
+# Light = today's CommStat colors, exactly. Keep every value identical to what
+# the code uses now; the light theme must not change a single pixel.
+LIGHT_COLORS: Dict[str, str] = {
+    # Main window (from DEFAULT_COLORS)
+    "program_background":   DEFAULT_COLORS["program_background"],
+    "program_foreground":   DEFAULT_COLORS["program_foreground"],
+    "menu_background":      DEFAULT_COLORS["menu_background"],
+    "menu_foreground":      DEFAULT_COLORS["menu_foreground"],
+    "title_bar_background": DEFAULT_COLORS["title_bar_background"],
+    "title_bar_foreground": DEFAULT_COLORS["title_bar_foreground"],
+    # Data tables
+    "data_background":      DEFAULT_COLORS["data_background"],
+    "data_foreground":      DEFAULT_COLORS["data_foreground"],
+    "grid_line":            "#D2D0CF",   # main-window tables
+    "dialog_grid_line":     "#cccccc",   # dialog tables
+    # Dialogs / modules
+    "module_background":    DEFAULT_COLORS["module_background"],
+    "module_foreground":    DEFAULT_COLORS["module_foreground"],
+    "secondary_foreground": "#444444",   # character counters, muted labels
+    # Input boxes
+    "input_background":          "#FFFFFF",
+    "input_foreground":          COLOR_INPUT_TEXT,
+    "input_border":              COLOR_INPUT_BORDER,
+    "input_focus_border":        "#007bff",
+    "input_disabled_background": COLOR_DISABLED_BG,
+    "input_disabled_foreground": COLOR_DISABLED_TEXT,
+    "placeholder_foreground":    "#8A8A8A",
+    "button_disabled_background": "#cccccc",
+    "button_disabled_foreground": "#888888",
+    # Selection
+    "selection_background": "#cce5ff",
+    "selection_foreground": "#000000",
+    # Tooltips and right-click menus
+    "tooltip_background":   "#FFFFE1",
+    "tooltip_foreground":   "#000000",
+    # Help pages
+    "help_background":      "#FFFFFF",
+    "help_foreground":      COLOR_INPUT_TEXT,
+    "help_heading":         "#555555",
+    "help_border":          "#C8C8C8",
+    # Links and note text
+    "link":                 "#0000CC",
+    "note_foreground":      "#CC0000",
+}
+
+# Dark is filled in a later step. Until then "dark" shows the light colors.
+DARK_COLORS: Dict[str, str] = {}
+
+_SETS = {"light": LIGHT_COLORS, "dark": DARK_COLORS}
+
+# =============================================================================
+# Operating-system light/dark detection
+# =============================================================================
+
+# Linux theme names that mean dark. Raspberry Pi OS's dark theme is "PiXnoir";
+# many dark themes (e.g. "Midnight-Night") never say "dark".
+_DARK_NAME_HINTS = ("dark", "night", "noir", "black")
+
+
+def _run(cmd, timeout: float = 2.0) -> Optional[str]:
+    """Run a small command and return its output, or None if it fails in any way."""
+    try:
+        out = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return None
+    if out.returncode != 0:
+        return None
+    return out.stdout.strip().strip("'\"")
+
+
+def _name_looks_dark(name: Optional[str]) -> bool:
+    return bool(name) and any(hint in name.lower() for hint in _DARK_NAME_HINTS)
+
+
+def _windows_is_dark() -> Optional[bool]:
+    try:
+        import winreg
+        key = winreg.OpenKey(
+            winreg.HKEY_CURRENT_USER,
+            r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize")
+        try:
+            value, _ = winreg.QueryValueEx(key, "AppsUseLightTheme")
+        finally:
+            winreg.CloseKey(key)
+        return value == 0
+    except Exception:
+        return None
+
+
+def _macos_is_dark() -> Optional[bool]:
+    # "defaults" prints "Dark" in dark mode and fails (key not set) in light mode.
+    out = _run(["defaults", "read", "-g", "AppleInterfaceStyle"])
+    return out is not None and out.lower() == "dark"
+
+
+def _kde_is_dark() -> Optional[bool]:
+    path = Path.home() / ".config" / "kdeglobals"
+    try:
+        text = path.read_text(errors="replace")
+    except OSError:
+        return None
+    for line in text.splitlines():
+        if line.strip().lower().startswith("colorscheme="):
+            return _name_looks_dark(line.split("=", 1)[1])
+    return None
+
+
+def _linux_is_dark() -> Optional[bool]:
+    # 1. GNOME 42+ (and others) "prefer-dark" setting
+    scheme = _run(["gsettings", "get", "org.gnome.desktop.interface", "color-scheme"])
+    if scheme == "prefer-dark":
+        return True
+    # 2. Cinnamon (Linux Mint), then GTK theme name
+    for schema in ("org.cinnamon.desktop.interface", "org.gnome.desktop.interface"):
+        name = _run(["gsettings", "get", schema, "gtk-theme"])
+        if name:
+            return _name_looks_dark(name)
+    # 3. KDE Plasma
+    kde = _kde_is_dark()
+    if kde is not None:
+        return kde
+    # 4. GTK_THEME environment variable
+    env = os.environ.get("GTK_THEME")
+    if env:
+        return _name_looks_dark(env)
+    if scheme is not None:
+        return False   # gsettings answered "default" / "prefer-light"
+    return None
+
+
+def os_is_dark() -> bool:
+    """True when the operating system is set to a dark theme. Unknown counts as light."""
+    try:
+        if sys.platform == "win32":
+            result = _windows_is_dark()
+        elif sys.platform == "darwin":
+            result = _macos_is_dark()
+        else:
+            result = _linux_is_dark()
+    except Exception as e:   # never let detection stop CommStat
+        print(f"[theme] Could not detect the system theme ({e}); using light.")
+        result = None
+    return bool(result)
+
+# =============================================================================
+# Mode and active colors
+# =============================================================================
+
+_state: Dict[str, Optional[str]] = {"setting": None, "mode": None}
+
+
+def _read_setting() -> str:
+    env = os.environ.get(ENV_OVERRIDE, "").strip().lower()
+    if env in MODES:
+        return env
+    try:
+        config = read_config(_HERE / CONFIG_FILE)
+        value = config.get("DIRECTEDCONFIG", SETTING_KEY, fallback=DEFAULT_MODE).strip().lower()
+    except Exception:
+        return DEFAULT_MODE
+    if value not in MODES:
+        print(f"[theme] Unknown theme '{value}' in config.ini; using {DEFAULT_MODE}.")
+        return DEFAULT_MODE
+    return value
+
+
+def setting() -> str:
+    """What the user chose: light, dark or auto."""
+    if _state["setting"] is None:
+        _state["setting"] = _read_setting()
+    return _state["setting"]
+
+
+def mode() -> str:
+    """What is showing: light or dark. Decided once per run."""
+    if _state["mode"] is None:
+        chosen = setting()
+        if chosen == "auto":
+            chosen = "dark" if os_is_dark() else "light"
+        if chosen == "dark" and not DARK_COLORS:
+            chosen = "light"   # dark colors not built yet
+        _state["mode"] = chosen
+    return _state["mode"]
+
+
+def is_dark() -> bool:
+    return mode() == "dark"
+
+
+_active: Dict[str, str] = {}
+
+
+def colors() -> Dict[str, str]:
+    """Every color name -> value for this run (themed set plus the fixed colors).
+    Returns a copy, so callers may change it freely."""
+    if not _active:
+        _active.update(LIGHT_COLORS)
+        _active.update(_SETS.get(mode(), {}))   # missing dark names fall back to light
+        _active.update(FIXED_COLORS)
+    return dict(_active)
+
+
+def color(name: str, fallback: str = "#FFFFFF") -> str:
+    """One color by name. Unknown names give the fallback (and a note on the console)."""
+    if not _active:
+        colors()
+    value = _active.get(name)
+    if value is None:
+        print(f"[theme] Unknown color name '{name}'")
+        return fallback
+    return value
