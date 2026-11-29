@@ -23,9 +23,9 @@ from PyQt5.QtWidgets import (
 from constants import (
     SPEED_OPTIONS, INTERNET_RIG,
     COMMSRVR_URL,
-    DEFAULT_COLORS,
     COLOR_BTN_BLUE, COLOR_BTN_CYAN, COLOR_BTN_RED, COLOR_BTN_HELP,
 )
+from theme import color as _c, recolor_html
 from db_utils import db_connect
 from id_utils import generate_time_based_id
 from transmit_base import RigDialogMixin
@@ -54,11 +54,11 @@ NEWLINE_PLACEHOLDER = "||"
 _COMMSRVR = COMMSRVR_URL
 
 
-_PANEL_BG = DEFAULT_COLORS.get("module_background",    "#DDDDDD")
-_PANEL_FG = DEFAULT_COLORS.get("module_foreground",    "#000000")
+_PANEL_BG = _c("module_background")
+_PANEL_FG = _c("module_foreground")
 
 _COL_CANCEL = "#555555"
-_COL_COUNTER = "#444444"  # muted but legible counter text (COLOR_DISABLED_TEXT is too light here)
+_COL_COUNTER = _c("secondary_foreground")  # muted but legible counter text (COLOR_DISABLED_TEXT is too light here)
 
 # ── Help content ──────────────────────────────────────────────────────────────
 # Lives beside the feature it documents. Chrome comes from ui_helpers.
@@ -156,9 +156,10 @@ class AlertDialog(RigDialogMixin, QDialog):
         self.setStyleSheet(
             f"QDialog {{ background-color:{_PANEL_BG}; }}"
             f"QLabel {{ font-family:Roboto; font-size:13px; color:{_PANEL_FG}; }}"
-            f"QPlainTextEdit {{ background-color:white; color:#333333; border:1px solid #cccccc;"
+            f"QPlainTextEdit {{ background-color:{_c('input_background')}; color:{_c('input_foreground')};"
+            f" border:1px solid {_c('input_border')};"
             f" border-radius:4px; padding:2px 6px; font-family:'Kode Mono'; font-size:13px; }}"
-            f"QPlainTextEdit:focus {{ border:1px solid #007bff; }}"
+            f"QPlainTextEdit:focus {{ border:1px solid {_c('input_focus_border')}; }}"
         )
 
         body = QVBoxLayout(self)
@@ -290,7 +291,7 @@ class AlertDialog(RigDialogMixin, QDialog):
         body.addLayout(btn_row)
 
     def _on_help_clicked(self) -> None:
-        show_help_dialog(self, "Alert Help", _HELP_HTML, width=470, height=440)
+        show_help_dialog(self, "Alert Help", recolor_html(_HELP_HTML), width=470, height=440)
 
     # =========================================================================
     # Config / DB

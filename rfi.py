@@ -20,9 +20,9 @@ from PyQt5.QtWidgets import (
 )
 
 from constants import (
-    DEFAULT_COLORS, COLOR_INPUT_TEXT, COLOR_INPUT_BORDER,
     COLOR_BTN_BLUE, COLOR_BTN_RED, COLOR_BTN_HELP,
 )
+from theme import color as _c, recolor_html
 from db_utils import db_connect
 from id_utils import generate_time_based_id
 from ui_helpers import (show_error, get_internet_user_settings, make_title_strip,
@@ -40,11 +40,11 @@ MIN_MESSAGE_LENGTH   = 4
 MAX_MESSAGE_LENGTH   = 1500
 NEWLINE_PLACEHOLDER  = "||"
 
-_PANEL_BG = DEFAULT_COLORS.get("module_background",    "#DDDDDD")
-_PANEL_FG = DEFAULT_COLORS.get("module_foreground",    "#000000")
+_PANEL_BG = _c("module_background")
+_PANEL_FG = _c("module_foreground")
 
 _COL_CANCEL = "#555555"
-_COL_COUNTER = "#444444"  # muted but legible counter text (COLOR_DISABLED_TEXT is too light here)
+_COL_COUNTER = _c("secondary_foreground")  # muted but legible counter text (COLOR_DISABLED_TEXT is too light here)
 
 _WIN_W          = 700  # matches the Group Message dialog
 _WIN_H          = 470
@@ -140,8 +140,8 @@ class RFIDialog(QDialog):
         self.setStyleSheet(
             f"QDialog {{ background-color:{_PANEL_BG}; }}"
             f"QLabel {{ color:{_PANEL_FG}; font-family:Roboto; font-size:13px; }}"
-            f"QPlainTextEdit {{ background-color:white; color:{COLOR_INPUT_TEXT};"
-            f" border:1px solid {COLOR_INPUT_BORDER}; border-radius:4px; padding:4px;"
+            f"QPlainTextEdit {{ background-color:{_c('input_background')}; color:{_c('input_foreground')};"
+            f" border:1px solid {_c('input_border')}; border-radius:4px; padding:4px;"
             f" font-family:'Kode Mono'; font-size:13px; }}"
         )
 
@@ -309,7 +309,7 @@ class RFIDialog(QDialog):
 
     def _on_help_clicked(self) -> None:
         """Explain Requests for Information and how they are tracked."""
-        show_help_dialog(self, "Request for Information Help", _HELP_HTML, width=520)
+        show_help_dialog(self, "Request for Information Help", recolor_html(_HELP_HTML), width=520)
 
     def _enforce_message_limit(self) -> None:
         """Hard-cap the message at the character limit (measured post-cleaning,

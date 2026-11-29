@@ -97,6 +97,7 @@ LIGHT_COLORS: Dict[str, str] = {
     "module_background":    DEFAULT_COLORS["module_background"],
     "module_foreground":    DEFAULT_COLORS["module_foreground"],
     "module_foreground_strong": "#000000",   # explanatory text drawn in pure black
+    "tool_foreground":      "#333333",   # text color handed to Brevity / Grid Finder
     "secondary_foreground": "#444444",   # character counters, muted labels
     # Grey info boxes (e.g. QRZ Settings test result)
     "info_box_background":  "#f0f0f0",
@@ -287,6 +288,25 @@ def colors() -> Dict[str, str]:
         _active.update(_SETS.get(mode(), {}))   # missing dark names fall back to light
         _active.update(FIXED_COLORS)
     return dict(_active)
+
+
+# Colors that appear typed into help/notice HTML. recolor_html() swaps exactly
+# these (their light values) for the active ones; every other color in the
+# HTML - e.g. the green/yellow/red StatRep examples - is left alone.
+HTML_COLOR_NAMES = ("help_foreground", "help_heading",
+                    "note_foreground", "note_foreground_deep", "note_foreground_bright")
+
+
+def recolor_html(html: str) -> str:
+    """Return help/notice HTML in the active theme's colors. In light mode the
+    text is returned unchanged."""
+    if mode() == "light":
+        return html
+    import re
+    mapping = {LIGHT_COLORS[name].lower(): color(name) for name in HTML_COLOR_NAMES}
+    pattern = re.compile("|".join(re.escape(hex_) for hex_ in mapping), re.IGNORECASE)
+    # one pass, so a replaced color is never replaced again
+    return pattern.sub(lambda m: mapping[m.group(0).lower()], html)
 
 
 def color(name: str, fallback: str = "#FFFFFF") -> str:

@@ -23,10 +23,10 @@ from PyQt5.QtWidgets import QDialog
 
 from constants import (
     SPEED_OPTIONS, INTERNET_RIG,
-    DEFAULT_COLORS, COLOR_INPUT_TEXT, COLOR_INPUT_BORDER,
     COLOR_BTN_GREEN, COLOR_BTN_BLUE, COLOR_BTN_CYAN, COLOR_BTN_HELP, COLOR_BTN_RED,
     RIG_FREQ_DELAY_MS,
 )
+from theme import color as _c, recolor_html
 from db_utils import db_connect
 from id_utils import generate_time_based_id
 from statrep import STATUS_EVENT, STATUS_ATTACK, make_uppercase
@@ -118,12 +118,12 @@ MESSAGE_MIN = 35
 MESSAGE_MAX = 500
 NEWLINE_PLACEHOLDER = "||"
 
-_DATA_BG    = DEFAULT_COLORS.get("data_background",     "#F8F6F4")
-_PANEL_BG   = DEFAULT_COLORS.get("module_background",   "#DDDDDD")
-_PANEL_FG   = DEFAULT_COLORS.get("module_foreground",   "#000000")
+_DATA_BG    = _c("data_background")
+_PANEL_BG   = _c("module_background")
+_PANEL_FG   = _c("module_foreground")
 _COL_CANCEL = "#555555"
 _COL_PINK   = COLOR_BTN_HELP
-_COL_COUNTER = "#444444"  # muted but legible counter text (COLOR_DISABLED_TEXT is too light here)
+_COL_COUNTER = _c("secondary_foreground")  # muted but legible counter text (COLOR_DISABLED_TEXT is too light here)
 
 # All 12 statrep condition columns, all forced to the Incident type's status code.
 _CONDITION_COLUMNS = [
@@ -557,8 +557,8 @@ class GroupIncidentDialog(RigDialogMixin, QDialog):
             f"MIN {MESSAGE_MIN} - MAX {MESSAGE_MAX} characters, multiple lines allowed"
         )
         self.message_edit.setStyleSheet(
-            f"background-color: white; color: {COLOR_INPUT_TEXT};"
-            f" border: 1px solid {COLOR_INPUT_BORDER}; border-radius: 4px; padding: 2px 4px;"
+            f"background-color: {_c('input_background')}; color: {_c('input_foreground')};"
+            f" border: 1px solid {_c('input_border')}; border-radius: 4px; padding: 2px 4px;"
             " font-family: 'Kode Mono'; font-size: 13px;"
         )
         self.message_edit.textChanged.connect(self._enforce_message_limit)
@@ -611,7 +611,7 @@ class GroupIncidentDialog(RigDialogMixin, QDialog):
 
     def _on_help_clicked(self) -> None:
         """Show a styled help dialog explaining Events, Attacks, and how pinning works."""
-        show_help_dialog(self, "Group Incident Help", _HELP_HTML, width=470)
+        show_help_dialog(self, "Group Incident Help", recolor_html(_HELP_HTML), width=470)
 
     def _validate(self, enforce_min: bool = True) -> bool:
         """Validate all form fields. Returns True if valid.
@@ -674,7 +674,7 @@ class GroupIncidentDialog(RigDialogMixin, QDialog):
         """Launch Grid Finder and wire selected grid back to the grid field."""
         from gridfinder import GridFinderApp
         self._grid_finder = GridFinderApp(
-            self.module_background, "#333333", self.data_background, "#000000", parent=self
+            self.module_background, _c("tool_foreground"), self.data_background, _c("data_foreground"), parent=self
         )
         self._grid_finder.setWindowModality(QtCore.Qt.ApplicationModal)
         self._grid_finder.grid_selected.connect(self._on_grid_finder_selected)

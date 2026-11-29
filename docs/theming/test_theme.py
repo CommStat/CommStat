@@ -61,6 +61,36 @@ class LightIsToday(unittest.TestCase):
         self.assertEqual(theme.color("no_such_color", "#ABCDEF"), "#ABCDEF")
 
 
+class RecolorHtml(unittest.TestCase):
+
+    HTML = ('<div style="color: #333333;"><h3 style="color:#555555;">Mode</h3>'
+            '<span style="color:#CC0000">Note:</span>'
+            '<td bgcolor="#28a745"><b style="color:#FFFFFF;">Green</b></td></div>')
+
+    def tearDown(self):
+        fresh()
+
+    def test_light_returns_text_unchanged(self):
+        fresh()
+        with mock.patch.dict(os.environ, {theme.ENV_OVERRIDE: "light"}):
+            self.assertIs(theme.recolor_html(self.HTML), self.HTML)
+
+    def test_dark_swaps_only_help_colors_once(self):
+        fresh()
+        # a dark heading color equal to a light value must not be replaced again
+        fake_dark = {"help_foreground": "#555555", "help_heading": "#A0A0A0",
+                     "note_foreground": "#FF6B6B", "program_background": "#1E1E1E"}
+        with mock.patch.dict(os.environ, {theme.ENV_OVERRIDE: "dark"}), \
+                mock.patch.dict(theme.DARK_COLORS, fake_dark), \
+                mock.patch.dict(theme._SETS, {"dark": fake_dark}):
+            out = theme.recolor_html(self.HTML)
+        self.assertIn('color: #555555;', out)          # was #333333
+        self.assertIn('color:#A0A0A0;', out)           # was #555555, not chained
+        self.assertIn('color:#FF6B6B', out)
+        self.assertIn('bgcolor="#28a745"', out)         # status example untouched
+        self.assertIn('color:#FFFFFF;', out)
+
+
 class ChoosingTheMode(unittest.TestCase):
 
     def setUp(self):
