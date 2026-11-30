@@ -10,6 +10,7 @@ Working files for adding light/dark theming to CommStat. The plan itself is kept
 | `snap_dialogs.py` | Opens CommStat and takes those pictures again |
 | `compare_shots.py` | Compares new pictures against `baseline-light/` |
 | `test_theme.py` | Checks for `theme.py` (no display needed) |
+| `CHANGELOG-theming.md` | What the theming changed, and how new code should use it |
 
 ## Checking that Light still looks exactly the same
 
