@@ -3988,7 +3988,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self.ui_theme_group.setExclusive(True)
         saved_theme = self.config.get_ui_theme()
         self.ui_theme_actions = {}
-        for value, text in (("auto", "Auto (follow system)"), ("light", "Light"),
+        for value, text in (("auto", "Auto (follow system)"), ("light", "Light (Default)"),
                             ("dark", "Dark"), ("custom", "Custom")):
             action = QtWidgets.QAction(text, self)
             action.setCheckable(True)
