@@ -11,6 +11,8 @@ color set fills those names:
   light   today's CommStat colors (the default)
   dark    standard neutral dark colors (added in a later step)
   auto    light or dark, following the operating system
+  custom  the user's own colors (Settings > Theme > Custom colors...), built on
+          top of light or dark and saved in the [THEMECOLORS] section of config.ini
 
 Colors that carry meaning (StatRep status, how a message arrived, alerts,
 connection status, action buttons, map overlays ...) are NOT themed: they live
@@ -18,7 +20,7 @@ in FIXED_COLORS and look the same in every mode.
 
 The mode is decided once, the first time a color is asked for, and kept until
 CommStat restarts. It comes from (first match wins):
-  1. the COMMSTAT_THEME environment variable (light / dark / auto) - for testing
+  1. the COMMSTAT_THEME environment variable (light / dark / auto / custom) - for testing
   2. "theme" in the [DIRECTEDCONFIG] section of config.ini
   3. light
 
@@ -27,12 +29,13 @@ setting or asking the operating system falls back to light.
 """
 
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
-from typing import Dict, Optional
+from typing import Dict, Optional, Tuple
 
-from config_utils import read_config
+from config_utils import read_config, write_config
 from constants import (
     CONFIG_FILE, DEFAULT_COLORS,
     COLOR_INPUT_TEXT, COLOR_INPUT_BORDER, COLOR_DISABLED_BG, COLOR_DISABLED_TEXT,
@@ -40,10 +43,11 @@ from constants import (
     COLOR_BTN_HELP, COLOR_BTN_CLOSE,
 )
 
-MODES = ("light", "dark", "auto")
+MODES = ("light", "dark", "auto", "custom")
 DEFAULT_MODE = "light"
-SETTING_KEY = "theme"            # [DIRECTEDCONFIG] theme = light | dark | auto
+SETTING_KEY = "theme"            # [DIRECTEDCONFIG] theme = light | dark | auto | custom
 ENV_OVERRIDE = "COMMSTAT_THEME"
+CUSTOM_SECTION = "THEMECOLORS"   # [THEMECOLORS] base = light | dark, then <name> = <color>
 
 _HERE = Path(__file__).parent.resolve()
 
@@ -328,6 +332,7 @@ def os_is_dark() -> bool:
 # =============================================================================
 
 _state: Dict[str, Optional[str]] = {"setting": None, "mode": None}
+_custom: dict = {}   # {"base": "light" or "dark", "colors": {name: color}} once read
 
 
 def _read_setting() -> str:
@@ -346,7 +351,7 @@ def _read_setting() -> str:
 
 
 def setting() -> str:
-    """What the user chose: light, dark or auto."""
+    """What the user chose: light, dark, auto or custom."""
     if _state["setting"] is None:
         _state["setting"] = _read_setting()
     return _state["setting"]
@@ -358,12 +363,18 @@ def mode() -> str:
         chosen = setting()
         if chosen == "auto":
             chosen = "dark" if os_is_dark() else "light"
+        elif chosen == "custom":
+            chosen = saved_custom()[0]   # custom colors sit on top of light or dark
         _state["mode"] = chosen
     return _state["mode"]
 
 
 def is_dark() -> bool:
     return mode() == "dark"
+
+
+def is_custom() -> bool:
+    return setting() == "custom"
 
 
 _active: Dict[str, str] = {}
@@ -375,6 +386,8 @@ def colors() -> Dict[str, str]:
     if not _active:
         _active.update(LIGHT_COLORS)
         _active.update(_SETS.get(mode(), {}))   # missing dark names fall back to light
+        if is_custom():
+            _active.update(saved_custom()[1])
         _active.update(FIXED_COLORS)
     return dict(_active)
 
@@ -392,10 +405,9 @@ HTML_COLOR_NAMES = ("help_foreground", "help_heading",
 def recolor_html(html: str) -> str:
     """Return help/notice HTML in the active theme's colors. In light mode the
     text is returned unchanged."""
-    if mode() == "light":
-        return html
-    import re
     mapping = {LIGHT_COLORS[name].lower(): color(name) for name in HTML_COLOR_NAMES}
+    if all(old == new.lower() for old, new in mapping.items()):
+        return html   # light, or custom colors that leave the help pages alone
     pattern = re.compile("|".join(re.escape(hex_) for hex_ in mapping), re.IGNORECASE)
     # one pass, so a replaced color is never replaced again
     return pattern.sub(lambda m: mapping[m.group(0).lower()], html)
@@ -412,6 +424,214 @@ def color(name: str, fallback: str = "#FFFFFF") -> str:
     return value
 
 # =============================================================================
+# Custom colors (Settings > Theme > Custom colors...)
+# =============================================================================
+
+_HEX = re.compile(r"^#[0-9A-Fa-f]{6}$")
+_RGBA = re.compile(r"^rgba\((\d{1,3}),(\d{1,3}),(\d{1,3}),(0|1|0?\.\d+|1\.0+)\)$")
+
+
+def is_valid_color(value: str) -> bool:
+    """#RRGGBB or rgba(r,g,b,a) - the two forms the themed colors use."""
+    value = str(value).strip()
+    if _HEX.match(value):
+        return True
+    m = _RGBA.match(value.replace(" ", ""))
+    return bool(m) and all(int(n) <= 255 for n in m.groups()[:3])
+
+
+def _read_custom() -> Tuple[str, Dict[str, str]]:
+    try:
+        config = read_config(_HERE / CONFIG_FILE)
+        if not config.has_section(CUSTOM_SECTION):
+            return "light", {}
+        section = config[CUSTOM_SECTION]
+        base = section.get("base", "light").strip().lower()
+        if base not in _SETS:
+            base = "light"
+        picked = {}
+        for name, value in section.items():
+            value = value.strip()
+            if name in LIGHT_COLORS and is_valid_color(value):
+                picked[name] = value
+            elif name != "base":
+                print(f"[theme] Ignoring custom color '{name} = {value}' in config.ini.")
+        return base, picked
+    except Exception as e:
+        print(f"[theme] Could not read the custom colors ({e}); using light.")
+        return "light", {}
+
+
+def saved_custom() -> Tuple[str, Dict[str, str]]:
+    """The saved custom colors: (base set "light" or "dark", {name: color} that
+    differ from that base). Read once per run; returns a copy."""
+    if not _custom:
+        base, picked = _read_custom()
+        _custom["base"] = base
+        _custom["colors"] = picked
+    return _custom["base"], dict(_custom["colors"])
+
+
+def save_custom(base: str, chosen: Dict[str, str]) -> bool:
+    """Save custom colors to [THEMECOLORS] in config.ini. Only colors that
+    differ from the base set are written, so colors added to CommStat later
+    still get a sensible value. Takes effect at the next start."""
+    base = base if base in _SETS else "light"
+    start = dict(LIGHT_COLORS)
+    start.update(_SETS[base])
+    config = read_config(_HERE / CONFIG_FILE)
+    if config.has_section(CUSTOM_SECTION):
+        config.remove_section(CUSTOM_SECTION)
+    config.add_section(CUSTOM_SECTION)
+    config.set(CUSTOM_SECTION, "base", base)
+    for name in LIGHT_COLORS:
+        value = chosen.get(name)
+        if value and is_valid_color(value) and value.lower() != start[name].lower():
+            config.set(CUSTOM_SECTION, name, value)
+    if not write_config(config, _HERE / CONFIG_FILE):
+        return False
+    _custom["base"] = base          # so the window shows them if opened again
+    _custom["colors"] = {name: config.get(CUSTOM_SECTION, name)
+                         for name in config.options(CUSTOM_SECTION) if name != "base"}
+    return True
+
+
+def base_colors(base: str) -> Dict[str, str]:
+    """Every themed color of the light or dark set (no fixed colors)."""
+    result = dict(LIGHT_COLORS)
+    result.update(_SETS.get(base, {}))
+    return result
+
+
+def to_rgb(value: str) -> Optional[Tuple[int, int, int]]:
+    """(r, g, b) of a #RRGGBB or rgba() color; the alpha is ignored."""
+    value = str(value).strip()
+    if _HEX.match(value):
+        return tuple(int(value[i:i + 2], 16) for i in (1, 3, 5))
+    m = _RGBA.match(value.replace(" ", ""))
+    if m:
+        return tuple(int(n) for n in m.groups()[:3])
+    return None
+
+
+def contrast_ratio(a: str, b: str) -> float:
+    """WCAG contrast ratio of two colors: 1 (same) to 21 (black on white)."""
+    def lum(rgb):
+        def chan(c):
+            c = c / 255
+            return c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4
+        r, g, b_ = (chan(c) for c in rgb)
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b_
+    ra, rb = to_rgb(a), to_rgb(b)
+    if ra is None or rb is None:
+        return 21.0
+    hi, lo = sorted((lum(ra), lum(rb)), reverse=True)
+    return (hi + 0.05) / (lo + 0.05)
+
+
+# Text color / background color pairs the readability warning checks.
+READABILITY_PAIRS = (
+    ("program_foreground", "program_background"),
+    ("menu_foreground", "menu_background"),
+    ("title_bar_foreground", "title_bar_background"),
+    ("data_foreground", "data_background"),
+    ("module_foreground", "module_background"),
+    ("input_foreground", "input_background"),
+    ("selection_foreground", "selection_background"),
+    ("tooltip_foreground", "tooltip_background"),
+    ("toggle_inactive_foreground", "toggle_inactive_background"),
+    ("info_box_foreground", "info_box_background"),
+    ("help_foreground", "help_background"),
+    ("link", "help_background"),
+    ("note_foreground", "help_background"),
+)
+READABLE_RATIO = 2.5   # below this, text is hard to read (the Light column headings are 2.8)
+
+
+def hard_to_read(chosen: Dict[str, str]) -> list:
+    """(text name, background name, ratio) for each pair that is too close."""
+    return [(fg, bg, contrast_ratio(chosen[fg], chosen[bg]))
+            for fg, bg in READABILITY_PAIRS
+            if fg in chosen and bg in chosen
+            and contrast_ratio(chosen[fg], chosen[bg]) < READABLE_RATIO]
+
+
+# The Custom colors window lists these, in this order. Every themed color is
+# here exactly once; the fixed colors (status, alerts, action buttons ...) never are.
+PICKER_GROUPS = (
+    ("Main window", (
+        ("program_background", "Title strips and main window background"),
+        ("program_foreground", "Title strip text"),
+        ("menu_background", "Menu bar"),
+        ("menu_foreground", "Menu bar text"),
+        ("menu_indicator_checked", "Ticked items in menus"),
+        ("menu_indicator_border", "Check box edges in menus"),
+        ("toggle_inactive_background", "Map buttons when off (US, EU ...)"),
+        ("toggle_inactive_foreground", "Map button text when off"),
+        ("filter_input_border", "Filter bar box edges"),
+    )),
+    ("Tables", (
+        ("title_bar_background", "Column headings"),
+        ("title_bar_foreground", "Column heading text"),
+        ("data_background", "Table background"),
+        ("data_foreground", "Table text"),
+        ("grid_line", "Main window grid lines"),
+        ("dialog_grid_line", "Window grid lines"),
+        ("selection_background", "Selected row"),
+        ("selection_foreground", "Selected row text"),
+    )),
+    ("Windows", (
+        ("module_background", "Window background"),
+        ("module_foreground", "Window text"),
+        ("module_foreground_strong", "Strong window text"),
+        ("secondary_foreground", "Muted text (counters, hints)"),
+        ("tool_foreground", "Brevity and Grid Finder text"),
+        ("panel_border", "Box edges on a window"),
+        ("info_box_background", "Grey info boxes"),
+        ("info_box_foreground", "Info box text"),
+        ("info_box_muted", "Info box muted text"),
+        ("list_group_heading", "Group headings in drop-down lists"),
+    )),
+    ("Input boxes and buttons", (
+        ("input_background", "Input box"),
+        ("input_foreground", "Input box text"),
+        ("input_border", "Input box edge"),
+        ("input_focus_border", "Input box edge while typing"),
+        ("placeholder_foreground", "Hint text in empty boxes"),
+        ("input_disabled_background", "Input box when unavailable"),
+        ("input_disabled_foreground", "Input text when unavailable"),
+        ("button_disabled_background", "Button when unavailable"),
+        ("button_disabled_foreground", "Button text when unavailable"),
+    )),
+    ("Tooltips and right-click menus", (
+        ("tooltip_background", "Tooltip and right-click menu"),
+        ("tooltip_foreground", "Tooltip text"),
+        ("tooltip_selection", "Highlighted right-click item"),
+    )),
+    ("Help pages", (
+        ("help_background", "Help page background"),
+        ("help_foreground", "Help page text"),
+        ("help_heading", "Help headings"),
+        ("help_border", "Help page edge"),
+        ("help_caption", "Small captions"),
+        ("help_callout_yellow", "Tip box (yellow)"),
+        ("help_callout_green", "Tip box (green)"),
+        ("help_callout_pink", "Tip box (pink)"),
+        ("help_callout_blue", "Tip box (blue)"),
+        ("help_table_header", "Example table heading"),
+        ("help_table_row", "Example table row"),
+        ("help_table_row_alt", "Example table other row"),
+    )),
+    ("Links and notes", (
+        ("link", "Links"),
+        ("detail_link", "Links in message details"),
+        ("note_foreground", "Note: labels"),
+        ("note_foreground_deep", "Note: labels (deep red)"),
+        ("note_foreground_bright", "Note: labels (bright red)"),
+    )),
+)
+
+# =============================================================================
 # Qt style and palette
 # =============================================================================
 
@@ -426,10 +646,11 @@ def apply_to_app(app) -> None:
 
     Light: Fusion's own light palette, so a desktop color scheme (such as a
     dark qt5ct scheme) can't darken message boxes and other unstyled parts.
-    Dark: a dark palette, so the parts no stylesheet reaches - message boxes,
-    file pickers, scroll bars, plain menus - are dark as well."""
+    Dark and Custom: a palette built from the theme's colors, so the parts no
+    stylesheet reaches - message boxes, file pickers, scroll bars, plain
+    menus - match the rest of CommStat."""
     app.setStyle("Fusion")
-    if mode() != "dark":
+    if mode() != "dark" and not is_custom():
         app.setPalette(app.style().standardPalette())
         return
     from PyQt5 import QtGui
@@ -454,12 +675,25 @@ def apply_to_app(app) -> None:
         QtGui.QPalette.Link:            qc("link"),
         QtGui.QPalette.LinkVisited:     qc("link"),
         QtGui.QPalette.PlaceholderText: qc("placeholder_foreground"),
-        QtGui.QPalette.Light:           QtGui.QColor("#4A4A4A"),
-        QtGui.QPalette.Midlight:        QtGui.QColor("#3A3A3A"),
-        QtGui.QPalette.Mid:             QtGui.QColor("#303030"),
-        QtGui.QPalette.Dark:            QtGui.QColor("#1A1A1A"),
-        QtGui.QPalette.Shadow:          QtGui.QColor("#000000"),
     }
+    if is_custom():
+        # 3-D edge shades worked out from the custom panel color
+        window = qc("module_background")
+        roles.update({
+            QtGui.QPalette.Light:    window.lighter(150),
+            QtGui.QPalette.Midlight: window.lighter(125),
+            QtGui.QPalette.Mid:      window.darker(130),
+            QtGui.QPalette.Dark:     window.darker(200),
+            QtGui.QPalette.Shadow:   QtGui.QColor("#000000"),
+        })
+    else:
+        roles.update({
+            QtGui.QPalette.Light:    QtGui.QColor("#4A4A4A"),
+            QtGui.QPalette.Midlight: QtGui.QColor("#3A3A3A"),
+            QtGui.QPalette.Mid:      QtGui.QColor("#303030"),
+            QtGui.QPalette.Dark:     QtGui.QColor("#1A1A1A"),
+            QtGui.QPalette.Shadow:   QtGui.QColor("#000000"),
+        })
     for role, value in roles.items():
         pal.setColor(role, value)
     disabled = qc("input_disabled_foreground")

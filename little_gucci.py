@@ -1399,7 +1399,7 @@ class ConfigManager:
         self._save_setting('map_theme', value)
 
     def get_ui_theme(self) -> str:
-        """The saved Theme choice (light / dark / auto). theme.py reads it once
+        """The saved Theme choice (light / dark / auto / custom). theme.py reads it once
         at start-up, so a change shows after CommStat restarts."""
         value = str(self.directed_config.get('theme', theme.DEFAULT_MODE)).lower()
         return value if value in theme.MODES else theme.DEFAULT_MODE
@@ -3978,7 +3978,8 @@ class MainWindow(QtWidgets.QMainWindow):
         alerts_messages_help.triggered.connect(self._on_alerts_messages_help)
         self.menu.addAction(alerts_messages_help)
 
-        # THEME section: Auto follows the operating system's light/dark setting.
+        # THEME section: Auto follows the operating system's light/dark setting;
+        # Custom uses the colors picked in "Custom colors...".
         # Applied at start-up only (stylesheets are built when windows open).
         theme_label = QtWidgets.QAction("Theme", self)
         theme_label.setEnabled(False)  # Disabled as a section title
@@ -3986,13 +3987,19 @@ class MainWindow(QtWidgets.QMainWindow):
         self.ui_theme_group = QtWidgets.QActionGroup(self)
         self.ui_theme_group.setExclusive(True)
         saved_theme = self.config.get_ui_theme()
-        for value, text in (("auto", "Auto (follow system)"), ("light", "Light"), ("dark", "Dark")):
+        self.ui_theme_actions = {}
+        for value, text in (("auto", "Auto (follow system)"), ("light", "Light"),
+                            ("dark", "Dark"), ("custom", "Custom")):
             action = QtWidgets.QAction(text, self)
             action.setCheckable(True)
             action.setChecked(saved_theme == value)
             action.triggered.connect(lambda _checked, v=value: self._set_ui_theme(v))
             self.ui_theme_group.addAction(action)
             self.menu.addAction(action)
+            self.ui_theme_actions[value] = action
+        custom_colors_action = QtWidgets.QAction("Custom colors...", self)
+        custom_colors_action.triggered.connect(self._on_custom_colors)
+        self.menu.addAction(custom_colors_action)
 
         # Populate group checkboxes (will be called after menu setup)
         # Deferred to after db initialization in __init__
@@ -10055,9 +10062,24 @@ window.commstatBouncePin = function(srid) {
             return
         self.config.set_ui_theme(value)
         from ui_helpers import show_info
-        names = {"auto": "Auto (follow system)", "light": "Light", "dark": "Dark"}
+        names = {"auto": "Auto (follow system)", "light": "Light", "dark": "Dark",
+                 "custom": "Custom"}
         show_info(self, f"Theme set to {names.get(value, value)}.\n\n"
                         "Restart CommStat to apply it.", "Theme")
+
+    def _on_custom_colors(self) -> None:
+        """Open the Custom colors window; saving it also sets the Theme to Custom."""
+        from theme_colors import CustomColorsDialog
+        dialog = CustomColorsDialog(self)
+        saved = dialog.exec_() == QtWidgets.QDialog.Accepted
+        dialog.deleteLater()
+        if not saved:
+            return
+        self.config.set_ui_theme("custom")
+        self.ui_theme_actions["custom"].setChecked(True)
+        from ui_helpers import show_info
+        show_info(self, "Custom colors saved and Theme set to Custom.\n\n"
+                        "Restart CommStat to apply them.", "Theme")
 
     def _on_alerts_messages_help(self) -> None:
         """Explain the Save all Alerts / Videos checkboxes and how Status

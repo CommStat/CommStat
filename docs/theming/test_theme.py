@@ -22,6 +22,7 @@ def fresh():
     theme._state["setting"] = None
     theme._state["mode"] = None
     theme._active.clear()
+    theme._custom.clear()
 
 
 class LightIsToday(unittest.TestCase):
@@ -169,6 +170,104 @@ class ChoosingTheMode(unittest.TestCase):
             self.assertEqual(theme.color("program_background"), "#1E1E1E")
             self.assertEqual(theme.color("condition_red"),
                              constants.DEFAULT_COLORS["condition_red"])
+
+
+class CustomColors(unittest.TestCase):
+    """Settings > Theme > Custom colors..."""
+
+    def setUp(self):
+        fresh()
+        self.folder = Path(tempfile.mkdtemp())
+        self.here = mock.patch.object(theme, "_HERE", self.folder)
+        self.here.start()
+        env = dict(os.environ)
+        env.pop(theme.ENV_OVERRIDE, None)
+        self.env = mock.patch.dict(os.environ, env, clear=True)
+        self.env.start()
+
+    def tearDown(self):
+        self.env.stop()
+        self.here.stop()
+        fresh()
+
+    def _config(self, text):
+        (self.folder / constants.CONFIG_FILE).write_text(text)
+
+    def test_picker_lists_every_themed_color_once_and_no_fixed_color(self):
+        names = [n for _group, rows in theme.PICKER_GROUPS for n, _label in rows]
+        self.assertEqual(len(names), len(set(names)))
+        self.assertEqual(sorted(names), sorted(theme.LIGHT_COLORS))
+        self.assertFalse(set(names) & set(theme.FIXED_COLORS))
+
+    def test_custom_on_light_with_one_change(self):
+        self._config("[DIRECTEDCONFIG]\ntheme = custom\n"
+                     "[THEMECOLORS]\nbase = light\nmenu_background = #112233\n")
+        self.assertEqual(theme.mode(), "light")
+        self.assertTrue(theme.is_custom())
+        self.assertEqual(theme.color("menu_background"), "#112233")
+        self.assertEqual(theme.color("data_background"), theme.LIGHT_COLORS["data_background"])
+
+    def test_custom_on_dark(self):
+        self._config("[DIRECTEDCONFIG]\ntheme = custom\n[THEMECOLORS]\nbase = dark\n")
+        self.assertEqual(theme.mode(), "dark")
+        self.assertEqual(theme.color("data_background"), theme.DARK_COLORS["data_background"])
+
+    def test_custom_can_not_change_fixed_colors_or_take_bad_values(self):
+        self._config("[DIRECTEDCONFIG]\ntheme = custom\n[THEMECOLORS]\nbase = light\n"
+                     "condition_red = #000000\nmenu_background = purple\n"
+                     "data_background = #12345\n")
+        self.assertEqual(theme.color("condition_red"), constants.DEFAULT_COLORS["condition_red"])
+        self.assertEqual(theme.color("menu_background"), theme.LIGHT_COLORS["menu_background"])
+        self.assertEqual(theme.color("data_background"), theme.LIGHT_COLORS["data_background"])
+
+    def test_custom_without_saved_colors_is_light(self):
+        self._config("[DIRECTEDCONFIG]\ntheme = custom\n")
+        self.assertEqual(theme.colors(), {**theme.LIGHT_COLORS, **theme.FIXED_COLORS})
+
+    def test_custom_colors_ignored_unless_theme_is_custom(self):
+        self._config("[DIRECTEDCONFIG]\ntheme = light\n"
+                     "[THEMECOLORS]\nbase = light\nmenu_background = #112233\n")
+        self.assertEqual(theme.color("menu_background"), theme.LIGHT_COLORS["menu_background"])
+
+    def test_save_keeps_other_settings_and_writes_only_changes(self):
+        self._config("[DIRECTEDCONFIG]\ntheme = light\ncallsign = W6MZT\n")
+        chosen = theme.base_colors("dark")
+        chosen["link"] = "#ABCDEF"
+        chosen["filter_input_border"] = "rgba(10,20,30,0.5)"
+        self.assertTrue(theme.save_custom("dark", chosen))
+        cfg = __import__("config_utils").read_config(self.folder / constants.CONFIG_FILE)
+        self.assertEqual(cfg.get("DIRECTEDCONFIG", "callsign"), "W6MZT")
+        self.assertEqual(dict(cfg["THEMECOLORS"]),
+                         {"base": "dark", "link": "#ABCDEF",
+                          "filter_input_border": "rgba(10,20,30,0.5)"})
+        self.assertEqual(theme.saved_custom(), ("dark", {"link": "#ABCDEF",
+                         "filter_input_border": "rgba(10,20,30,0.5)"}))
+
+    def test_valid_colors(self):
+        for good in ("#00ff00", "#ABCDEF", "rgba(0,0,0,0.25)", "rgba(255, 255, 255, 1)"):
+            self.assertTrue(theme.is_valid_color(good), good)
+        for bad in ("", "red", "#abc", "#GGGGGG", "rgba(256,0,0,0.5)", "rgba(0,0,0,2)"):
+            self.assertFalse(theme.is_valid_color(bad), bad)
+
+    def test_contrast_and_warning(self):
+        self.assertAlmostEqual(theme.contrast_ratio("#000000", "#FFFFFF"), 21.0, places=1)
+        self.assertAlmostEqual(theme.contrast_ratio("#777777", "#777777"), 1.0)
+        for base in ("light", "dark"):          # the built-in sets never warn
+            self.assertEqual(theme.hard_to_read(theme.base_colors(base)), [], base)
+        chosen = theme.base_colors("light")
+        chosen["menu_foreground"] = chosen["menu_background"]
+        self.assertEqual([p[:2] for p in theme.hard_to_read(chosen)],
+                         [("menu_foreground", "menu_background")])
+
+    def test_help_pages_recolored_only_when_their_colors_change(self):
+        html = '<span style="color:#CC0000">Note:</span>'
+        self._config("[DIRECTEDCONFIG]\ntheme = custom\n"
+                     "[THEMECOLORS]\nbase = light\nmenu_background = #112233\n")
+        self.assertIs(theme.recolor_html(html), html)
+        fresh()
+        self._config("[DIRECTEDCONFIG]\ntheme = custom\n"
+                     "[THEMECOLORS]\nbase = light\nnote_foreground = #0000FF\n")
+        self.assertEqual(theme.recolor_html(html), '<span style="color:#0000FF">Note:</span>')
 
 
 class Detection(unittest.TestCase):
