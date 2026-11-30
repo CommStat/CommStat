@@ -10081,14 +10081,31 @@ window.commstatBouncePin = function(srid) {
         from theme_colors import CustomColorsDialog
         dialog = CustomColorsDialog(self)
         saved = dialog.exec_() == QtWidgets.QDialog.Accepted
+        restart = dialog.restart_requested
         dialog.deleteLater()
         if not saved:
             return
         self.config.set_ui_theme("custom")
         self.ui_theme_actions["custom"].setChecked(True)
+        if restart:
+            self.restart_commstat()
+            return
         from ui_helpers import show_info
         show_info(self, "Custom colors saved and Theme set to Custom.\n\n"
                         "Restart CommStat to apply them.", "Theme")
+
+    def restart_commstat(self) -> None:
+        """Close CommStat the normal way (as Exit does), then start it again.
+        main() starts the new copy only after this one has fully closed, so
+        the two never share the database or JS8Call connections."""
+        if not _restart_command():
+            from ui_helpers import show_error
+            show_error(self, "CommStat could not find its own program file to restart.\n"
+                             "Please close and start it again yourself.")
+            return
+        _restart["wanted"] = True
+        self.close()
+        QtWidgets.QApplication.quit()
 
     def _on_alerts_messages_help(self) -> None:
         """Explain the Save all Alerts / Videos checkboxes and how Status
@@ -12224,6 +12241,30 @@ window.commstatBouncePin = function(srid) {
 # Application Entry Point
 # =============================================================================
 
+_restart = {"wanted": False}   # set by MainWindow.restart_commstat()
+
+
+def _restart_command():
+    """(python, [this script, original arguments ...], folder) to start CommStat
+    again exactly as it was started, or None if the script can't be found."""
+    script = os.path.abspath(__file__)
+    if not (sys.executable and os.path.exists(script)):
+        return None
+    return sys.executable, [script] + sys.argv[1:], os.getcwd()
+
+
+def _start_new_copy() -> None:
+    """Start a new CommStat, independent of this process (which is about to
+    end). The environment, including COMMSTAT_THEME, is passed on unchanged."""
+    command = _restart_command()
+    if command is None:
+        return
+    python, args, folder = command
+    started = QtCore.QProcess.startDetached(python, args, folder)
+    ok = started[0] if isinstance(started, tuple) else started
+    print("Restarting CommStat..." if ok else "[restart] Could not start CommStat again.")
+
+
 def main() -> None:
     """Application entry point."""
     # Replace commstat.py with commstat-copy.py if the copy exists
@@ -12305,7 +12346,10 @@ def main() -> None:
     window = MainWindow(config, db)
     window.show()
 
-    sys.exit(app.exec_())
+    exit_code = app.exec_()
+    if _restart["wanted"]:
+        _start_new_copy()
+    sys.exit(exit_code)
 
 
 if __name__ == "__main__":

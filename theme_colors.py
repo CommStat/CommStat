@@ -10,7 +10,8 @@ same on Windows, macOS and Linux). Fixed colors that carry meaning - StatRep
 status, alerts, action buttons, how a message arrived - are never listed.
 
 Saving writes the colors to [THEMECOLORS] in config.ini; the caller then sets
-the Theme to Custom. Like the other themes, it shows after a restart.
+the Theme to Custom. Like the other themes, it shows after a restart:
+"Save and Restart" sets restart_requested so the caller restarts CommStat.
 """
 
 from PyQt5 import QtGui
@@ -70,6 +71,7 @@ class CustomColorsDialog(QDialog):
         self._colors.update(saved)
         self._opened_with = (self._base, dict(self._colors))
         self._swatches = {}   # name -> (button, code label)
+        self.restart_requested = False   # True when closed with "Save and Restart"
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(15, 15, 15, 15)
@@ -135,10 +137,16 @@ class CustomColorsDialog(QDialog):
         buttons.setSpacing(8)
         buttons.addStretch()
         save = make_button("Save", COLOR_BTN_GREEN, 90)
-        save.clicked.connect(self._save)
+        save.setToolTip("Save; the colors show the next time CommStat starts")
+        save.clicked.connect(lambda: self._save(restart=False))
+        save_restart = make_button("Save and Restart", COLOR_BTN_GREEN, 150)
+        save_restart.setToolTip("Save, then close CommStat and start it again "
+                                "with the new colors (JS8Call reconnects)")
+        save_restart.clicked.connect(lambda: self._save(restart=True))
         cancel = make_button("Cancel", COLOR_BTN_CLOSE, 90)
         cancel.clicked.connect(self.reject)
         buttons.addWidget(save)
+        buttons.addWidget(save_restart)
         buttons.addWidget(cancel)
         layout.addLayout(buttons)
 
@@ -183,7 +191,7 @@ class CustomColorsDialog(QDialog):
         self._colors = dict(colors)
         self._refresh()
 
-    def _save(self) -> None:
+    def _save(self, restart: bool = False) -> None:
         close = theme.hard_to_read(self._colors)
         if close:
             lines = "\n".join(f"  • {_LABELS.get(fg, fg)} on {_LABELS.get(bg, bg)}"
@@ -196,4 +204,5 @@ class CustomColorsDialog(QDialog):
         if not theme.save_custom(self._base, self._colors):
             show_error(self, "The custom colors could not be saved to config.ini.")
             return
+        self.restart_requested = restart
         self.accept()

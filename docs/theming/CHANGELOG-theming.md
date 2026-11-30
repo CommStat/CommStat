@@ -17,7 +17,7 @@ This document has two parts:
 - **Light** looks exactly as CommStat 5.9.2 did. This was checked by comparing screenshots of the main window, every menu and every dialog against pictures taken before any change.
 - **Dark** uses standard neutral dark colors, similar to VS Code and most dark apps.
 - **Auto** picks Light or Dark from the operating system's setting on Windows, macOS, Linux and the Raspberry Pi.
-- **Custom colors…** lets the user choose every decorative color, starting from Light or Dark.
+- **Custom colors…** lets the user choose every decorative color, starting from Light or Dark. **Save** keeps them for the next start; **Save and Restart** closes CommStat the normal way and starts it again straight away with the new colors.
 - **Colors that carry meaning never change** in any theme: StatRep status green / yellow / red / gray (and the purple / magenta markers), alert colors, action-button colors, connection status, the news / time / feed panels and map overlays.
 - CommStat now always draws its widgets with Qt's **Fusion** style. That fixes a 5.9.2 problem on Linux desktops that use the Kvantum style (through qt5ct): the menu bar was half dark gray, menu names were cut off until hovered, and the status bar was dark gray.
 
@@ -46,6 +46,7 @@ The rule throughout was: **the light value of every color stays exactly what it 
 - `ConfigManager` gained `get_ui_theme()` / `set_ui_theme()`. They read and write `theme = …` under `[DIRECTEDCONFIG]` in `config.ini`.
 - `main()` calls `theme.apply_to_app(app)` right after creating the `QApplication`, before any window is built.
 - **Settings menu:** a new **Theme** section (Auto / Light (Default) / Dark / Custom radio items and **Custom colors…**). It is handled by `_set_ui_theme()` and `_on_custom_colors()`.
+- **Restart:** `MainWindow.restart_commstat()` (used by **Save and Restart**) checks it can find its own program file, then closes the window exactly as **Exit** does and quits. Only after `app.exec_()` has returned, with every connection closed, does `main()` start a new copy (`_start_new_copy()`, `QProcess.startDetached` with the same Python, script, arguments, folder and environment). The two copies never run at the same time. A restart started through `commstat.py` skips that launcher's update step.
 - Hard-coded decorative colors were converted to `_c("…")`, for example the link color (`_LINK_COLOR = _c("link")`, which `qrz_lookup.py` also imports), menu check boxes, grid lines, tooltips and the map-panel toggle buttons.
 - The menu check-box layout is now chosen by the **Qt style** in use (new `_native_windows_style()`), not by the operating system. The old Windows-only layout belongs to Qt's native Windows style. Now that Windows also uses Fusion, the Windows-only layout would have put menu check boxes in the wrong place. The old layout is kept for anyone who runs a native Windows style.
 - The unused `DEFAULT_COLORS` import was removed.
@@ -99,7 +100,7 @@ An older CommStat that reads this `config.ini` simply ignores both keys.
 
 ### Known limits
 
-- **The theme applies at start-up.** Changing it needs a restart, because many modules build their stylesheets when they are imported.
+- **The theme applies at start-up.** Changing it needs a restart, because many modules build their stylesheets when they are imported. **Save and Restart** in Custom colors does that restart automatically; true live switching is planned for later.
 - **macOS title bars** follow the Mac's own Light/Dark setting, not CommStat's. Fixing that needs PyObjC, which was left for later.
 - **Not tested yet:** Windows (menus, dark title bars), macOS, and Auto on a real Raspberry Pi.
 - **Self-update hazard while developing:** starting CommStat through `commstat.py` unpacks any pending `updates/update.zip` over the program files. Commit first, or start `little_gucci.py` directly.
