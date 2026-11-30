@@ -194,6 +194,15 @@ SOLAR_IMAGE_DIALOGS = [
      "Loading solar conditions...", "Failed to load solar data"),
 ]
 
+def _native_windows_style() -> bool:
+    """True when menus are drawn by Qt's native Windows styles. They lay out menu
+    check boxes differently from Fusion and the macOS style (see _menubar_qss).
+    theme.apply_to_app() sets Fusion on every OS, so today this is False on
+    Windows too; it is checked by style, not by OS, so both layouts stay right."""
+    app = QtWidgets.QApplication.instance()
+    return bool(app) and app.style().objectName().lower() in ("windows", "windowsvista")
+
+
 # QMenuBar has no per-item spacing (QMenuBar::item padding applies to every item
 # alike), so a wider gap after "Exit" and "What's New" - separating the app
 # actions from the website links - is made by padding those two labels.
@@ -3808,7 +3817,7 @@ class MainWindow(QtWidgets.QMainWindow):
         _fix_plain_menu_indent for menus with no checkable items at all,
         which get none of that automatic inset and need an explicit one).
 
-        Windows has no such automatic inset: plain items honor the item
+        Qt's native Windows styles have no such automatic inset: plain items honor the item
         padding directly, but QMenu::indicator is laid out from the item's
         left edge and ignores that padding, so checkboxes render flush
         against the frame while text sits 12px in. Giving the indicator a
@@ -3823,7 +3832,7 @@ class MainWindow(QtWidgets.QMainWindow):
         panel_fg = self.config.get_color('module_foreground')
         # Extra declarations folded into the shared QMenu::indicator rule.
         indicator_rule = ""
-        if sys.platform == "win32":
+        if _native_windows_style():
             item_rule = """
             QMenu::item {
                 font-family: Roboto;
@@ -3904,10 +3913,10 @@ class MainWindow(QtWidgets.QMainWindow):
         get for free from macOS/Linux's automatic checkbox-gutter reservation
         (see _menubar_qss) — without this, menus like Transmit/Tools render
         flush against the left edge since Qt never reserves that gutter
-        unless the menu has at least one checkable action. No-op on Windows,
+        unless the menu has at least one checkable action. No-op with the native Windows styles,
         which never relied on that automatic reservation to begin with.
         """
-        if sys.platform == "win32":
+        if _native_windows_style():
             return
         if any(a.isCheckable() for a in menu.actions()):
             return

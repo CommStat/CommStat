@@ -278,36 +278,81 @@ def _macos_is_dark() -> Optional[bool]:
     return out is not None and out.lower() == "dark"
 
 
-def _kde_is_dark() -> Optional[bool]:
-    path = Path.home() / ".config" / "kdeglobals"
+def _home() -> Path:
+    return Path.home()
+
+
+def _ini_value(path: Path, key: str) -> Optional[str]:
+    """The value of "key=value" in a small settings file, or None."""
     try:
         text = path.read_text(errors="replace")
     except OSError:
         return None
     for line in text.splitlines():
-        if line.strip().lower().startswith("colorscheme="):
-            return _name_looks_dark(line.split("=", 1)[1])
+        name, sep, value = line.partition("=")
+        if sep and name.strip().lower() == key.lower():
+            return value.strip().strip("'\"")
     return None
 
 
+def _kde_is_dark() -> Optional[bool]:
+    scheme = _ini_value(_home() / ".config" / "kdeglobals", "ColorScheme")
+    return None if scheme is None else _name_looks_dark(scheme)
+
+
+def _lxde_is_dark() -> Optional[bool]:
+    # LXDE, and Raspberry Pi OS on X11 ("LXDE-pi"; its dark theme is PiXnoir)
+    for profile in ("LXDE-pi", "LXDE"):
+        name = _ini_value(_home() / ".config" / "lxsession" / profile / "desktop.conf",
+                          "sGtk/ThemeName")
+        if name:
+            return _name_looks_dark(name)
+    return None
+
+
+def _xfce_is_dark() -> Optional[bool]:
+    name = _run(["xfconf-query", "-c", "xsettings", "-p", "/Net/ThemeName"])
+    return _name_looks_dark(name) if name else None
+
+
+def _gtk3_settings_is_dark() -> Optional[bool]:
+    # ~/.config/gtk-3.0/settings.ini, written by many desktops' appearance tools
+    path = _home() / ".config" / "gtk-3.0" / "settings.ini"
+    prefer = _ini_value(path, "gtk-application-prefer-dark-theme")
+    if prefer is not None and prefer.lower() in ("1", "true"):
+        return True
+    name = _ini_value(path, "gtk-theme-name")
+    return _name_looks_dark(name) if name else None
+
+
 def _linux_is_dark() -> Optional[bool]:
-    # 1. GNOME 42+ (and others) "prefer-dark" setting
+    # 1. GTK_THEME environment variable: GTK programs follow it over everything
+    env = os.environ.get("GTK_THEME")
+    if env:
+        return _name_looks_dark(env)
+    # 2. Desktops with their own setting. Checked first because gsettings
+    #    below still answers there, with a default that isn't used.
+    desktop = os.environ.get("XDG_CURRENT_DESKTOP", "").lower()
+    for hint, check in (("kde", _kde_is_dark), ("xfce", _xfce_is_dark),
+                        ("lxde", _lxde_is_dark)):
+        if hint in desktop:
+            answer = check()
+            if answer is not None:
+                return answer
+    # 3. GNOME 42+ (and others) "prefer-dark" setting
     scheme = _run(["gsettings", "get", "org.gnome.desktop.interface", "color-scheme"])
     if scheme == "prefer-dark":
         return True
-    # 2. Cinnamon (Linux Mint), then GTK theme name
+    # 4. Cinnamon (Linux Mint), then GNOME / Raspberry Pi OS on Wayland: theme name
     for schema in ("org.cinnamon.desktop.interface", "org.gnome.desktop.interface"):
         name = _run(["gsettings", "get", schema, "gtk-theme"])
         if name:
             return _name_looks_dark(name)
-    # 3. KDE Plasma
-    kde = _kde_is_dark()
-    if kde is not None:
-        return kde
-    # 4. GTK_THEME environment variable
-    env = os.environ.get("GTK_THEME")
-    if env:
-        return _name_looks_dark(env)
+    # 5. Desktop not named, or gsettings missing: any of the settings files
+    for check in (_kde_is_dark, _lxde_is_dark, _gtk3_settings_is_dark):
+        answer = check()
+        if answer is not None:
+            return answer
     if scheme is not None:
         return False   # gsettings answered "default" / "prefer-light"
     return None
@@ -701,3 +746,52 @@ def apply_to_app(app) -> None:
                  QtGui.QPalette.ButtonText, QtGui.QPalette.HighlightedText):
         pal.setColor(QtGui.QPalette.Disabled, role, disabled)
     app.setPalette(pal)
+    if sys.platform == "win32" and wants_dark_title_bar():
+        _dark_title_bars_on_windows(app)
+
+
+def wants_dark_title_bar() -> bool:
+    """True when CommStat's windows are dark (Dark, or Custom with a dark window
+    background), so the operating system's title bars should be dark too."""
+    return contrast_ratio(color("module_background"), "#000000") < 4.5   # closer to black than white
+
+
+# Windows 10 (build 18985+) and 11 draw a dark title bar when asked through
+# DwmSetWindowAttribute; earlier Windows 10 builds used attribute 19 instead of 20.
+_DWMWA_USE_IMMERSIVE_DARK_MODE = (20, 19)
+
+
+def _set_windows_title_bar_dark(hwnd: int) -> bool:
+    """Ask Windows to draw one window's title bar dark. Never raises."""
+    try:
+        import ctypes
+        from ctypes import wintypes
+        on = ctypes.c_int(1)
+        for attribute in _DWMWA_USE_IMMERSIVE_DARK_MODE:
+            result = ctypes.windll.dwmapi.DwmSetWindowAttribute(
+                wintypes.HWND(hwnd), ctypes.c_uint(attribute),
+                ctypes.byref(on), ctypes.sizeof(on))
+            if result == 0:          # S_OK
+                return True
+    except Exception as e:           # older Windows, no dwmapi ...
+        print(f"[theme] Could not make the title bar dark ({e}).")
+    return False
+
+
+def _dark_title_bars_on_windows(app) -> None:
+    """Make the title bar of every CommStat window dark as it opens (Windows only;
+    on other systems the desktop draws title bars)."""
+    from PyQt5.QtCore import QEvent, QObject, Qt
+    from PyQt5.QtWidgets import QWidget
+
+    class _TitleBars(QObject):
+        def eventFilter(self, obj, event):
+            if (event.type() == QEvent.Show and isinstance(obj, QWidget) and obj.isWindow()
+                    and obj.windowType() in (Qt.Window, Qt.Dialog)
+                    and not obj.property("commstat_dark_title")):
+                obj.setProperty("commstat_dark_title", True)
+                _set_windows_title_bar_dark(int(obj.winId()))
+            return False
+
+    app._commstat_title_bars = _TitleBars(app)   # kept on the app so it is not freed
+    app.installEventFilter(app._commstat_title_bars)

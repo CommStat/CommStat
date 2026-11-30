@@ -272,6 +272,62 @@ class CustomColors(unittest.TestCase):
 
 class Detection(unittest.TestCase):
 
+    def setUp(self):
+        # an empty home folder and a plain desktop, so this computer's own
+        # settings files and desktop don't leak into the answers
+        self.home = Path(tempfile.mkdtemp())
+        self.patches = [mock.patch.object(theme, "_home", return_value=self.home),
+                        mock.patch.dict(os.environ, {"XDG_CURRENT_DESKTOP": "X-Cinnamon"})]
+        for patch in self.patches:
+            patch.start()
+        os.environ.pop("GTK_THEME", None)
+
+    def tearDown(self):
+        for patch in reversed(self.patches):
+            patch.stop()
+
+    def _file(self, relative, text):
+        path = self.home / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+
+    def test_raspberry_pi_x11_pixnoir(self):
+        self._file(".config/lxsession/LXDE-pi/desktop.conf",
+                   "[GTK]\nsNet/ThemeName=x\nsGtk/ThemeName=PiXnoir\n")
+        os.environ["XDG_CURRENT_DESKTOP"] = "LXDE-pi"
+        with mock.patch.object(theme, "_run", return_value="Adwaita"):   # unused gsettings default
+            self.assertTrue(theme._linux_is_dark())
+        self._file(".config/lxsession/LXDE-pi/desktop.conf", "sGtk/ThemeName=PiXflat\n")
+        with mock.patch.object(theme, "_run", return_value="Adwaita-dark"):
+            self.assertFalse(theme._linux_is_dark())
+
+    def test_xfce_theme_name_wins_over_gsettings(self):
+        os.environ["XDG_CURRENT_DESKTOP"] = "XFCE"
+        def run(cmd):
+            return "Greybird-dark" if cmd[0] == "xfconf-query" else "Adwaita"
+        with mock.patch.object(theme, "_run", side_effect=run):
+            self.assertTrue(theme._linux_is_dark())
+
+    def test_gtk3_settings_file_when_nothing_else_answers(self):
+        self._file(".config/gtk-3.0/settings.ini",
+                   "[Settings]\ngtk-theme-name=Arc\ngtk-application-prefer-dark-theme=1\n")
+        with mock.patch.object(theme, "_run", return_value=None):
+            self.assertTrue(theme._linux_is_dark())
+        self._file(".config/gtk-3.0/settings.ini", "[Settings]\ngtk-theme-name=Arc\n")
+        with mock.patch.object(theme, "_run", return_value=None):
+            self.assertFalse(theme._linux_is_dark())
+
+    def test_gtk_theme_variable_comes_first(self):
+        with mock.patch.dict(os.environ, {"GTK_THEME": "Adwaita:dark"}), \
+                mock.patch.object(theme, "_run", return_value="prefer-light"):
+            self.assertTrue(theme._linux_is_dark())
+
+    def test_kde(self):
+        self._file(".config/kdeglobals", "[General]\nColorScheme=BreezeDark\n")
+        os.environ["XDG_CURRENT_DESKTOP"] = "KDE"
+        with mock.patch.object(theme, "_run", return_value="Adwaita"):
+            self.assertTrue(theme._linux_is_dark())
+
     def test_name_hints(self):
         for name in ("Mint-Y-Dark-Aqua", "Midnight-Night", "PiXnoir", "Adwaita-dark", "Yaru-black"):
             self.assertTrue(theme._name_looks_dark(name), name)
@@ -300,7 +356,6 @@ class Detection(unittest.TestCase):
 
     def test_linux_nothing_answers(self):
         with mock.patch.object(theme, "_run", return_value=None), \
-                mock.patch.object(theme, "_kde_is_dark", return_value=None), \
                 mock.patch.dict(os.environ, {}, clear=True):
             self.assertIsNone(theme._linux_is_dark())
 
@@ -331,6 +386,37 @@ class Detection(unittest.TestCase):
 
     def test_run_handles_missing_program(self):
         self.assertIsNone(theme._run(["no-such-program-commstat-test"]))
+
+
+class WindowsTitleBars(unittest.TestCase):
+
+    def tearDown(self):
+        fresh()
+
+    def test_dark_title_bar_only_for_dark_windows(self):
+        for mode_, expected in (("light", False), ("dark", True)):
+            fresh()
+            with mock.patch.dict(os.environ, {theme.ENV_OVERRIDE: mode_}):
+                self.assertEqual(theme.wants_dark_title_bar(), expected, mode_)
+
+    def test_asks_windows_and_falls_back_to_older_attribute(self):
+        import ctypes
+        calls = []
+        def dwm(hwnd, attribute, value, size):
+            calls.append(attribute.value)
+            return 0 if attribute.value == 19 else -2147024809   # 20 refused: older Windows 10
+        fake = mock.MagicMock()
+        fake.dwmapi.DwmSetWindowAttribute.side_effect = dwm
+        with mock.patch.object(ctypes, "windll", fake, create=True):
+            self.assertTrue(theme._set_windows_title_bar_dark(1234))
+        self.assertEqual(calls, [20, 19])
+
+    def test_never_raises(self):
+        import ctypes
+        fake = mock.MagicMock()
+        fake.dwmapi.DwmSetWindowAttribute.side_effect = OSError("no dwmapi")
+        with mock.patch.object(ctypes, "windll", fake, create=True):
+            self.assertFalse(theme._set_windows_title_bar_dark(1234))
 
 
 class OlderPythonSafe(unittest.TestCase):
