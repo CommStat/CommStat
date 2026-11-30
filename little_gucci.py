@@ -12219,7 +12219,7 @@ def main() -> None:
     QtWidgets.QApplication.setAttribute(Qt.AA_EnableHighDpiScaling, True)
     QtWidgets.QApplication.setAttribute(Qt.AA_UseHighDpiPixmaps, True)
     app = QtWidgets.QApplication(sys.argv)
-    theme.apply_to_app(app)   # dark: Fusion style + dark palette; light: unchanged
+    theme.apply_to_app(app)   # Fusion style; light or dark palette
 
     # Install tile scheme handler on the default profile
     _tile_handler = TileSchemeHandler("tilesPNG2")

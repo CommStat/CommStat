@@ -418,11 +418,19 @@ def color(name: str, fallback: str = "#FFFFFF") -> str:
 def apply_to_app(app) -> None:
     """Call once, right after the QApplication is created.
 
-    Light: does nothing - CommStat keeps the platform's own widget style, as today.
-    Dark: switches to Qt's Fusion style (the same on every OS) with a dark
-    palette, so the parts no stylesheet reaches - message boxes, file pickers,
-    scroll bars, plain menus - are dark as well."""
+    Both modes use Qt's Fusion style. Fusion is built into Qt on every OS, and
+    it fully obeys CommStat's stylesheets. Some desktop styles don't: on Linux
+    the Kvantum style (set through qt5ct) drew the menu bar half dark with the
+    menu names cut off, and the status bar dark gray, even in the original
+    CommStat. With Fusion, CommStat looks the same on Windows, macOS and Linux.
+
+    Light: Fusion's own light palette, so a desktop color scheme (such as a
+    dark qt5ct scheme) can't darken message boxes and other unstyled parts.
+    Dark: a dark palette, so the parts no stylesheet reaches - message boxes,
+    file pickers, scroll bars, plain menus - are dark as well."""
+    app.setStyle("Fusion")
     if mode() != "dark":
+        app.setPalette(app.style().standardPalette())
         return
     from PyQt5 import QtGui
 
@@ -458,5 +466,4 @@ def apply_to_app(app) -> None:
     for role in (QtGui.QPalette.WindowText, QtGui.QPalette.Text,
                  QtGui.QPalette.ButtonText, QtGui.QPalette.HighlightedText):
         pal.setColor(QtGui.QPalette.Disabled, role, disabled)
-    app.setStyle("Fusion")
     app.setPalette(pal)
