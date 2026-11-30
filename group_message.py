@@ -22,10 +22,10 @@ from PyQt5.QtWidgets import (
 from constants import (
     SPEED_OPTIONS, INTERNET_RIG,
     COMMSRVR_URL,
-    DEFAULT_COLORS, COLOR_INPUT_TEXT, COLOR_INPUT_BORDER,
     COLOR_BTN_CYAN, COLOR_BTN_BLUE, COLOR_BTN_RED, COLOR_BTN_HELP,
     RIG_FETCH_DELAY_MS,
 )
+from theme import color as _c
 from db_utils import db_connect
 from id_utils import generate_time_based_id
 from transmit_base import RigDialogMixin
@@ -51,13 +51,13 @@ NEWLINE_PLACEHOLDER  = "||"
 _COMMSRVR = COMMSRVR_URL
 
 
-_PANEL_BG = DEFAULT_COLORS.get("module_background",    "#DDDDDD")
-_PANEL_FG = DEFAULT_COLORS.get("module_foreground",    "#000000")
-_DATA_BG  = DEFAULT_COLORS.get("data_background",      "#F8F6F4")
-_DATA_FG  = DEFAULT_COLORS.get("data_foreground",      "#000000")
+_PANEL_BG = _c("module_background")
+_PANEL_FG = _c("module_foreground")
+_DATA_BG  = _c("data_background")
+_DATA_FG  = _c("data_foreground")
 
 _COL_CANCEL = "#555555"
-_COL_COUNTER = "#444444"  # muted but legible counter text (COLOR_DISABLED_TEXT is too light here)
+_COL_COUNTER = _c("secondary_foreground")  # muted but legible counter text (COLOR_DISABLED_TEXT is too light here)
 
 _WIN_W          = 700  # matches the Incident dialog
 _WIN_H          = 430
@@ -128,8 +128,8 @@ class GroupMessageDialog(RigDialogMixin, QDialog):
         self.setStyleSheet(
             f"QDialog {{ background-color:{_PANEL_BG}; }}"
             f"QLabel {{ color:{_PANEL_FG}; font-family:Roboto; font-size:13px; }}"
-            f"QPlainTextEdit {{ background-color:white; color:{COLOR_INPUT_TEXT};"
-            f" border:1px solid {COLOR_INPUT_BORDER}; border-radius:4px; padding:4px;"
+            f"QPlainTextEdit {{ background-color:{_c('input_background')}; color:{_c('input_foreground')};"
+            f" border:1px solid {_c('input_border')}; border-radius:4px; padding:4px;"
             f" font-family:'Kode Mono'; font-size:13px; }}"
         )
 

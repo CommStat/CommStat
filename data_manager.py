@@ -19,7 +19,8 @@ from PyQt5.QtWidgets import (
     QHeaderView, QMessageBox, QAbstractItemView,
 )
 
-from constants import DEFAULT_COLORS, COLOR_BTN_GREEN, COLOR_BTN_RED, COLOR_INPUT_TEXT, COLOR_INPUT_BORDER
+from constants import COLOR_BTN_GREEN, COLOR_BTN_RED
+from theme import color as _c
 from ui_helpers import (
     make_button, make_combobox, make_title_strip, confirm, apply_standard_dialog_chrome,
     DIALOG_TABLE_QSS,
@@ -27,8 +28,8 @@ from ui_helpers import (
 
 # ── Constants ──────────────────────────────────────────────────────────────────
 
-_PANEL_BG = DEFAULT_COLORS.get("module_background",    "#DDDDDD")
-_PANEL_FG = DEFAULT_COLORS.get("module_foreground",    "#000000")
+_PANEL_BG = _c("module_background")
+_PANEL_FG = _c("module_foreground")
 
 _COL_RUN   = COLOR_BTN_GREEN
 _COL_CLOSE = "#555555"
@@ -123,7 +124,8 @@ class DataManagerDialog(QDialog):
         self.days_spin.setValue(30)
         self.days_spin.setMinimumHeight(30)
         self.days_spin.setStyleSheet(
-            f"QSpinBox {{ background-color:white; color:{COLOR_INPUT_TEXT}; border:1px solid {COLOR_INPUT_BORDER};"
+            f"QSpinBox {{ background-color:{_c('input_background')}; color:{_c('input_foreground')};"
+            f" border:1px solid {_c('input_border')};"
             f" border-radius:4px; padding:2px 6px; font-family:'Kode Mono'; font-size:13px; }}"
         )
         form_row.addWidget(self.days_spin)

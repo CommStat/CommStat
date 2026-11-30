@@ -23,20 +23,21 @@ from PyQt5.QtWidgets import (
     QTableWidget, QTableWidgetItem, QHeaderView, QAbstractItemView,
 )
 
-from constants import DEFAULT_COLORS, COMMSRVR_URL
+from constants import COMMSRVR_URL
+from theme import color as _c
 from db_utils import db_connect
 from ui_helpers import make_button, connect_single, apply_standard_dialog_chrome
 
 # ── Constants ──────────────────────────────────────────────────────────────────
 
-_PROG_BG  = DEFAULT_COLORS.get("program_background",   "#A52A2A")
-_PROG_FG  = DEFAULT_COLORS.get("program_foreground",   "#FFFFFF")
-_PANEL_BG = DEFAULT_COLORS.get("module_background",    "#DDDDDD")
-_PANEL_FG = DEFAULT_COLORS.get("module_foreground",    "#000000")
-_TITLE_BG = DEFAULT_COLORS.get("title_bar_background", "#F07800")
-_TITLE_FG = DEFAULT_COLORS.get("title_bar_foreground", "#FFFFFF")
-_DATA_BG  = DEFAULT_COLORS.get("data_background",      "#F8F6F4")
-_DATA_FG  = DEFAULT_COLORS.get("data_foreground",      "#000000")
+_PROG_BG  = _c("program_background")
+_PROG_FG  = _c("program_foreground")
+_PANEL_BG = _c("module_background")
+_PANEL_FG = _c("module_foreground")
+_TITLE_BG = _c("title_bar_background")
+_TITLE_FG = _c("title_bar_foreground")
+_DATA_BG  = _c("data_background")
+_DATA_FG  = _c("data_foreground")
 
 _COL_INSTALL = "#28a745"
 _COL_CLOSE   = "#555555"
@@ -206,13 +207,14 @@ class OneClickWatchlistsDialog(QDialog):
 
         self.table.setStyleSheet(
             f"QTableWidget {{ background-color:{_DATA_BG}; alternate-background-color:{_DATA_BG};"
-            f" gridline-color:#cccccc; color:{_DATA_FG};"
+            f" gridline-color:{_c('dialog_grid_line')}; color:{_DATA_FG};"
             f" font-family:'Kode Mono'; font-size:13px; }}"
             f"QTableWidget::item {{ padding:4px 6px; }}"
             f"QHeaderView::section {{ background-color:{_TITLE_BG}; color:{_TITLE_FG};"
             f" padding:5px 6px; border:none; font-family:Roboto; font-size:13px;"
             f" font-weight:bold; }}"
-            f"QTableWidget::item:selected {{ background-color:#cce5ff; color:#000000; }}"
+            f"QTableWidget::item:selected {{ background-color:{_c('selection_background')};"
+            f" color:{_c('selection_foreground')}; }}"
         )
         self.table.selectionModel().selectionChanged.connect(self._on_selection_changed)
 

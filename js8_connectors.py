@@ -20,7 +20,7 @@ from PyQt5.QtWidgets import (
 )
 
 from connector_manager import ConnectorManager, DEFAULT_SERVER, DEFAULT_TCP_PORT
-from constants import DEFAULT_COLORS
+from theme import color as _c
 from ui_helpers import (
     make_button, make_input, mono_font, confirm, apply_standard_dialog_chrome,
     make_title_strip, wrap_fixed, DIALOG_TABLE_QSS,
@@ -28,10 +28,10 @@ from ui_helpers import (
 
 # ── Constants ──────────────────────────────────────────────────────────────────
 
-_PANEL_BG  = DEFAULT_COLORS.get("module_background",    "#DDDDDD")
-_PANEL_FG  = DEFAULT_COLORS.get("module_foreground",    "#000000")
-_DATA_BG   = DEFAULT_COLORS.get("data_background",      "#F8F6F4")
-_DATA_FG   = DEFAULT_COLORS.get("data_foreground",      "#000000")
+_PANEL_BG  = _c("module_background")
+_PANEL_FG  = _c("module_foreground")
+_DATA_BG   = _c("data_background")
+_DATA_FG   = _c("data_foreground")
 
 _COL_ADD        = "#28a745"
 _COL_EDIT       = "#007bff"
@@ -168,16 +168,16 @@ class JS8ConnectorsDialog(QDialog):
 
         # ── Tip / Note ────────────────────────────────────────────────────────
         tip_lbl = QLabel(
-            f"<b><span style='color:#AA0000'>Tip:</span></b>"
+            f"<b><span style='color:{_c('note_foreground_deep')}'>Tip:</span></b>"
             f" <span style='color:{_PANEL_FG}'>Enable both TCP settings"
             f" in JS8Call under File &gt; Settings &gt; Reporting</span><br>"
-            f"<b><span style='color:#AA0000'>Edit:</span></b>"
+            f"<b><span style='color:{_c('note_foreground_deep')}'>Edit:</span></b>"
             f" <span style='color:{_PANEL_FG}'>Increase TCP Max Connections by 1</span><br>"
-            f"<b><span style='color:#AA0000'>Note:</span></b>"
+            f"<b><span style='color:{_c('note_foreground_deep')}'>Note:</span></b>"
             f" <span style='color:{_PANEL_FG}'>Each connector requires a unique IP address and port combination</span><br>"
-            f"<b><span style='color:#AA0000'>Auto:</span></b>"
+            f"<b><span style='color:{_c('note_foreground_deep')}'>Auto:</span></b>"
             f" <span style='color:{_PANEL_FG}'>Uncheck to keep CommStat from auto-connecting at startup; use Reconnect on demand</span><br>"
-            f"<b><span style='color:#AA0000'>RF Ack:</span></b>"
+            f"<b><span style='color:{_c('note_foreground_deep')}'>RF Ack:</span></b>"
             f" <span style='color:{_PANEL_FG}'>Uncheck to stop auto-transmitting an RF acknowledgment for STATREPs received on this connector</span>"
         )
         tip_lbl.setWordWrap(True)

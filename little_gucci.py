@@ -92,14 +92,15 @@ from PyQt5.QtMultimedia import QSoundEffect
 from connector_manager import ConnectorManager
 from js8_tcp_client import TCPConnectionPool
 from config_utils import read_config, write_config
+import theme
 from html import escape as html_escape
 import functools
 from id_utils import parse_message_datetime
 from text_utils import base_callsign, title_case
 from constants import (
     COLOR_BTN_CLOSE, COLOR_BTN_CYAN, COLOR_BTN_GRAY, COLOR_BTN_GREEN, COLOR_BTN_HELP,
-    COLOR_BTN_RED, COLOR_INPUT_BORDER, COLOR_INPUT_TEXT, COMMSRVR_URL, CONFIG_FILE,
-    CONTACTS_RETENTION_HOURS, ConsoleColors, DATABASE_FILE, DEFAULT_COLORS,
+    COLOR_BTN_RED, COMMSRVR_URL, CONFIG_FILE,
+    CONTACTS_RETENTION_HOURS, ConsoleColors, DATABASE_FILE,
     DEFAULT_FILTER_START, DEFAULT_OBJECT_COLOR, DEFAULT_OBJECT_SHAPE, DEFAULT_RSS_FEEDS,
     DEV_RELOAD_DIALOGS, FONT_MONO, HEARTBEAT_DELAY_MS, HEARTBEAT_INTERVAL_MS, ICON_FILE,
     INTERNET_CHECK_INTERVAL, INTERNET_MONITOR_INTERVAL, MAP_HEIGHT, MAP_WIDTH, MAX_GROUP_NAME_LENGTH, NEWSFEED_PAUSE_MS,
@@ -107,6 +108,7 @@ from constants import (
     SLIDESHOW_INTERVAL, SOUNDS_DIR, STATREP_HEADERS, USER_AGENT, VERSION,
     WATCHLIST_OBJECT_COLORS, WINDOW_SIZE, WINDOW_TITLE, scope_db_text_for_code,
 )
+from theme import color as _c
 from db_utils import db_connect
 from ssl_utils import create_verified_ssl_context
 import netguard
@@ -123,7 +125,7 @@ _PING = _COMMSRVR + "/heartbeat-808585.php"
 
 # Default hyperlink blue - used to style the StatRep table's clickable
 # From/TID columns like links (color + underline, always on, not just hover).
-_LINK_COLOR = "#0000CC"
+_LINK_COLOR = _c("link")
 
 # Backoff interval after repeated commsrvr heartbeat failures.
 HEARTBEAT_BACKOFF_MS = 30 * 60 * 1000  # 30 minutes
@@ -191,6 +193,15 @@ SOLAR_IMAGE_DIALOGS = [
      '<a href="https://www.hamqsl.com/solar.html">View more at hamqsl.com</a>',
      "Loading solar conditions...", "Failed to load solar data"),
 ]
+
+def _native_windows_style() -> bool:
+    """True when menus are drawn by Qt's native Windows styles. They lay out menu
+    check boxes differently from Fusion and the macOS style (see _menubar_qss).
+    theme.apply_to_app() sets Fusion on every OS, so today this is False on
+    Windows too; it is checked by style, not by OS, so both layouts stay right."""
+    app = QtWidgets.QApplication.instance()
+    return bool(app) and app.style().objectName().lower() in ("windows", "windowsvista")
+
 
 # QMenuBar has no per-item spacing (QMenuBar::item padding applies to every item
 # alike), so a wider gap after "Exit" and "What's New" - separating the app
@@ -1181,7 +1192,7 @@ class ConfigManager:
             config_path: Path to the configuration file
         """
         self.config_path = Path(config_path)
-        self.colors = DEFAULT_COLORS.copy()
+        self.colors = theme.colors()
         self.directed_config: Dict[str, str] = {}
         self.filter_settings: Dict[str, Any] = {}
         self._load()
@@ -1215,6 +1226,7 @@ class ConfigManager:
             'wildfire_refresh': 30,
             'shown_watchlists': '',
             'map_theme': 'dark',
+            'theme': theme.DEFAULT_MODE,   # light / dark / auto; read by theme.py at start-up
             'carto_api_key': '',
         }
 
@@ -1286,7 +1298,8 @@ class ConfigManager:
         }
 
     def get_color(self, key: str) -> str:
-        """Get a color value by key. Every color comes from constants.DEFAULT_COLORS."""
+        """Get a color value by key. Every color comes from theme.py (the active light/dark set
+        plus the fixed colors that carry meaning)."""
         return self.colors.get(key, '#FFFFFF')
 
     def _save_setting(self, key: str, value) -> None:
@@ -1393,6 +1406,15 @@ class ConfigManager:
 
     def set_map_theme(self, value: str) -> None:
         self._save_setting('map_theme', value)
+
+    def get_ui_theme(self) -> str:
+        """The saved Theme choice (light / dark / auto / custom). theme.py reads it once
+        at start-up, so a change shows after CommStat restarts."""
+        value = str(self.directed_config.get('theme', theme.DEFAULT_MODE)).lower()
+        return value if value in theme.MODES else theme.DEFAULT_MODE
+
+    def set_ui_theme(self, value: str) -> None:
+        self._save_setting('theme', value)
 
     def get_carto_api_key(self) -> str:
         return self.directed_config.get('carto_api_key', '')
@@ -3795,7 +3817,7 @@ class MainWindow(QtWidgets.QMainWindow):
         _fix_plain_menu_indent for menus with no checkable items at all,
         which get none of that automatic inset and need an explicit one).
 
-        Windows has no such automatic inset: plain items honor the item
+        Qt's native Windows styles have no such automatic inset: plain items honor the item
         padding directly, but QMenu::indicator is laid out from the item's
         left edge and ignores that padding, so checkboxes render flush
         against the frame while text sits 12px in. Giving the indicator a
@@ -3810,7 +3832,7 @@ class MainWindow(QtWidgets.QMainWindow):
         panel_fg = self.config.get_color('module_foreground')
         # Extra declarations folded into the shared QMenu::indicator rule.
         indicator_rule = ""
-        if sys.platform == "win32":
+        if _native_windows_style():
             item_rule = """
             QMenu::item {
                 font-family: Roboto;
@@ -3873,13 +3895,13 @@ class MainWindow(QtWidgets.QMainWindow):
                 width: 12px;
                 height: 12px;
                 {indicator_rule}
-                background-color: white;
-                border: 1px solid #7f7f7f;
+                background-color: {_c('input_background')};
+                border: 1px solid {_c('menu_indicator_border')};
                 border-radius: 2px;
             }}
             QMenu::indicator:checked {{
-                background-color: {menu_bg};
-                border: 1px solid {menu_bg};
+                background-color: {_c('menu_indicator_checked')};
+                border: 1px solid {_c('menu_indicator_checked')};
             }}
             QMenu::indicator:exclusive {{
                 border-radius: 6px;
@@ -3891,10 +3913,10 @@ class MainWindow(QtWidgets.QMainWindow):
         get for free from macOS/Linux's automatic checkbox-gutter reservation
         (see _menubar_qss) — without this, menus like Transmit/Tools render
         flush against the left edge since Qt never reserves that gutter
-        unless the menu has at least one checkable action. No-op on Windows,
+        unless the menu has at least one checkable action. No-op with the native Windows styles,
         which never relied on that automatic reservation to begin with.
         """
-        if sys.platform == "win32":
+        if _native_windows_style():
             return
         if any(a.isCheckable() for a in menu.actions()):
             return
@@ -3964,6 +3986,29 @@ class MainWindow(QtWidgets.QMainWindow):
         alerts_messages_help = QtWidgets.QAction("Help", self)
         alerts_messages_help.triggered.connect(self._on_alerts_messages_help)
         self.menu.addAction(alerts_messages_help)
+
+        # THEME section: Auto follows the operating system's light/dark setting;
+        # Custom uses the colors picked in "Custom colors...".
+        # Applied at start-up only (stylesheets are built when windows open).
+        theme_label = QtWidgets.QAction("Theme", self)
+        theme_label.setEnabled(False)  # Disabled as a section title
+        self.menu.addAction(theme_label)
+        self.ui_theme_group = QtWidgets.QActionGroup(self)
+        self.ui_theme_group.setExclusive(True)
+        saved_theme = self.config.get_ui_theme()
+        self.ui_theme_actions = {}
+        for value, text in (("auto", "Auto (follow system)"), ("light", "Light (Default)"),
+                            ("dark", "Dark"), ("custom", "Custom")):
+            action = QtWidgets.QAction(text, self)
+            action.setCheckable(True)
+            action.setChecked(saved_theme == value)
+            action.triggered.connect(lambda _checked, v=value: self._set_ui_theme(v))
+            self.ui_theme_group.addAction(action)
+            self.menu.addAction(action)
+            self.ui_theme_actions[value] = action
+        custom_colors_action = QtWidgets.QAction("Custom colors...", self)
+        custom_colors_action.triggered.connect(self._on_custom_colors)
+        self.menu.addAction(custom_colors_action)
 
         # Populate group checkboxes (will be called after menu setup)
         # Deferred to after db initialization in __init__
@@ -4516,8 +4561,8 @@ class MainWindow(QtWidgets.QMainWindow):
                 color: {data_fg};
                 font-family: Roboto;
                 font-size: 13px;
-                gridline-color: #D2D0CF;
-                border: 1px solid #D2D0CF;
+                gridline-color: {_c('grid_line')};
+                border: 1px solid {_c('grid_line')};
             }}
             QTableWidget QHeaderView::section {{
                 background-color: {title_bg};
@@ -4528,13 +4573,13 @@ class MainWindow(QtWidgets.QMainWindow):
                 border: 1px solid {title_bg};
             }}
             QTableWidget::item:selected {{
-                background-color: #cce5ff;
-                color: #000000;
+                background-color: {_c('selection_background')};
+                color: {_c('selection_foreground')};
             }}
             QToolTip {{
-                background-color: #FFFFE1;
-                color: black;
-                border: 1px solid black;
+                background-color: {_c('tooltip_background')};
+                color: {_c('tooltip_foreground')};
+                border: 1px solid {_c('tooltip_foreground')};
             }}
         """)
         table.setShowGrid(True)
@@ -4787,11 +4832,11 @@ class MainWindow(QtWidgets.QMainWindow):
         # to be a palette role: Qt 5's stylesheet parser has no
         # placeholder-text-color property and warns "Unknown property" for it.
         _ph_palette = QtGui.QPalette()
-        _ph_palette.setColor(QtGui.QPalette.PlaceholderText, QtGui.QColor("#8A8A8A"))
+        _ph_palette.setColor(QtGui.QPalette.PlaceholderText, QtGui.QColor(_c("placeholder_foreground")))
         for edit in self._cf_inputs.values():
             edit.setStyleSheet(
-                f"QLineEdit {{ background-color: #FFFFFF; color: {COLOR_INPUT_TEXT};"
-                " border: 1px solid rgba(0,0,0,0.25); border-radius: 3px;"
+                f"QLineEdit {{ background-color: {_c('input_background')}; color: {_c('input_foreground')};"
+                f" border: 1px solid {_c('filter_input_border')}; border-radius: 3px;"
                 " padding: 1px 5px; font-family: Roboto; font-size: 13px; }"
                 f"QLineEdit:focus {{ border: 1px solid {COLOR_BTN_GREEN}; }}"
             )
@@ -4802,12 +4847,14 @@ class MainWindow(QtWidgets.QMainWindow):
         # is a separate top-level widget, so QAbstractItemView must be styled
         # here or the list falls back to the platform palette.
         _combo_qss = (
-            f"QComboBox {{ background-color: #FFFFFF; color: {COLOR_INPUT_TEXT};"
-            " border: 1px solid rgba(0,0,0,0.25); border-radius: 3px;"
+            f"QComboBox {{ background-color: {_c('input_background')}; color: {_c('input_foreground')};"
+            f" border: 1px solid {_c('filter_input_border')}; border-radius: 3px;"
             " padding: 1px 5px; font-family: Roboto; font-size: 13px; }"
             f"QComboBox:focus {{ border: 1px solid {COLOR_BTN_GREEN}; }}"
-            f"QComboBox QAbstractItemView {{ background-color: #FFFFFF; color: {COLOR_INPUT_TEXT};"
-            " selection-background-color: #cce5ff; selection-color: #000000;"
+            f"QComboBox QAbstractItemView {{ background-color: {_c('input_background')};"
+            f" color: {_c('input_foreground')};"
+            f" selection-background-color: {_c('selection_background')};"
+            f" selection-color: {_c('selection_foreground')};"
             " font-family: Roboto; font-size: 13px; }"
         )
         self._cf_saved_combo.setStyleSheet(_combo_qss)
@@ -5355,7 +5402,9 @@ class MainWindow(QtWidgets.QMainWindow):
 
     def _set_map_view_mode(self, mode: str) -> None:
         """Switch the map panel between region maps, Images, Alerts, and Contacts views."""
-        INACTIVE = "background-color: #DDDDDD; color: #000000; border: none; border-radius: 4px; padding: 2px 10px;"
+        INACTIVE = (f"background-color: {_c('toggle_inactive_background')};"
+                    f" color: {_c('toggle_inactive_foreground')};"
+                    " border: none; border-radius: 4px; padding: 2px 10px;")
         ACTIVE   = "background-color: #28a745; color: white; border: none; border-radius: 4px; padding: 2px 10px;"
 
         # Region presets: (center_lat, center_lng), zoom
@@ -5494,7 +5543,9 @@ class MainWindow(QtWidgets.QMainWindow):
         Pin counts come from self._region_pin_counts (filled by _load_map);
         selected region comes from self._current_view_mode.
         """
-        INACTIVE = "background-color: #DDDDDD; color: #000000; border: none; border-radius: 4px; padding: 2px 10px;"
+        INACTIVE = (f"background-color: {_c('toggle_inactive_background')};"
+                    f" color: {_c('toggle_inactive_foreground')};"
+                    " border: none; border-radius: 4px; padding: 2px 10px;")
         ACTIVE   = "background-color: #28a745; color: white;   border: none; border-radius: 4px; padding: 2px 10px;"
         HASPINS  = "background-color: #F07800; color: white;   border: none; border-radius: 4px; padding: 2px 10px;"
 
@@ -5523,7 +5574,9 @@ class MainWindow(QtWidgets.QMainWindow):
         btn = getattr(self, '_btn_videos', None)
         if not btn:
             return
-        INACTIVE = "background-color: #DDDDDD; color: #000000; border: none; border-radius: 4px; padding: 2px 10px;"
+        INACTIVE = (f"background-color: {_c('toggle_inactive_background')};"
+                    f" color: {_c('toggle_inactive_foreground')};"
+                    " border: none; border-radius: 4px; padding: 2px 10px;")
         ACTIVE   = "background-color: #28a745; color: white;   border: none; border-radius: 4px; padding: 2px 10px;"
         HASPINS  = "background-color: #F07800; color: white;   border: none; border-radius: 4px; padding: 2px 10px;"
 
@@ -7161,7 +7214,7 @@ class MainWindow(QtWidgets.QMainWindow):
         header = _FilterHeader(
             self.message_table, label_h=30, strip_h=30,
             strip_bg=self.config.get_color('data_background'),
-            grid_color="#D2D0CF",
+            grid_color=_c("grid_line"),
         )
         self.message_table.setHorizontalHeader(header)
 
@@ -7180,7 +7233,7 @@ class MainWindow(QtWidgets.QMainWindow):
         filter_font = QtGui.QFont("Kode Mono", -1)
         filter_font.setPixelSize(13)
         filter_style = (
-            "QLineEdit { background-color: white; color: #333333; "
+            f"QLineEdit {{ background-color: {_c('input_background')}; color: {_c('input_foreground')}; "
             "border: none; padding: 1px 3px; }"
         )
         for col in range(self.message_table.columnCount()):
@@ -7273,7 +7326,7 @@ class MainWindow(QtWidgets.QMainWindow):
         header = _FilterHeader(
             self.contacts_table, label_h=30, strip_h=30,
             strip_bg=self.config.get_color('data_background'),
-            grid_color="#D2D0CF",
+            grid_color=_c("grid_line"),
         )
         self.contacts_table.setHorizontalHeader(header)
 
@@ -7296,7 +7349,7 @@ class MainWindow(QtWidgets.QMainWindow):
         filter_font = QtGui.QFont("Kode Mono", -1)
         filter_font.setPixelSize(13)
         filter_style = (
-            "QLineEdit { background-color: white; color: #333333; "
+            f"QLineEdit {{ background-color: {_c('input_background')}; color: {_c('input_foreground')}; "
             "border: none; padding: 1px 3px; }"
         )
         self._contacts_filters: List[Optional[QtWidgets.QLineEdit]] = []
@@ -7305,13 +7358,13 @@ class MainWindow(QtWidgets.QMainWindow):
                 # Fav filters with a checkbox (checked = favorites only)
                 # instead of a text box; see _apply_contacts_filter.
                 fav_box = QtWidgets.QWidget()
-                fav_box.setStyleSheet("background-color: white;")
+                fav_box.setStyleSheet(f"background-color: {_c('input_background')};")
                 fav_layout = QtWidgets.QHBoxLayout(fav_box)
                 fav_layout.setContentsMargins(0, 0, 0, 0)
                 self.contacts_fav_filter = QtWidgets.QCheckBox()
                 self.contacts_fav_filter.setStyleSheet(
                     "QCheckBox { font-family: Roboto; font-size: 13px; "
-                    "color: #333333; background-color: white; }"
+                    f"color: {_c('input_foreground')}; background-color: {_c('input_background')}; }}"
                 )
                 self.contacts_fav_filter.setToolTip("Show favorites only")
                 self.contacts_fav_filter.toggled.connect(self._apply_contacts_filter)
@@ -7387,7 +7440,7 @@ class MainWindow(QtWidgets.QMainWindow):
                 elif col == _IMAGE_COL:
                     if raw:
                         item = QTableWidgetItem("View")
-                        item.setForeground(QColor("#0078d7"))
+                        item.setForeground(QColor(_c("detail_link")))
                         item.setData(Qt.UserRole, raw)
                     else:
                         item = QTableWidgetItem("—")
@@ -7418,7 +7471,7 @@ class MainWindow(QtWidgets.QMainWindow):
             # Far-right "Delete" action link.
             del_item = QTableWidgetItem("Delete")
             del_item.setFont(kode_font)
-            del_item.setForeground(QColor("#cc0000"))
+            del_item.setForeground(QColor(_c("note_foreground")))
             del_item.setTextAlignment(Qt.AlignCenter)
             del_item.setFlags(Qt.ItemIsEnabled | Qt.ItemIsSelectable)
             self.contacts_table.setItem(table_row, _DELETE_COL, del_item)
@@ -7583,8 +7636,10 @@ class MainWindow(QtWidgets.QMainWindow):
             return
         menu = QtWidgets.QMenu(table)
         menu.setStyleSheet(
-            "QMenu { background-color: #FFFFE1; color: black; border: 1px solid black; }"
-            "QMenu::item:selected { background-color: #e6e600; color: black; }"
+            f"QMenu {{ background-color: {_c('tooltip_background')}; color: {_c('tooltip_foreground')};"
+            f" border: 1px solid {_c('tooltip_foreground')}; }}"
+            f"QMenu::item:selected {{ background-color: {_c('tooltip_selection')};"
+            f" color: {_c('tooltip_foreground')}; }}"
         )
         copy_action = menu.addAction("Copy")
         action = menu.exec_(table.viewport().mapToGlobal(pos))
@@ -9180,7 +9235,7 @@ window.commstatBouncePin = function(srid) {
 
     def _help_theme_colors(self) -> dict:
         """Live theme colors for help popups, so they track a theme change
-        instead of being stuck on the DEFAULT_COLORS baked in at import."""
+        instead of being stuck on colors fixed at import."""
         return {
             'panel_bg': self.config.get_color('module_background'),
             'prog_bg': self.config.get_color('program_background'),
@@ -9615,10 +9670,11 @@ window.commstatBouncePin = function(srid) {
         list_widget.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         list_widget.setStyleSheet(
             f"QListWidget {{ background-color:{data_bg}; alternate-background-color:{alt_bg};"
-            f" color:{data_fg}; border:1px solid {COLOR_INPUT_BORDER};"
+            f" color:{data_fg}; border:1px solid {_c('input_border')};"
             f" font-family:'Kode Mono'; font-size:13px; }}"
             "QListWidget::item { padding:4px 6px; }"
-            "QListWidget::item:selected { background-color:#cce5ff; color:#000000; }"
+            f"QListWidget::item:selected {{ background-color:{_c('selection_background')};"
+            f" color:{_c('selection_foreground')}; }}"
         )
         for i, headline in enumerate(headlines[:20], 1):
             list_widget.addItem(f"{i}. {headline}")
@@ -10008,6 +10064,48 @@ window.commstatBouncePin = function(srid) {
     def _on_toggle_save_all_videos(self, checked: bool) -> None:
         """Save all incoming YouTube video shares. Behavior TBD."""
         self.config.set_save_all_videos(checked)
+
+    def _set_ui_theme(self, value: str) -> None:
+        """Save the Theme choice; it takes effect the next time CommStat starts."""
+        if value == self.config.get_ui_theme():
+            return
+        self.config.set_ui_theme(value)
+        from ui_helpers import show_info
+        names = {"auto": "Auto (follow system)", "light": "Light", "dark": "Dark",
+                 "custom": "Custom"}
+        show_info(self, f"Theme set to {names.get(value, value)}.\n\n"
+                        "Restart CommStat to apply it.", "Theme")
+
+    def _on_custom_colors(self) -> None:
+        """Open the Custom colors window; saving it also sets the Theme to Custom."""
+        from theme_colors import CustomColorsDialog
+        dialog = CustomColorsDialog(self)
+        saved = dialog.exec_() == QtWidgets.QDialog.Accepted
+        restart = dialog.restart_requested
+        dialog.deleteLater()
+        if not saved:
+            return
+        self.config.set_ui_theme("custom")
+        self.ui_theme_actions["custom"].setChecked(True)
+        if restart:
+            self.restart_commstat()
+            return
+        from ui_helpers import show_info
+        show_info(self, "Custom colors saved and Theme set to Custom.\n\n"
+                        "Restart CommStat to apply them.", "Theme")
+
+    def restart_commstat(self) -> None:
+        """Close CommStat the normal way (as Exit does), then start it again.
+        main() starts the new copy only after this one has fully closed, so
+        the two never share the database or JS8Call connections."""
+        if not _restart_command():
+            from ui_helpers import show_error
+            show_error(self, "CommStat could not find its own program file to restart.\n"
+                             "Please close and start it again yourself.")
+            return
+        _restart["wanted"] = True
+        self.close()
+        QtWidgets.QApplication.quit()
 
     def _on_alerts_messages_help(self) -> None:
         """Explain the Save all Alerts / Videos checkboxes and how Status
@@ -12143,6 +12241,30 @@ window.commstatBouncePin = function(srid) {
 # Application Entry Point
 # =============================================================================
 
+_restart = {"wanted": False}   # set by MainWindow.restart_commstat()
+
+
+def _restart_command():
+    """(python, [this script, original arguments ...], folder) to start CommStat
+    again exactly as it was started, or None if the script can't be found."""
+    script = os.path.abspath(__file__)
+    if not (sys.executable and os.path.exists(script)):
+        return None
+    return sys.executable, [script] + sys.argv[1:], os.getcwd()
+
+
+def _start_new_copy() -> None:
+    """Start a new CommStat, independent of this process (which is about to
+    end). The environment, including COMMSTAT_THEME, is passed on unchanged."""
+    command = _restart_command()
+    if command is None:
+        return
+    python, args, folder = command
+    started = QtCore.QProcess.startDetached(python, args, folder)
+    ok = started[0] if isinstance(started, tuple) else started
+    print("Restarting CommStat..." if ok else "[restart] Could not start CommStat again.")
+
+
 def main() -> None:
     """Application entry point."""
     # Replace commstat.py with commstat-copy.py if the copy exists
@@ -12169,6 +12291,7 @@ def main() -> None:
     QtWidgets.QApplication.setAttribute(Qt.AA_EnableHighDpiScaling, True)
     QtWidgets.QApplication.setAttribute(Qt.AA_UseHighDpiPixmaps, True)
     app = QtWidgets.QApplication(sys.argv)
+    theme.apply_to_app(app)   # Fusion style; light or dark palette
 
     # Install tile scheme handler on the default profile
     _tile_handler = TileSchemeHandler("tilesPNG2")
@@ -12181,7 +12304,10 @@ def main() -> None:
     _web_settings.setAttribute(QWebEngineSettings.FullScreenSupportEnabled, True)
 
     # Set tooltip colors to match Windows (tan background, black text)
-    app.setStyleSheet("QToolTip { background-color: #FFFFE1; color: black; border: 1px solid black; }")
+    app.setStyleSheet(
+        f"QToolTip {{ background-color: {_c('tooltip_background')}; color: {_c('tooltip_foreground')};"
+        f" border: 1px solid {_c('tooltip_foreground')}; }}"
+    )
 
     # Load bundled fonts
     from PyQt5.QtGui import QFontDatabase
@@ -12220,7 +12346,10 @@ def main() -> None:
     window = MainWindow(config, db)
     window.show()
 
-    sys.exit(app.exec_())
+    exit_code = app.exec_()
+    if _restart["wanted"]:
+        _start_new_copy()
+    sys.exit(exit_code)
 
 
 if __name__ == "__main__":

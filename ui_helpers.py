@@ -31,10 +31,10 @@ from PyQt5.QtWidgets import (
 from constants import (
     FONT_ROBOTO, FONT_MONO, FONT_ROBOTO_STACK, FONT_MONO_STACK,
     COLOR_BTN_GREEN, COLOR_BTN_RED, COLOR_BTN_GRAY, COLOR_BTN_BLUE, COLOR_BTN_CLOSE,
-    COLOR_INPUT_TEXT, COLOR_INPUT_BORDER, COLOR_DISABLED_BG, COLOR_DISABLED_TEXT,
-    DEFAULT_COLORS, ICON_FILE,
+    ICON_FILE,
 )
 from db_utils import db_connect
+from theme import color as _c, recolor_html
 
 
 # ── Button ─────────────────────────────────────────────────────────────────────
@@ -53,12 +53,13 @@ def make_button(label: str, color: str, min_w: int = 90) -> QPushButton:
     b = QPushButton(label)
     b.setMinimumWidth(min_w)
     b.setStyleSheet(
-        f"QPushButton {{ background-color:{color}; color:#ffffff; border:none;"
+        f"QPushButton {{ background-color:{color}; color:{_c('button_text')}; border:none;"
         f" padding:6px 14px; border-radius:4px; font-family:{FONT_ROBOTO_STACK}; font-size:15px;"
         f" font-weight:bold; }}"
         f"QPushButton:hover {{ background-color:{hover}; }}"
         f"QPushButton:pressed {{ background-color:{pressed}; }}"
-        f"QPushButton:disabled {{ background-color:#cccccc; color:#888888; }}"
+        f"QPushButton:disabled {{ background-color:{_c('button_disabled_background')};"
+        f" color:{_c('button_disabled_foreground')}; }}"
     )
     return b
 
@@ -245,10 +246,10 @@ def prompt_text(parent, title: str, label: str, default: str = "",
     with a running ConfigManager should pass them so the prompt tracks a theme
     change (pass panel_fg with panel_bg, or the labels can end up unreadable).
     """
-    panel_bg = panel_bg or DEFAULT_COLORS.get("module_background", "#E4E4E4")
-    panel_fg = panel_fg or DEFAULT_COLORS.get("module_foreground", "#000000")
-    prog_bg = prog_bg or DEFAULT_COLORS.get("program_background", "#A52A2A")
-    prog_fg = prog_fg or DEFAULT_COLORS.get("program_foreground", "#FFFFFF")
+    panel_bg = panel_bg or _c("module_background")
+    panel_fg = panel_fg or _c("module_foreground")
+    prog_bg = prog_bg or _c("program_background")
+    prog_fg = prog_fg or _c("program_foreground")
 
     dlg = QDialog(parent)
     # Width is fixed, height is left to the layout: macOS and most Linux desktops
@@ -322,16 +323,18 @@ def make_input(placeholder: str = "", default: str = "", max_len: int = 0,
     e.setMinimumHeight(30)
     if read_only:
         e.setStyleSheet(
-            f"QLineEdit {{ background-color:{COLOR_DISABLED_BG}; color:{COLOR_INPUT_TEXT};"
-            f" border:1px solid {COLOR_INPUT_BORDER}; border-radius:4px; padding:2px 6px;"
+            f"QLineEdit {{ background-color:{_c('input_disabled_background')}; color:{_c('input_foreground')};"
+            f" border:1px solid {_c('input_border')}; border-radius:4px; padding:2px 6px;"
             f" font-family:{FONT_MONO_STACK}; font-size:13px; }}"
         )
         return e
     e.setStyleSheet(
-        f"QLineEdit {{ background-color:white; color:{COLOR_INPUT_TEXT}; border:1px solid {COLOR_INPUT_BORDER};"
+        f"QLineEdit {{ background-color:{_c('input_background')}; color:{_c('input_foreground')};"
+        f" border:1px solid {_c('input_border')};"
         f" border-radius:4px; padding:2px 6px; font-family:{FONT_MONO_STACK}; font-size:13px; }}"
-        f"QLineEdit:focus {{ border:1px solid {COLOR_BTN_BLUE}; }}"
-        f"QLineEdit:disabled {{ background-color:{COLOR_DISABLED_BG}; color:{COLOR_DISABLED_TEXT}; }}"
+        f"QLineEdit:focus {{ border:1px solid {_c('input_focus_border')}; }}"
+        f"QLineEdit:disabled {{ background-color:{_c('input_disabled_background')};"
+        f" color:{_c('input_disabled_foreground')}; }}"
     )
     return e
 
@@ -426,12 +429,16 @@ def make_combobox(items, list_popup: bool = False, editable: bool = False,
         )
     cb.setStyleSheet(
         popup_qss +
-        f"QComboBox {{ background-color:white; color:{COLOR_INPUT_TEXT}; border:1px solid {COLOR_INPUT_BORDER};"
+        f"QComboBox {{ background-color:{_c('input_background')}; color:{_c('input_foreground')};"
+        f" border:1px solid {_c('input_border')};"
         f" border-radius:4px; padding:2px 6px; font-family:{FONT_MONO_STACK}; font-size:13px; }}"
-        f"QComboBox:focus {{ border:1px solid {COLOR_BTN_BLUE}; }}"
-        f"QComboBox:disabled {{ background-color:{COLOR_DISABLED_BG}; color:{COLOR_DISABLED_TEXT}; }}"
-        f"QComboBox QAbstractItemView {{ background-color:white; color:{COLOR_INPUT_TEXT};"
-        " selection-background-color:#cce5ff; selection-color:#000000;"
+        f"QComboBox:focus {{ border:1px solid {_c('input_focus_border')}; }}"
+        f"QComboBox:disabled {{ background-color:{_c('input_disabled_background')};"
+        f" color:{_c('input_disabled_foreground')}; }}"
+        f"QComboBox QAbstractItemView {{ background-color:{_c('input_background')};"
+        f" color:{_c('input_foreground')};"
+        f" selection-background-color:{_c('selection_background')};"
+        f" selection-color:{_c('selection_foreground')};"
         f" font-family:{FONT_MONO_STACK}; font-size:13px; }}"
     )
     for label, value in items:
@@ -568,7 +575,7 @@ def make_or_label() -> QLabel:
     lbl.setAlignment(Qt.AlignCenter)
     lbl.setStyleSheet(
         f"QLabel {{ font-family:{FONT_ROBOTO_STACK}; font-size:13px; font-weight:bold;"
-        f" color:{DEFAULT_COLORS.get('module_foreground', '#000000')}; background:transparent; }}"
+        f" color:{_c('module_foreground')}; background:transparent; }}"
     )
     return lbl
 
@@ -588,14 +595,14 @@ def make_checkbox_cell(checked: bool = False) -> Tuple[QWidget, QCheckBox]:
     # (Linux default) draws no box at all for an unchecked box. Checked = filled green.
     cb.setStyleSheet(
         "QCheckBox { background-color: transparent; }"
-        f"QCheckBox::indicator {{ width:16px; height:16px; background-color:white;"
-        f" border:1px solid {COLOR_INPUT_BORDER}; border-radius:3px; }}"
-        f"QCheckBox::indicator:checked {{ background-color:{COLOR_BTN_GREEN};"
-        f" border:1px solid {COLOR_BTN_GREEN}; }}"
-        f"QCheckBox::indicator:disabled {{ background-color:{COLOR_DISABLED_BG};"
-        f" border:1px solid {COLOR_INPUT_BORDER}; }}"
-        f"QCheckBox::indicator:checked:disabled {{ background-color:{COLOR_DISABLED_TEXT};"
-        f" border:1px solid {COLOR_DISABLED_TEXT}; }}"
+        f"QCheckBox::indicator {{ width:16px; height:16px; background-color:{_c('input_background')};"
+        f" border:1px solid {_c('input_border')}; border-radius:3px; }}"
+        f"QCheckBox::indicator:checked {{ background-color:{_c('button_green')};"
+        f" border:1px solid {_c('button_green')}; }}"
+        f"QCheckBox::indicator:disabled {{ background-color:{_c('input_disabled_background')};"
+        f" border:1px solid {_c('input_border')}; }}"
+        f"QCheckBox::indicator:checked:disabled {{ background-color:{_c('input_disabled_foreground')};"
+        f" border:1px solid {_c('input_disabled_foreground')}; }}"
     )
     layout.addWidget(cb)
     return container, cb
@@ -603,12 +610,12 @@ def make_checkbox_cell(checked: bool = False) -> Tuple[QWidget, QCheckBox]:
 
 # ── Dialog scaffolding ─────────────────────────────────────────────────────────
 
-_PROG_BG  = DEFAULT_COLORS.get("program_background",   "#A52A2A")
-_PROG_FG  = DEFAULT_COLORS.get("program_foreground",   "#FFFFFF")
-_TITLE_BG = DEFAULT_COLORS.get("title_bar_background", "#F07800")
-_TITLE_FG = DEFAULT_COLORS.get("title_bar_foreground", "#FFFFFF")
-_DATA_BG  = DEFAULT_COLORS.get("data_background",      "#F8F6F4")
-_DATA_FG  = DEFAULT_COLORS.get("data_foreground",      "#000000")
+_PROG_BG  = _c("program_background")
+_PROG_FG  = _c("program_foreground")
+_TITLE_BG = _c("title_bar_background")
+_TITLE_FG = _c("title_bar_foreground")
+_DATA_BG  = _c("data_background")
+_DATA_FG  = _c("data_foreground")
 
 def dialog_table_qss(data_bg: str = None, data_fg: str = None) -> str:
     """Stylesheet shared by every dialog's data table (settings dialogs and siblings).
@@ -619,13 +626,14 @@ def dialog_table_qss(data_bg: str = None, data_fg: str = None) -> str:
     fg = data_fg or _DATA_FG
     return (
         f"QTableWidget {{ background-color:{bg}; alternate-background-color:{bg};"
-        f" gridline-color:#cccccc; color:{fg};"
+        f" gridline-color:{_c('dialog_grid_line')}; color:{fg};"
         f" font-family:'Kode Mono'; font-size:13px; }}"
         f"QTableWidget::item {{ padding:4px 6px; }}"
         f"QHeaderView::section {{ background-color:{_TITLE_BG}; color:{_TITLE_FG};"
         f" padding:5px 6px; border:none; font-family:Roboto; font-size:13px;"
         f" font-weight:bold; }}"
-        f"QTableWidget::item:selected {{ background-color:#cce5ff; color:#000000; }}"
+        f"QTableWidget::item:selected {{ background-color:{_c('selection_background')};"
+        f" color:{_c('selection_foreground')}; }}"
     )
 
 
@@ -713,7 +721,8 @@ def apply_standard_dialog_chrome(dialog, title: str, w: int = 0, h: int = 0) -> 
 # the body — the scaffolding lives here so all five popups stay identical and
 # nobody re-implements the chrome.
 _HELP_BODY_CSS = f"""
-QTextBrowser {{ background-color: #FFFFFF; color: {COLOR_INPUT_TEXT}; border: 1px solid #C8C8C8; padding: 10px;
+QTextBrowser {{ background-color: {_c('help_background')}; color: {_c('help_foreground')};
+    border: 1px solid {_c('help_border')}; padding: 10px;
     font-family: {FONT_ROBOTO_STACK}; font-size: 13px; }}
 """
 
@@ -735,13 +744,13 @@ def make_help_dialog(parent, title: str, body_html: str,
         panel_bg / prog_bg / prog_fg:
                     Optional live theme colors. Callers with access to the
                     running ConfigManager can pass them so the popup tracks a
-                    theme change; everyone else gets the DEFAULT_COLORS values.
+                    theme change; everyone else gets the theme.py values.
 
     Returns the QDialog so callers can exec_() or show() it.
     """
-    panel_bg = panel_bg or DEFAULT_COLORS.get("module_background", "#E4E4E4")
-    prog_bg = prog_bg or DEFAULT_COLORS.get("program_background", "#A52A2A")
-    prog_fg = prog_fg or DEFAULT_COLORS.get("program_foreground", "#FFFFFF")
+    panel_bg = panel_bg or _c("module_background")
+    prog_bg = prog_bg or _c("program_background")
+    prog_fg = prog_fg or _c("program_foreground")
 
     dlg = QDialog(parent)
     apply_standard_dialog_chrome(dlg, title)
@@ -769,7 +778,7 @@ def make_help_dialog(parent, title: str, body_html: str,
 
     body.anchorClicked.connect(_on_link)
     body.setStyleSheet(_HELP_BODY_CSS)
-    body.setHtml(body_html)
+    body.setHtml(recolor_html(body_html))   # help colors follow the theme
     body.moveCursor(QtGui.QTextCursor.Start)
     layout.addWidget(body, 1)
 

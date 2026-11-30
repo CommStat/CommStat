@@ -43,10 +43,10 @@ from text_utils import base_callsign, title_case
 from qrz_client import QRZClient, get_qrz_cached, load_qrz_config, subscription_status
 from constants import (
     COMMSRVR_URL, DATAFEED_URL,
-    DEFAULT_COLORS, COLOR_INPUT_TEXT, COLOR_INPUT_BORDER,
     COLOR_BTN_RED, COLOR_BTN_GRAY, COLOR_BTN_BLUE, COLOR_BTN_CYAN, COLOR_BTN_GREEN, COLOR_BTN_HELP,
     USER_AGENT,
 )
+from theme import color as _c
 from db_utils import db_connect
 # Single source of truth for mouse-wheel zoom dampening — see little_gucci.py
 from little_gucci import MAP_WHEEL_PX_PER_ZOOM, _LINK_COLOR
@@ -60,15 +60,15 @@ from ui_helpers import (
 _COMMSRVR_URL  = COMMSRVR_URL
 _DATAFEED_URL  = DATAFEED_URL
 
-_PROG_BG    = DEFAULT_COLORS.get("program_background", "#000000")
-_PROG_FG    = DEFAULT_COLORS.get("program_foreground", "#FFFFFF")
-_PANEL_BG   = DEFAULT_COLORS.get("module_background",  "#DDDDDD")
-_PANEL_FG   = DEFAULT_COLORS.get("module_foreground",  "#000000")
-_DATA_BG    = DEFAULT_COLORS.get("data_background",    "#F8F6F4")
+_PROG_BG    = _c("program_background")
+_PROG_FG    = _c("program_foreground")
+_PANEL_BG   = _c("module_background")
+_PANEL_FG   = _c("module_foreground")
+_DATA_BG    = _c("data_background")
 _COL_CANCEL = "#555555"
 _COL_PURPLE = "#6f42c1"
 _COL_NAV    = "#e07b39"
-_GRID_LINE  = "#D2D0CF"   # status-grid and report borders
+_GRID_LINE  = _c("grid_line")   # status-grid and report borders
 
 # StatRep status field order: (display label, statrep column name)
 STATUS_FIELDS = [
@@ -198,7 +198,7 @@ def _hsep() -> QFrame:
     """Return a styled horizontal separator line."""
     sep = QFrame()
     sep.setFrameShape(QFrame.HLine)
-    sep.setStyleSheet("color:#cccccc;")
+    sep.setStyleSheet(f"color:{_c('dialog_grid_line')};")
     return sep
 
 
@@ -523,8 +523,8 @@ class _WrappingMemoEdit(QPlainTextEdit):
         font.setPixelSize(13)  # match the stylesheet so the metrics below are right
         self.setFont(font)
         self.setStyleSheet(
-            f"QPlainTextEdit {{ background-color:white; color:{COLOR_INPUT_TEXT};"
-            f" border:1px solid {COLOR_INPUT_BORDER}; border-radius:4px; padding:2px 6px;"
+            f"QPlainTextEdit {{ background-color:{_c('input_background')}; color:{_c('input_foreground')};"
+            f" border:1px solid {_c('input_border')}; border-radius:4px; padding:2px 6px;"
             f" font-family:'Kode Mono'; font-size:13px; }}"
             f"QPlainTextEdit:focus {{ border:1px solid {COLOR_BTN_BLUE}; }}"
         )
@@ -745,8 +745,8 @@ class _QRZInfoSection(QWidget):
         memo_input.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
         memo_input.setTabChangesFocus(True)
         memo_input.setStyleSheet(
-            f"QPlainTextEdit {{ background-color:white; color:{COLOR_INPUT_TEXT};"
-            f" border:1px solid {COLOR_INPUT_BORDER}; border-radius:4px; padding:4px 8px;"
+            f"QPlainTextEdit {{ background-color:{_c('input_background')}; color:{_c('input_foreground')};"
+            f" border:1px solid {_c('input_border')}; border-radius:4px; padding:4px 8px;"
             f" font-family:'Kode Mono'; font-size:13px; }}"
         )
         memo_input.setPlaceholderText("Add a status report note…")
@@ -1128,8 +1128,8 @@ class QRZLookupDialog(QDialog):
         self.setStyleSheet(
             f"QDialog {{ background-color:{self._module_bg}; }}"
             f"QLabel {{ color:{self._module_fg}; background-color: transparent; font-size: 13px; }}"
-            f"QLineEdit {{ background-color:white; color:{COLOR_INPUT_TEXT};"
-            f" border:1px solid {COLOR_INPUT_BORDER}; border-radius:4px; padding:4px 8px;"
+            f"QLineEdit {{ background-color:{_c('input_background')}; color:{_c('input_foreground')};"
+            f" border:1px solid {_c('input_border')}; border-radius:4px; padding:4px 8px;"
             f" font-family:'Kode Mono'; font-size:13px; }}"
         )
         main = QVBoxLayout(self)
@@ -1150,7 +1150,7 @@ class QRZLookupDialog(QDialog):
         self.cs_edit = self.cs_combo.lineEdit()
         # The dialog-wide QLineEdit rule would draw a second box inside the combo.
         self.cs_edit.setStyleSheet(
-            f"QLineEdit {{ background-color:transparent; color:{COLOR_INPUT_TEXT}; border:none;"
+            f"QLineEdit {{ background-color:transparent; color:{_c('input_foreground')}; border:none;"
             f" padding:0px; font-family:'Kode Mono'; font-size:13px; }}"
         )
         self.cs_edit.setPlaceholderText("Enter callsign…")
@@ -1191,8 +1191,8 @@ class QRZLookupDialog(QDialog):
         self.msg_edit.setFont(_mono_font())
         self.msg_edit.setPlaceholderText("Enter message, multiple lines allowed")
         self.msg_edit.setStyleSheet(
-            f"background-color:white; color:{COLOR_INPUT_TEXT};"
-            f" border:1px solid {COLOR_INPUT_BORDER}; border-radius:4px; padding:4px 8px;"
+            f"background-color:{_c('input_background')}; color:{_c('input_foreground')};"
+            f" border:1px solid {_c('input_border')}; border-radius:4px; padding:4px 8px;"
             f" font-family:'Kode Mono'; font-size:13px;"
         )
         from PyQt5.QtGui import QFontMetrics
@@ -1730,8 +1730,8 @@ class StatRepDetailDialog(_DetailDialogBase):
         self.comments.setFixedHeight(220)
         self.comments.setMinimumWidth(480)
         self.comments.setStyleSheet(
-            f"background-color:{self._data_bg}; color:{COLOR_INPUT_TEXT};"
-            f" border:1px solid {COLOR_INPUT_BORDER}; border-radius:4px;"
+            f"background-color:{self._data_bg}; color:{_c('input_foreground')};"
+            f" border:1px solid {_c('input_border')}; border-radius:4px;"
             f" font-family:'Kode Mono'; font-size:13px;"
         )
         self.comments.setOpenLinks(False)
@@ -2646,7 +2646,7 @@ def _text_to_html(text: str, bg: str) -> str:
     a sentence ("see https://x.com/a.") stays outside the link."""
     def _plain(segment: str) -> str:
         return _BREVITY_RE.sub(
-            r'<span style="background-color:#FFD700;font-weight:bold;">\1</span>',
+            r'<span style="background-color:#FFD700;color:#000000;font-weight:bold;">\1</span>',
             _html_mod.escape(segment),
         )
 
@@ -2656,13 +2656,13 @@ def _text_to_html(text: str, bg: str) -> str:
         url, tail = _split_url(m.group(1))
         parts.append(_plain(text[pos:m.start()]))
         shown = _html_mod.escape(url)
-        parts.append(f'<a href="{_html_mod.escape(url, quote=True)}" style="color:#0078d7;">{shown}</a>')
+        parts.append(f'<a href="{_html_mod.escape(url, quote=True)}" style="color:{_c("detail_link")};">{shown}</a>')
         parts.append(_plain(tail))
         pos = m.end()
     parts.append(_plain(text[pos:]))
     lines = "".join(parts).replace("\n", "<br>")
     return (
-        f'<html><body style="background-color:{bg};color:#000000;'
+        f'<html><body style="background-color:{bg};color:{_c("data_foreground")};'
         f'font-family:\'Kode Mono\';font-size:13px;">{lines}</body></html>'
     )
 
@@ -2769,8 +2769,8 @@ class MessageDetailDialog(_DetailDialogBase):
         self.msg_text.setFixedHeight(220)
         self.msg_text.setMinimumWidth(480)
         self.msg_text.setStyleSheet(
-            f"background-color:{self._data_bg}; color:{COLOR_INPUT_TEXT};"
-            f" border:1px solid {COLOR_INPUT_BORDER}; border-radius:4px;"
+            f"background-color:{self._data_bg}; color:{_c('input_foreground')};"
+            f" border:1px solid {_c('input_border')}; border-radius:4px;"
             f" font-family:'Kode Mono'; font-size:13px;"
         )
         self.msg_text.setOpenLinks(False)
@@ -3274,8 +3274,8 @@ class DeliveryConfirmationDialog(QDialog):
         self.setStyleSheet(
             f"QDialog {{ background-color:{self._module_bg}; }}"
             f"QLabel {{ color:{self._module_fg}; background-color: transparent; font-size: 13px; }}"
-            f"QPlainTextEdit {{ background-color:#e9ecef; color:{COLOR_INPUT_TEXT};"
-            f" border:1px solid {COLOR_INPUT_BORDER}; border-radius:4px; padding:4px 8px;"
+            f"QPlainTextEdit {{ background-color:{_c('input_disabled_background')}; color:{_c('input_foreground')};"
+            f" border:1px solid {_c('input_border')}; border-radius:4px; padding:4px 8px;"
             f" font-family:'Kode Mono'; font-size:13px; }}"
         )
 
