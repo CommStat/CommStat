@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>CommStat User Manual</title>
+<style>
+  @font-face { font-family: "Roboto"; src: url("../../fonts/Roboto-Regular.ttf"); }
+  @font-face { font-family: "Roboto"; font-weight: bold; src: url("../../fonts/Roboto-Bold.ttf"); }
+  @font-face { font-family: "Roboto Slab"; font-weight: bold; src: url("../../fonts/RobotoSlab-Bold.ttf"); }
+  @font-face { font-family: "Kode Mono"; src: url("../../fonts/KodeMono-Regular.ttf"); }
+  @page { size: Letter; margin: 0.7in 0.75in 0.75in 0.75in; }
+  html { -webkit-print-color-adjust: exact; color-scheme: light; background: #ffffff; }
+  body { background: #ffffff; max-width: 8.5in; margin: 0 auto; font-family: "Roboto", sans-serif; font-size: 10.5pt; line-height: 1.45; color: #1d1d1d; }
+  h1, h2, h3 { font-family: "Roboto Slab", serif; color: #A52A2A; }
+  h1 { font-size: 22pt; margin: 0 0 6pt 0; border-bottom: 3px solid #3050CC; padding-bottom: 4pt; page-break-before: always; }
+  h2 { font-size: 14pt; margin: 16pt 0 4pt 0; color: #3050CC; page-break-after: avoid; }
+  h3 { font-size: 11.5pt; margin: 12pt 0 3pt 0; color: #333; page-break-after: avoid; }
+  p { margin: 4pt 0 6pt 0; }
+  code, .mono { font-family: "Kode Mono", monospace; font-size: 9.5pt; background: #f1f1f1; padding: 0 3px; border-radius: 3px; }
+  pre { font-family: "Kode Mono", monospace; font-size: 9.5pt; background: #1f1f1f; color: #f5f5f5; padding: 7pt 10pt; border-radius: 5px; white-space: pre-wrap; page-break-inside: avoid; }
+  figure { margin: 8pt 0 12pt 0; text-align: center; page-break-inside: avoid; }
+  figure img { max-width: 100%; border: 1px solid #bbb; box-shadow: 0 1px 4px rgba(0,0,0,.18); }
+  figure.s img { max-width: 72%; }
+  figure.xs img { max-width: 50%; }
+  figure.menu img { max-height: 3.4in; }
+  figcaption { font-size: 9pt; color: #555; margin-top: 4pt; font-style: italic; }
+  table { border-collapse: collapse; width: 100%; margin: 6pt 0 10pt 0; font-size: 9.8pt; page-break-inside: avoid; }
+  th { background: #F07800; color: white; text-align: left; padding: 4pt 6pt; }
+  td { border-bottom: 1px solid #ddd; padding: 3.5pt 6pt; vertical-align: top; background: #FBF7EE; }
+  div[style] h2 { margin-top: 10pt; }
+  .note, .tip, .warn { border-left: 5px solid; padding: 6pt 10pt; margin: 8pt 0; border-radius: 3px; page-break-inside: avoid; }
+  .note { border-color: #3050CC; background: #EEF1FC; }
+  .tip  { border-color: #28a745; background: #ECF8EF; }
+  .warn { border-color: #dc3545; background: #FCEDEE; }
+  .note b:first-child, .tip b:first-child, .warn b:first-child { text-transform: uppercase; font-size: 9pt; letter-spacing: .5px; }
+  .ui { font-weight: bold; color: #222; }
+  .k { display:inline-block; padding: 0 5px; border-radius: 3px; color: white; font-weight: bold; font-size: 9pt; }
+  .g { background:#22a82a; } .y { background:#e8d000; color:#000; } .r { background:#d02020; } .gr { background:#888; }
+  .p { background:#8a3ec2; } .m { background:#d6249f; } .o { background:#ff8c00; } .bk { background:#000; }
+  ol li, ul li { margin-bottom: 3pt; }
+  .two { display: flex; gap: 14pt; align-items: flex-start; }
+  .two > * { flex: 1; }
+  /* cover */
+  .cover { text-align: center; padding-top: 1.3in; page-break-after: always; }
+  .cover h1 { page-break-before: avoid; border: none; font-size: 40pt; color: #A52A2A; margin-bottom: 0; }
+  .cover .sub { font-family: "Roboto Slab"; font-size: 17pt; color: #3050CC; margin-top: 6pt; }
+  .cover .ver { margin-top: 20pt; font-size: 12pt; }
+  .cover img { width: 92%; margin-top: 26pt; border: 1px solid #999; }
+  .cover .small { margin-top: 22pt; font-size: 9pt; color: #666; }
+  .toc { page-break-after: always; }
+  .toc h1 { page-break-before: avoid; }
+  .toc ol { columns: 2; column-gap: 28pt; font-size: 10.5pt; }
+  .toc ol li { margin-bottom: 4pt; }
+  .toc a { color: #1d1d1d; text-decoration: none; }
+</style>
+</head>
+<body>
+
+<!-- ================= COVER ================= -->
+<div class="cover">
+  <h1>CommStat</h1>
+  <div class="sub">User Manual</div>
+  <div class="ver">Situational-awareness companion for JS8Call &nbsp;·&nbsp; Version 5.9.2</div>
+  <img src="images/main.png" alt="CommStat main window">
+  <div class="small">
+    Screenshots use the original <b>Light</b> theme and show sample records only.
+    No real stations or callsigns are shown. Sample senders appear as “EXAMPLE”.<br>
+    Website: commstat.app &nbsp;·&nbsp; Support: commstat@proton.me &nbsp;·&nbsp; CommStat is licensed under the GNU GPL v3.0.
+  </div>
+</div>
+
+<!-- ================= TOC ================= -->
+<div class="toc">
+<h1>Contents</h1>
+<ol>
+  <li><a href="#intro">What CommStat Is</a></li>
+  <li><a href="#req">What You Need</a></li>
+  <li><a href="#install">Installing CommStat</a></li>
+  <li><a href="#js8">Preparing JS8Call</a></li>
+  <li><a href="#setup">First-Time Setup</a></li>
+  <li><a href="#tour">A Tour of the Main Window</a></li>
+  <li><a href="#online">Online and Off-Grid Modes</a></li>
+  <li><a href="#statrep">Sending a Status Report</a></li>
+  <li><a href="#other-tx">Other Transmit Tools</a></li>
+  <li><a href="#reading">Reading Incoming Traffic</a></li>
+  <li><a href="#filter">Filtering What You See</a></li>
+  <li><a href="#map">The Map and Its Overlays</a></li>
+  <li><a href="#watchlists">Watchlists</a></li>
+  <li><a href="#tools">The Tools Menu</a></li>
+  <li><a href="#qrz">QRZ Lookups and Contacts</a></li>
+  <li><a href="#websites">The Websites Menu and Other Buttons</a></li>
+  <li><a href="#settings-more">More Settings: Saving Rules and Theme</a></li>
+  <li><a href="#trouble">Troubleshooting</a></li>
+  <li><a href="#support">Support, Credits and License</a></li>
+</ol>
+<p style="margin-top:24pt"><b>How to read this manual.</b> Chapters 2 to 5 get CommStat installed and talking to JS8Call. Do those in order the first time. The rest of the manual is a reference: jump to whatever feature you need.</p>
+<p>Menu paths are written like <span class="ui">Settings → User Settings</span>, meaning “open the Settings menu, then click User Settings”.</p>
+</div>
+
+<!-- ================= 1 ================= -->
+<h1 id="intro">1. What CommStat Is</h1>
+<p>CommStat is a free companion program for <b>JS8Call</b>, the keyboard-to-keyboard HF digital mode. It does not replace JS8Call and it is not a chat program. It sits beside JS8Call, watches the traffic, and turns structured reports into one shared picture: who is active, when they last reported, what their local conditions are, and where they are on a map.</p>
+<p>CommStat can carry traffic three ways:</p>
+<table>
+  <tr><th style="width:22%">Mode</th><th>How it works</th></tr>
+  <tr><td><b>Radio</b></td><td>Reports and messages go over the air through JS8Call. No internet needed.</td></tr>
+  <tr><td><b>Internet</b></td><td>Reports and messages go to other CommStat operators through the CommStat server (the “backbone”), for example over Starlink or home broadband. No radio needed.</td></tr>
+  <tr><td><b>Hybrid</b></td><td>Both at once. Every report travels by radio and by internet. If one path is down, the other still gets it through. When both arrive, the duplicate is discarded automatically.</td></tr>
+</table>
+<h2>Main features</h2>
+<ul>
+  <li><b>Status Reports (StatReps)</b> using the AmRRON 5.1 form: twelve colour-coded categories (power, water, medical, comms, travel, internet, fuel, food, crime, civil, weather, and an overall map pin). An all-green report is sent over the air as a single <code>+</code> to save transmit time.</li>
+  <li><b>Group messages, alerts, incidents and Requests for Information (RFIs)</b>.</li>
+  <li><b>Live map</b> of reporting stations, with offline map tiles so it works with no internet, plus optional weather radar, earthquake and wildfire overlays.</li>
+  <li><b>Up to three JS8Call radios at once</b>, each on its own TCP port.</li>
+  <li><b>Direct messages</b> over the internet, and <b>JS8 direct messages, email and SMS</b> over the air (email and SMS through the APRS gateway).</li>
+  <li><b>Watchlists</b>: put any list of stations or places on the map.</li>
+  <li><b>Optional QRZ.com lookups</b> for names and locations, with a local cache.</li>
+  <li><b>Everything is stored locally</b> in a database file on your own computer. No cloud account is needed.</li>
+</ul>
+<div class="note"><b>Note</b><br>You need an amateur radio licence (FCC or your country's equivalent) and a callsign to use CommStat, because it connects licensed operators.</div>
+<p>CommStat was created by members of AmRRON, with design input from AmRRON, MPURN and PrepperNet. It is used by emergency-communications groups, preparedness networks, regional and national nets, field exercises, portable operators and individual stations. It runs in the home shack, in a vehicle, on a field laptop or on a Raspberry Pi.</p>
+
+<!-- ================= 2 ================= -->
+<h1 id="req">2. What You Need</h1>
+<table>
+  <tr><th style="width:28%">Item</th><th>Details</th></tr>
+  <tr><td><b>Computer</b></td><td>Windows 10 or 11; macOS (Intel or Apple Silicon); Linux on x86-64 or ARM64 (Debian, Ubuntu, Mint, Fedora, Arch and others); Raspberry Pi.</td></tr>
+  <tr><td><b>Python 3</b></td><td>CommStat is written in Python, so Python must be installed first. On Windows, Python 3.13 or 3.14 is the safest choice (see the note in Chapter 3).</td></tr>
+  <tr><td><b>JS8Call</b></td><td>Needed for radio mode. It can run on the same computer or on another computer on your network.</td></tr>
+  <tr><td><b>Radio and interface</b></td><td>Any rig and sound-card interface that already works with JS8Call.</td></tr>
+  <tr><td><b>Internet (optional)</b></td><td>Needed for internet/hybrid mode, the news ticker, weather and other online features. Everything radio-related works without it.</td></tr>
+  <tr><td><b>QRZ.com XML subscription (optional)</b></td><td>Only needed if you want live callsign lookups. Without one, CommStat uses its saved contact data.</td></tr>
+</table>
+<h2>Getting the program</h2>
+<p>Download the current zip file (<b>CommStat-5.9.2.zip</b> at the time of writing) from the <b>Downloads</b> page of <span class="mono">commstat.app</span>. The same zip works on Windows, Linux, Mac and Raspberry Pi. You can also clone the project's source repository with git.</p>
+
+<!-- ================= 3 ================= -->
+<h1 id="install">3. Installing CommStat</h1>
+<p>CommStat has no traditional “setup.exe”. You unzip it into a folder, run a one-time installer script that downloads the Python packages it needs, and then start it.</p>
+
+<h2>Windows</h2>
+<ol>
+  <li><b>Install Python.</b> Download it from <span class="mono">python.org/downloads</span>. In the first installer screen, tick <span class="ui">Use admin privileges when installing py.exe</span> and <span class="ui">Add python.exe to PATH</span>, then click <span class="ui">Install Now</span>. Restart the computer afterwards.</li>
+  <li><b>Check Python works.</b> Open <b>Command Prompt</b> (press the Windows key, type <i>cmd</i>, press Enter) and type:
+<pre>python --version</pre>
+  You should see something like <code>Python 3.14.x</code>. If you get an error, Python is not on the PATH; re-run the installer and tick that box.</li>
+  <li><b>Unzip CommStat</b> into a new folder, for example <code>C:\CommStat</code>.</li>
+  <li><b>Run the installer once</b> from that folder:
+<pre>cd \CommStat
+python install.py</pre></li>
+  <li><b>Start CommStat:</b>
+<pre>python commstat.py</pre></li>
+</ol>
+<div class="tip"><b>Tip: a desktop icon</b><br>In Command Prompt type <code>where python</code> and copy the newest path it prints. Right-click the desktop → <span class="ui">New → Shortcut</span>, paste the path, add a space and <code>commstat.py</code> at the end (for example <code>C:\Users\you\AppData\Local\Programs\Python\Python314\python.exe commstat.py</code>). Finish the wizard, then right-click the new shortcut → <span class="ui">Properties</span> and set <span class="ui">Start in</span> to your CommStat folder.</div>
+<div class="warn"><b>Python version on Windows</b><br>Python 3.13 or 3.14 is the safest choice. Python 3.15 works with the latest installer, but if <code>install.py</code> stops at <i>numpy</i>, or CommStat reports a numpy CPU error (<code>X86_V2</code>), install Python 3.13 or 3.14 and run <code>python install.py</code> again.</div>
+
+<h2>Linux and Raspberry Pi</h2>
+<p>These steps are for Debian/Ubuntu-style systems (Ubuntu, Linux Mint, Pop!_OS, Raspberry Pi OS). The installer uses <code>apt</code> to add the system packages CommStat needs (Qt WebEngine, multimedia and so on), then runs <code>install.py</code> for you.</p>
+<ol>
+  <li>Make sure Python 3 is installed and up to date (it normally is).</li>
+  <li>Unzip CommStat into a folder, for example <code>~/commstat</code>, and open a terminal in that folder.</li>
+  <li>Make the installer runnable, then run it (it will ask for your password for the <code>apt</code> step):
+<pre>chmod +x linuxinstall.sh
+./linuxinstall.sh</pre></li>
+  <li>Start CommStat:
+<pre>python3 commstat.py</pre>
+  or double-click the <b>CommStat</b> icon the installer put on your desktop (see below).</li>
+</ol>
+
+<h3>Desktop icon and the <code>linuxlauncher.sh</code> script</h3>
+<p>CommStat includes a small script, <code>linuxlauncher.sh</code>, so you can start it with a double-click instead of typing commands. All it does is go into the CommStat folder and run <code>python3 commstat.py</code>. Three pieces work together:</p>
+<table>
+  <tr><th style="width:30%">Piece</th><th>Job</th></tr>
+  <tr><td><code>linuxlauncher.sh</code></td><td>The script that actually starts CommStat. It must be marked <i>executable</i> (allowed to run as a program).</td></tr>
+  <tr><td><code>CommStat.desktop</code></td><td>The desktop icon. It is a small text file that says “run this script, from this folder, with this picture”.</td></tr>
+  <tr><td><code>radiation.png</code> / <code>radiation-32.png</code></td><td>The CommStat icon picture, included in the CommStat folder.</td></tr>
+</table>
+<div class="note"><b>The installer already does this</b><br><code>linuxinstall.sh</code> makes the launcher executable, copies the icon to <code>/usr/share/pixmaps</code>, and creates <code>CommStat.desktop</code> on your desktop. Use the steps below if the icon is missing, if it stopped working because you moved or renamed the CommStat folder, or if you also want CommStat in your applications menu.</div>
+
+<p><b>Step 1 – Make the launcher executable.</b> Open a terminal in the CommStat folder and run:</p>
+<pre>chmod +x linuxlauncher.sh</pre>
+<p><b>Step 2 – Test it.</b> Still in the terminal, run it once:</p>
+<pre>./linuxlauncher.sh</pre>
+<p>CommStat should open. If it shows an error instead, fix that first (see <a href="#trouble">Troubleshooting</a>); the desktop icon hides error messages, so this is the place to see them. Close CommStat when it works.</p>
+
+<p><b>Step 3 – Create the desktop icon.</b> Still in the CommStat folder, copy and paste this whole block into the terminal and press Enter. It fills in the correct folder for you, using <code>$PWD</code> (“the folder I am in now”), so you don't have to type any paths:</p>
+<pre>mkdir -p ~/Desktop
+cat &gt; ~/Desktop/CommStat.desktop &lt;&lt; EOF
+[Desktop Entry]
+Type=Application
+Name=CommStat
+Comment=Run CommStat
+Exec=$PWD/linuxlauncher.sh
+Path=$PWD
+Icon=$PWD/radiation.png
+Terminal=false
+StartupNotify=true
+EOF
+chmod +x ~/Desktop/CommStat.desktop</pre>
+<p>What the lines mean: <b>Exec</b> is the program to run (the launcher script), <b>Path</b> is the folder to run it in, <b>Icon</b> is the picture, and <b>Terminal=false</b> means no terminal window opens. The last line marks the icon itself as executable, which most Linux desktops require.</p>
+<p>If you prefer to write the file by hand in a text editor, use the same lines but type your real folder instead of <code>$PWD</code>, for example <code>Exec=/home/pi/commstat/linuxlauncher.sh</code>. Write the full path: <code>~</code> does not work inside a <code>.desktop</code> file.</p>
+
+<p><b>Step 4 – Allow the icon to launch.</b> The first time, your desktop may want you to confirm you trust it:</p>
+<ul>
+  <li><b>Linux Mint (Cinnamon):</b> double-click the icon and choose <span class="ui">Trust and Launch</span>.</li>
+  <li><b>Ubuntu / Pop!_OS (GNOME):</b> right-click the icon and choose <span class="ui">Allow Launching</span>.</li>
+  <li><b>Raspberry Pi OS:</b> if double-clicking asks what to do with the file, choose <span class="ui">Execute</span>. To stop that question, in the File Manager open <span class="ui">Edit → Preferences</span> and tick <span class="ui">Don't ask options on launch executable file</span>.</li>
+</ul>
+
+<p><b>Step 5 (optional) – Add CommStat to the applications menu.</b> Copy the same file into your personal applications folder:</p>
+<pre>mkdir -p ~/.local/share/applications
+cp ~/Desktop/CommStat.desktop ~/.local/share/applications/</pre>
+<p>CommStat then appears in the start/applications menu (you may need to log out and back in), where you can also pin it to your panel or dock.</p>
+
+<div class="tip"><b>Icon does nothing when double-clicked?</b><br>Run <code>./linuxlauncher.sh</code> from a terminal in the CommStat folder to see the error. Check both files are executable (<code>ls -l linuxlauncher.sh ~/Desktop/CommStat.desktop</code> should show an <code>x</code> in the first column, e.g. <code>-rwxr-xr-x</code>). If you moved the CommStat folder, repeat Step 3 from the new folder to update the paths.</div>
+
+<h2>macOS</h2>
+<p>The Mac installer needs <b>Homebrew</b> (<span class="mono">brew.sh</span>). It installs Python 3 and the Enchant spell-check library through Homebrew if they are missing, installs the Python packages, and adds a <b>CommStat</b> app to your <i>Applications</i> folder so you can start it from Finder, Launchpad or Spotlight.</p>
+<ol>
+  <li>Unzip CommStat into a folder and open Terminal in that folder.</li>
+  <li>Run:
+<pre>chmod +x macinstall.sh
+./macinstall.sh</pre></li>
+  <li>Start CommStat from <i>Applications</i>, or from Terminal with <code>python3 commstat.py</code>.</li>
+</ol>
+
+<h2>Updating CommStat</h2>
+<p>CommStat checks the CommStat server for new versions automatically while it is online, and lets you know when one is available. The launcher (<code>commstat.py</code>) installs downloaded updates itself. If you missed an update, maintenance code <b>AC1984</b> (see <a href="#tools">Tools → Maintenance</a>) fetches the latest version again. Your database (<code>traffic.db3</code>) and settings (<code>config.ini</code>) are kept.</p>
+<div class="note"><b>After upgrading Python</b><br>Python packages do not carry over to a new Python version. If CommStat stops starting after a Python upgrade with an error like <code>No module named 'folium'</code>, run the installer again (<code>python install.py</code>, or the Linux/Mac script).</div>
+
+<!-- ================= 4 ================= -->
+<h1 id="js8">4. Preparing JS8Call</h1>
+<p>CommStat talks to JS8Call over JS8Call's built-in <b>TCP API</b>. Turn it on once in each copy of JS8Call you want CommStat to use:</p>
+<ol>
+  <li>In JS8Call open <span class="ui">File → Settings</span>, then the <span class="ui">Reporting</span> tab.</li>
+  <li>In the API section, tick <b>both</b> TCP options: <span class="ui">Enable TCP Server API</span> and <span class="ui">Accept TCP Requests</span>.</li>
+  <li>Note the <b>TCP Server Port</b>. The usual default is <code>2442</code>.</li>
+  <li>Increase <span class="ui">TCP Max Connections</span> by 1 so CommStat can connect alongside anything else you already use.</li>
+  <li>Click <span class="ui">OK</span>.</li>
+</ol>
+<div class="tip"><b>Running more than one radio?</b><br>CommStat can watch up to three copies of JS8Call at the same time (for example one for 40 m, one for 80 m and one for VHF). Each copy must use its own TCP port (such as 2442, 2443, 2444), or run on a different computer. Each IP address and port combination may be used by only one connector.</div>
+
+<!-- ================= 5 ================= -->
+<h1 id="setup">5. First-Time Setup</h1>
+<p>When CommStat starts for the first time, the black <b>Live Feed</b> panel tells you what still needs setting up, for example <i>[User Settings NOT Found] Go to Settings → User Settings</i>. Work down the <span class="ui">Settings</span> menu from top to bottom:</p>
+<figure class="menu"><img src="images/menu_settings.png"><figcaption>The Settings menu. The “Theme” section appears in the CommStat-Improved build (see Chapter 17).</figcaption></figure>
+
+<h2>5.1 User Settings (required)</h2>
+<p><span class="ui">Settings → User Settings</span> holds your own station details. Click <span class="ui">Add</span>, fill in the row, and click <span class="ui">Save</span>. Only one entry is allowed. Use <span class="ui">Edit</span> to change it later.</p>
+<figure class="s"><img src="images/add_user_settings.png"><figcaption>User Settings with a new, empty row ready to fill in.</figcaption></figure>
+<table>
+  <tr><th style="width:24%">Field</th><th>What to enter</th></tr>
+  <tr><td>Callsign</td><td>Your own callsign.</td></tr>
+  <tr><td>Grid Square</td><td>Your Maidenhead grid locator (for example a 4 or 6 character grid like <code>EM83</code> or <code>EM83cv</code>). Not sure of yours? Use <a href="#tools">Tools → Grid Finder</a>.</td></tr>
+  <tr><td>State</td><td>Your state or region abbreviation.</td></tr>
+  <tr><td>Notifications</td><td>Ticked (green) = show a pop-up when a message arrives for your callsign and when the CommStat server confirms a message you sent was delivered. Untick to stop both pop-ups. Messages still arrive and are still listed either way.</td></tr>
+  <tr><td>Default Map</td><td>The map region shown at start-up: United States, European Union, Middle East or SE Asia.</td></tr>
+</table>
+
+<h2>5.2 Manage Groups (required)</h2>
+<p>JS8Call groups (like <code>@MAGNET</code> or <code>@AMRRON</code>) are how nets address traffic to many stations at once. In <span class="ui">Settings → Manage Groups</span>, add every group you want to follow. Type the name <b>without</b> the @ symbol (enter <code>MAGNET</code>, not <code>@MAGNET</code>). The comment is optional.</p>
+<figure class="s"><img src="images/add_manage_groups.png"><figcaption>Manage Groups, adding a third group under two example groups.</figcaption></figure>
+<p>Your groups appear in the Group dropdown of every send window and as on/off checkboxes in the <a href="#filter">Filter menu</a>.</p>
+
+<h2>5.3 JS8 Connectors (required for radio)</h2>
+<p>A <b>connector</b> links CommStat to one copy of JS8Call. Open <span class="ui">Settings → JS8 Connectors</span>, click <span class="ui">Add</span>, and fill in:</p>
+<figure><img src="images/add_js8_connectors.png"><figcaption>JS8 Connectors: one existing example connector and a new row being added. The help text at the bottom repeats the JS8Call settings from Chapter 4.</figcaption></figure>
+<table>
+  <tr><th style="width:18%">Column</th><th>Meaning</th></tr>
+  <tr><td>Rig Name</td><td>Any name you like for this radio, for example <i>IC-7300</i> or <i>40m Rig</i>. It appears in the Rig dropdown of every send window and in the status bar.</td></tr>
+  <tr><td>Server</td><td>The address of the computer running JS8Call. Use <code>127.0.0.1</code> when JS8Call is on the same computer.</td></tr>
+  <tr><td>Port</td><td>JS8Call's TCP Server Port (usually <code>2442</code>).</td></tr>
+  <tr><td>State</td><td>Optional state abbreviation for this station.</td></tr>
+  <tr><td>Status</td><td>Live, read-only: Connected, Disconnected or Disabled.</td></tr>
+  <tr><td>Auto</td><td>Ticked = connect automatically when CommStat starts. Untick it to connect only when you click <span class="ui">Reconnect</span>.</td></tr>
+  <tr><td>RF Ack</td><td>Ticked = CommStat automatically transmits a short over-the-air acknowledgement when it receives a StatRep on this rig. Untick to stop those automatic transmissions.</td></tr>
+  <tr><td>Comment</td><td>Optional description.</td></tr>
+</table>
+<p>The <span class="ui">Reconnect</span> button reconnects the selected connector. You can add up to three connectors.</p>
+
+<h2>5.4 QRZ Settings (optional)</h2>
+<p>Only fill this in if you have a <b>paid QRZ.com XML Data subscription</b>; otherwise skip it. Enter your QRZ username and password, set Enabled to Yes, click <span class="ui">Save</span>, then <span class="ui">Test</span> to check the login works.</p>
+<figure class="s"><img src="images/add_qrz_enable.png"><figcaption>QRZ Subscription Settings, empty row ready to fill in.</figcaption></figure>
+<div class="note"><b>Note</b><br>The QRZ password is shown in plain text in this window and stored on your computer, so keep the CommStat folder private.</div>
+
+<h2>5.5 Sound Settings</h2>
+<p>Pick a sound for each kind of incoming traffic: Alerts, Messages, RFI Messages and Status Reports. Click the blue ▶ button to preview, choose a different sound from the dropdown, or untick <span class="ui">Enabled</span> to silence it. Changes take effect immediately. To add your own sounds, copy <code>.wav</code> files into the <code>sounds</code> folder inside CommStat and reopen this window.</p>
+<figure class="s"><img src="images/dlg_sound_settings.png"><figcaption>Sound Settings.</figcaption></figure>
+
+<h2>5.6 Manage Watchlists (optional)</h2>
+<p>Watchlists put people or places of interest on the map. They are explained in <a href="#watchlists">Chapter 13</a>.</p>
+
+<div class="tip"><b>Ready to go</b><br>Once User Settings, Groups and at least one JS8 Connector are set, the connector status at the bottom right of the window should turn green (<b>Connected</b>) and incoming JS8Call traffic starts appearing.</div>
+
+<!-- ================= 6 ================= -->
+<h1 id="tour">6. A Tour of the Main Window</h1>
+<figure><img src="images/main_annotated.png"><figcaption>The main window with sample data. Numbers match the list below.</figcaption></figure>
+<table>
+  <tr><th style="width:5%">#</th><th style="width:24%">Part</th><th>What it does</th></tr>
+  <tr><td>1</td><td>Menu bar</td><td>Settings, Transmit, Filter, Map, Tools, QRZ, Websites, Help, Exit, What's New and Live Better. Each is covered in this manual.</td></tr>
+  <tr><td>2</td><td>News feed</td><td>Pick a news source (Al Jazeera, AP News, BBC World, Fox News, NPR News, Reuters). Headlines scroll in the ticker to its right. Online only.</td></tr>
+  <tr><td>3</td><td>Last 20</td><td>Opens a list of the latest 20 headlines from the selected feed.</td></tr>
+  <tr><td>4</td><td>ONLINE / OFF-GRID</td><td>The master internet switch. See <a href="#online">Chapter 7</a>.</td></tr>
+  <tr><td>5</td><td>Time</td><td>The current UTC time, the time standard used by JS8Call and in all CommStat records.</td></tr>
+  <tr><td>6</td><td>StatRep table</td><td>Every Status Report in the current date range, newest first, with one coloured cell per category. Click a <b>From</b> callsign to open the full report; click a <b>TID</b> number to make that station's pin bounce on the map; click any other cell to copy its text.</td></tr>
+  <tr><td>7</td><td>FILTER</td><td>Quick access to filtering for this table. The count to its left shows how many records are listed.</td></tr>
+  <tr><td>8</td><td>Live Feed</td><td>A running log of what JS8Call hears and what CommStat is doing (connections, set-up hints, received traffic).</td></tr>
+  <tr><td>9</td><td>Map</td><td>A pin for each reporting station, coloured by its Map Pin status. The map view can be switched to Images, Videos, Alerts or Contacts with the buttons at the bottom (11).</td></tr>
+  <tr><td>10</td><td>Message table</td><td>Group messages, direct messages and RFIs. Click a callsign to open the message.</td></tr>
+  <tr><td>11</td><td>View buttons</td><td><b>US, EU, Mid-East, SE Asia, World</b> jump the map to a region. <b>Images</b>, <b>Videos</b>, <b>Alerts</b> and <b>Contacts</b> replace the map with those panels (see <a href="#reading">Chapter 10</a>).</td></tr>
+  <tr><td>12</td><td>Weather, Quakes, Wildfire</td><td>Quick on/off switches for the map overlays (cyan = off, green = on, gray = unavailable while off-grid).</td></tr>
+  <tr><td>13</td><td>Rig status</td><td>One label per JS8 connector: <span class="k g">Connected</span> <span class="k r">Disconnected</span> <span class="k gr">Disabled</span>.</td></tr>
+</table>
+<p>The dotted handles between the panels can be dragged to resize them. CommStat remembers the window size, position and panel sizes.</p>
+
+<!-- ================= 7 ================= -->
+<h1 id="online">7. Online and Off-Grid Modes</h1>
+<p>The <b>ONLINE / OFF-GRID</b> button in the header is the master switch for all internet use.</p>
+<ul>
+  <li><b>ONLINE</b>: CommStat exchanges reports and messages with the CommStat server, shows the news ticker, checks for updates, and allows weather radar, earthquake and wildfire overlays and the website links.</li>
+  <li><b>OFF-GRID</b>: CommStat makes no internet connections at all. It works purely as a radio tool through JS8Call. The map keeps working using the offline map tiles stored in the <code>tilesPNG2</code> folder. Internet-only tools (Direct Message, Share YouTube Video, RFI, What's New and so on) show a short notice that they are unavailable.</li>
+</ul>
+<p>If you choose ONLINE but there is no internet connection, CommStat stays effectively off-grid and re-checks every 30 minutes. All screenshots in this manual were taken in OFF-GRID mode, which is why a few windows show “No Internet Connection”.</p>
+<figure class="s"><img src="images/dlg_share_video.png"><figcaption>An internet-only tool opened while off-grid shows a notice at the bottom.</figcaption></figure>
+
+<!-- ================= 8 ================= -->
+<h1 id="statrep">8. Sending a Status Report</h1>
+<p>The Status Report (StatRep) is CommStat's core feature. Open <span class="ui">Transmit → Status Report</span>.</p>
+<figure class="menu"><img src="images/menu_transmit.png"><figcaption>The Transmit menu: Hybrid Tools (radio and/or internet), Internet Tools and Grid Down Tools (radio only).</figcaption></figure>
+<figure class="s"><img src="images/dlg_statrep.png"><figcaption>The Status Report window.</figcaption></figure>
+
+<h2>Top row: how it is sent</h2>
+<table>
+  <tr><th style="width:18%">Field</th><th>Meaning</th></tr>
+  <tr><td>Rig</td><td>Which JS8 connector (radio) to transmit on.</td></tr>
+  <tr><td>Mode</td><td>JS8 speed. Changing it here also re-tunes the rig. <b>Slow</b> 8 WPM, <b>Normal</b> 16 WPM, <b>Fast</b> 24 WPM, <b>Turbo</b> 40 WPM, <b>Ultra</b> 60 WPM (Ultra needs JS8Call 3.0.1 or newer). Slower modes get through weaker conditions.</td></tr>
+  <tr><td>Freq</td><td>Read live from the rig; change frequency in JS8Call.</td></tr>
+  <tr><td>Delivery</td><td><b>Maximum Reach</b> = radio and internet. <b>Limited Reach</b> = radio only.</td></tr>
+  <tr><td>Scope</td><td>The area the report describes: <b>My QTH</b> (your location), <b>Community</b>, <b>County</b> or <b>Region</b>.</td></tr>
+</table>
+<h2>Who it goes to</h2>
+<p><b>From</b> is filled in automatically with the callsign of the rig you choose, and <b>Grid</b> with your grid square (check it if you are operating away from home). Send the report either to a <b>Group</b> or to one station's <b>Callsign</b>, not both: picking a group clears the callsign box, and typing a callsign clears the group. In the Callsign box, letters are capitalised as you type, and the arrow at its right end opens your <b>Favorites</b> list (see <a href="#qrz">Chapter 15</a>).</p>
+<h2>The twelve condition boxes</h2>
+<p>Set each category to one of:</p>
+<p><span class="k g">Green</span> Normal &nbsp; <span class="k y">Yellow</span> Limited &nbsp; <span class="k r">Red</span> Collapsed / none &nbsp; <span class="k gr">Unknown</span> Don't know</p>
+<p>The categories are <b>Map Pin</b>, Power, Water, Medical, Comms, Travel, Internet, Fuel, Food, Crime, Civil and Weather. <b>Map Pin</b> sets the colour of your pin on everyone's map; it automatically follows the worst colour among the other eleven until you set it yourself.</p>
+<ul>
+  <li><span class="ui">All Green</span> sets every box to green in one click. An all-green report is sent over the air as a single <code>+</code> character, which saves a lot of transmit time, and is expanded automatically at the other end.</li>
+  <li><span class="ui">All Gray</span> sets every box to Unknown.</li>
+</ul>
+<h2>Remarks and helpers</h2>
+<p><b>Remarks</b> are optional, up to 500 characters. Three helper buttons:</p>
+<ul>
+  <li><span class="ui">Grid Finder</span> looks up a grid square from a city or state (<a href="#tools">Chapter 14</a>).</li>
+  <li><span class="ui">Brevity</span> builds an 8-character brevity code and puts it into the remarks (<a href="#tools">Chapter 14</a>).</li>
+  <li><span class="ui">Help</span> shows a summary of this window.</li>
+</ul>
+<h2>Save first, then transmit</h2>
+<p><span class="ui">Transmit</span> sends the report now. <span class="ui">Save Only</span> stores it without sending so you can check it: it appears in the StatRep table; click it to see how it will look, then click <span class="ui">Transmit</span> in that window. The form re-opens with your entries so you can make last changes. It then goes out as a new report and the saved copy is deleted. The same “Save Only” workflow exists in the Message and Alert windows.</p>
+
+<!-- ================= 9 ================= -->
+<h1 id="other-tx">9. Other Transmit Tools</h1>
+
+<h2>9.1 Message (group message)</h2>
+<p><span class="ui">Transmit → Message</span> sends a free-text message (up to 1,500 characters, several lines allowed) to one of your groups. Rig, Mode and Delivery work as in the StatRep window. <span class="ui">Save Only</span> works as described above.</p>
+<figure class="s"><img src="images/dlg_send_message.png"><figcaption>Group Message.</figcaption></figure>
+
+<h2>9.2 RFI (Request for Information)</h2>
+<p>An RFI asks other operators for information. RFIs are shown highly visibly (pink) so everyone can see that someone needs help. <b>RFIs are sent to a group over the internet only.</b></p>
+<p>Some groups, including AmRRON and MAGNET, use RFIs for emergencies only (regional outages, severe weather, grid-down events). Please follow your group's guidance.</p>
+<p><b>How an RFI travels in an emergency:</b> an operator in a grid-down area radios their request to an <i>RFI Relay Operator</i>, who enters it into CommStat as an RFI. Operators who still have internet see it, research the answer and reply through CommStat. The relay operator then radios the answer back. CommStat becomes an information bridge between an isolated area and the outside world.</p>
+<p>You never type tracking numbers yourself. The CommStat server gives each RFI a Global ID, and CommStat adds the label automatically, for example <code>RFI 2610 - your message</code> and, for answers, <code>RFI 2610 Reply - your reply</code>.</p>
+<figure class="s"><img src="images/dlg_rfi.png"><figcaption>Request for Information.</figcaption></figure>
+<p>When a relay operator receives an RFI <b>over the air</b>, the <span class="ui">Forward</span> button in its message window passes it on to the CommStat network as a new internet RFI.</p>
+
+<h2>9.3 Alert</h2>
+<p><span class="ui">Transmit → Alert</span> sends a colour-coded alert with a <b>Title</b> (up to 20 characters) and a <b>Message</b> (up to 195 characters) to a group or a single callsign. Severity colours: <span class="k y">Yellow</span> <span class="k o">Orange</span> <span class="k r">Red</span> <span class="k bk">Black</span>. Alerts appear in the <b>Alerts</b> panel (bottom-button <span class="ui">Alerts</span>).</p>
+<figure class="s"><img src="images/dlg_group_alert.png"><figcaption>Group Alert / Callsign Alert.</figcaption></figure>
+
+<h2>9.4 Incident (Event or Attack)</h2>
+<p>An Incident is a location-based report, tied to a grid square, of one of two types:</p>
+<ul>
+  <li><span class="k p">Event</span> an ongoing, developing or planned situation that could escalate, such as a planned demonstration, a growing protest or a developing security situation.</li>
+  <li><span class="k m">Attack</span> a deliberate hostile act that has happened or is in progress: assault, bombing, arson, sabotage, contamination of water or food, and also radio/GPS jamming or a cyber attack that disrupts a hospital, utility or similar (use the grid square of the affected area).</li>
+</ul>
+<p>Set <span class="ui">Persistent Map Pin</span> to <b>Yes</b> to keep the incident on everyone's map until users remove it (useful for situations lasting days or weeks). The message must be 35 to 500 characters. Events show in purple and Attacks in magenta in the StatRep table and on the map.</p>
+<figure class="s"><img src="images/dlg_group_incident.png"><figcaption>Group Incident.</figcaption></figure>
+
+<h2>9.5 Direct Message (internet)</h2>
+<p><span class="ui">Transmit → Direct Message</span> sends a private message to one station over the internet. Because it does not go over the air it can be long (several paragraphs, delivered in under a second). Recipients' CommStat checks for new messages every 3 minutes. Messages travel over an encrypted HTTPS connection to the CommStat server, and CommStat verifies the server's certificate each time.</p>
+<p>Type a callsign and press Enter or click <span class="ui">Search</span>. The top half shows what is known about that station (from your local data or QRZ.com). You can add a private <i>contact note</i>, then type your message below.</p>
+<figure><img src="images/dlg_internet_message.png"><figcaption>Direct Message (shown off-grid, so sending is unavailable).</figcaption></figure>
+
+<h2>9.6 Share YouTube Video</h2>
+<p>Shares a YouTube link (with title) with a group or a callsign, over the internet only. Shared videos appear in the <b>Videos</b> view and in <a href="#tools">Tools → Video Manager</a>. See the screenshot in Chapter 7.</p>
+
+<h2>9.7 JS8 Direct Message (radio)</h2>
+<p>Sends a point-to-point JS8 directed message over the air, picking the station from a roster of callsigns CommStat has recently heard (stations drop off the roster if not heard for a while).</p>
+<ul>
+  <li><b>Target</b>: the station you want to reach.</li>
+  <li><b>Relay</b> (optional): a station recently heard <i>hearing</i> your target. Pick one when you cannot reach the target directly; CommStat builds the standard JS8 relay message for you. The number beside each relay is the signal report (SNR) at which it heard the target (higher is better). <i>(No relay)</i> means a direct transmission.</li>
+  <li>Both boxes are editable, so you can type a callsign that is not on the roster yet. <span class="ui">Refresh</span> rebuilds the roster.</li>
+  <li><span class="ui">Clear</span> wipes only the message text, so you can send several messages in a row.</li>
+</ul>
+<figure class="s"><img src="images/dlg_js8_direct_message.png"><figcaption>JS8 Direct Message.</figcaption></figure>
+
+<h2>9.8 JS8 Email and JS8 SMS (radio, via APRS)</h2>
+<p>These send a short email or text message over the air through the <b>APRS gateway</b>. Email goes in the subject line only (67 characters max) and replies are not supported. For SMS, the recipient usually has to opt in on the gateway first by registering their phone number at <span class="mono">aprs.wiki</span>. Both depend on APRS services being available.</p>
+<div class="two">
+<figure><img src="images/dlg_js8email.png"><figcaption>JS8 Email.</figcaption></figure>
+<figure><img src="images/dlg_js8sms.png"><figcaption>JS8 SMS.</figcaption></figure>
+</div>
+
+<!-- ================= 10 ================= -->
+<h1 id="reading">10. Reading Incoming Traffic</h1>
+<h2>10.1 The StatRep table and report window</h2>
+<p>Click the <b>From</b> callsign of any report to open it. The window shows the sender's details (from your contact data or QRZ.com), all twelve conditions, the remarks, a small map, and when and how the report arrived (<i>RF via JS8Call</i> or internet).</p>
+<figure><img src="images/dlg_statrep_detail.png"><figcaption>A sample Status Report opened from the table.</figcaption></figure>
+<table>
+  <tr><th style="width:22%">Control</th><th>What it does</th></tr>
+  <tr><td>Contact note / report note</td><td>Private notes saved on your computer: one about the station, one about this report. Notes are searchable with the Custom filter.</td></tr>
+  <tr><td>Pin switch</td><td>Keeps this report in the table and on the map even after it falls outside the date range.</td></tr>
+  <tr><td>Delete</td><td>Removes the report from your database.</td></tr>
+  <tr><td>Previous / Next</td><td>Step through the reports in the table without closing the window.</td></tr>
+  <tr><td>Reply</td><td>Reply to the sender through CommStat.</td></tr>
+  <tr><td>JS8 Reply</td><td>Reply over the air with a JS8 Direct Message.</td></tr>
+  <tr><td>Brevity</td><td>Decode a brevity code found in the remarks.</td></tr>
+  <tr><td>Forward</td><td>Re-send the report (opens it in the Status Report window in forward mode).</td></tr>
+  <tr><td>Print</td><td>Print the report.</td></tr>
+</table>
+
+<h2>10.2 Messages</h2>
+<p>Click a callsign in the Message table to open a message. The message window has the same navigation as the report window, plus <span class="ui">Reply</span>, <span class="ui">GRP Reply</span> (reply to the whole group), <span class="ui">JS8 Reply</span> and, for RFIs received over the air, <span class="ui">Forward</span>. RFIs are highlighted in pink in the table. Messages addressed to you, and messages you sent, are always shown.</p>
+<figure><img src="images/dlg_message_detail.png"><figcaption>A sample message.</figcaption></figure>
+
+<div style="page-break-inside:avoid"><h2>10.3 Alerts, Images, Videos and Contacts views</h2>
+<p>The buttons at the bottom left switch the map area to other panels. Click a region button (US, EU, …) to return to the map.</p></div>
+<table>
+  <tr><th style="width:16%">Button</th><th>Shows</th></tr>
+  <tr><td>Alerts</td><td>The latest alert in large type on its severity colour, with who sent it and when. Hover over the panel for <span class="ui">Delete</span> and, for a saved alert, <span class="ui">Transmit</span>.</td></tr>
+  <tr><td>Images</td><td>A slideshow that changes every 5 minutes. Put your own pictures in a folder named <code>my_images</code> inside CommStat to use them instead of the built-in ones.</td></tr>
+  <tr><td>Videos</td><td>YouTube videos shared with you or your groups.</td></tr>
+  <tr><td>Contacts</td><td>Every station in your local contact database: name, address, grid, licence class, memo and more. Tick <b>Fav</b> to make a station a favorite; click a callsign for a full lookup.</td></tr>
+</table>
+<div class="two">
+<figure><img src="images/view_alerts.png"><figcaption>Alerts view with a sample alert.</figcaption></figure>
+<figure><img src="images/view_contacts.png"><figcaption>Contacts view (empty on a new install).</figcaption></figure>
+</div>
+
+<!-- ================= 11 ================= -->
+<h1 id="filter">11. Filtering What You See</h1>
+<p>CommStat saves a lot of traffic. Filters decide what is <i>shown</i>; nothing is deleted.</p>
+<figure class="menu"><img src="images/menu_filter.png"><figcaption>The Filter menu. Your groups appear as checkboxes in the lower section.</figcaption></figure>
+<table>
+  <tr><th style="width:30%">Item</th><th>Effect</th></tr>
+  <tr><td>Date Filtering</td><td>Reset to Midnight, 1 day ago, 2 days ago, 3 days ago or 1 week ago. Sets the start date of the StatRep table and map. It applies to Status Reports only; the Message table shows messages of any date.</td></tr>
+  <tr><td>Hide CQ &amp; Heartbeat</td><td>Hides routine CQ and heartbeat lines from the Live Feed.</td></tr>
+  <tr><td>Hide Live Feed</td><td>Hides the Live Feed panel to give the tables more room.</td></tr>
+  <tr><td>Hide Internet Feed</td><td>Shows only traffic received over the radio, in both tables.</td></tr>
+  <tr><td>Hide Green Pins / Hide All Pins</td><td>Declutter the map. These affect Status Reports only.</td></tr>
+  <tr><td>Group checkboxes</td><td>One per group. Untick a group to hide its reports and messages.</td></tr>
+  <tr><td>Show Other Groups</td><td>Also show traffic sent to groups you have not added. CommStat always saves that traffic, so ticking this shows earlier traffic too.</td></tr>
+</table>
+
+<h2>Map Filter and Custom Filter</h2>
+<p>The <span class="ui">FILTER</span> button at the top-right of the map offers two more filter modes. Both still respect the date range, and both ignore the Filter-menu group, pin and internet choices while they are on. Set it back to <b>Off</b> to use those again.</p>
+<ul>
+  <li><b>Map</b> (“what is happening in this area?”): the map plots every station in the date range, and the StatRep table shrinks to only the stations whose pins you can currently see. Pan or zoom and the table follows about a second later.</li>
+  <li><b>Custom</b> (“where is this station, group or grid?”): a filter bar appears above the StatRep table with four boxes: <b>From</b>, <b>To</b>, <b>Grid</b> and <b>Remarks &amp; Notes</b>.</li>
+</ul>
+<figure><img src="images/view_custom_filter.png"><figcaption>Custom filtering: the filter bar above the StatRep table, and the purple FILTER: CUSTOM badge on the map.</figcaption></figure>
+<p><b>How the Custom boxes match:</b></p>
+<ul>
+  <li>Partial matches count: <code>EM8</code> in Grid finds EM83, EM84 and so on. Capitals don't matter.</li>
+  <li>Commas or spaces inside one box mean “or”: two callsigns in From finds either station.</li>
+  <li>The <b>AND / OR</b> dropdown joins the boxes. With AND, all filled boxes must match; with OR, any can.</li>
+  <li>Empty boxes are ignored. In <b>To</b> you don't need the @ (type <code>AMRRON</code> for @AMRRON).</li>
+  <li><b>Remarks &amp; Notes</b> searches report remarks and your own saved report notes, so <code>SHELTER</code> finds every report mentioning shelter.</li>
+</ul>
+<p><b>Saved filters:</b> fill in the boxes, click <span class="ui">Save</span> and name it. Pick it later from the <i>-- SAVED FILTERS --</i> dropdown. Save with the same name again to update it; <span class="ui">Delete</span> removes the saved copy only. <span class="ui">Clear</span> empties the boxes.</p>
+
+<!-- ================= 12 ================= -->
+<h1 id="map">12. The Map and Its Overlays</h1>
+<p>Each StatRep puts a dot on the map at the sender's grid square, coloured by its Map Pin status. A pulsing ring marks red stations. Hover over a pin for details; click a TID number in the StatRep table to make that station's pin bounce. The map works offline using stored map tiles.</p>
+<figure class="menu"><img src="images/menu_map.png"><figcaption>The Map menu.</figcaption></figure>
+<table>
+  <tr><th style="width:30%">Item</th><th>Effect</th></tr>
+  <tr><td>Weather Radar</td><td>Overlays live weather radar. <b>Radar Refresh</b> sets how often it updates (Off, 2, 5 or 10 minutes). <b>Show Radar Timestamp</b> shows the radar image time.</td></tr>
+  <tr><td>Earthquakes (USGS)</td><td>Plots recent earthquakes. Choose the region (USA, North America, Worldwide), the minimum magnitude (All, 2.5+, 4.5+, 5.5+) and the refresh interval.</td></tr>
+  <tr><td>Wildfires (NIFC)</td><td>Plots active wildfires. Choose the minimum size (All, 10+, 100+, 1,000+ acres) and the refresh interval.</td></tr>
+  <tr><td>Watchlist Overlay</td><td>One checkbox per watchlist that has members (<a href="#watchlists">Chapter 13</a>).</td></tr>
+  <tr><td>Dark Map / Light Map</td><td>The map's base style. (The Dark Map needs a map key; maintenance code GY9875 installs it.)</td></tr>
+</table>
+<p>Weather, Earthquakes and Wildfires need the internet; they are grayed out while off-grid. The <span class="ui">Weather</span>, <span class="ui">Quakes</span> and <span class="ui">Wildfire</span> buttons in the status bar are shortcuts for the same switches.</p>
+
+<!-- ================= 13 ================= -->
+<h1 id="watchlists">13. Watchlists</h1>
+<p>A <b>watchlist</b> is a named list of callsigns, or plain names of places, that puts a marker on the map for every entry. Net and group leaders can see where their people are, not just who has reported in. Watchlists are separate from Groups: they are only a map overlay and never change which messages you receive.</p>
+<p>Watchlist markers are semi-transparent shapes, in the watchlist's own <b>colour</b> (Yellow, Orange, Pink, Purple or Blue) and <b>shape</b> (Circle, Square, Triangle or Star), so many watchlists can be told apart on one map. They never expire and ignore the date range and filters. Live StatRep pins always draw on top, so you can see at a glance who on a watchlist has checked in and who has not. Hover over a marker to see who it is; click it to open a lookup.</p>
+<h2>Creating a watchlist</h2>
+<ol>
+  <li>Open <span class="ui">Settings → Manage Watchlists</span> and click <span class="ui">Add</span>.</li>
+  <li>Type a name, choose an Object Color and Object Shape, add an optional comment, and click <span class="ui">Save</span>.</li>
+</ol>
+<figure><img src="images/add_manage_watchlists.png"><figcaption>Manage Watchlists, with one sample watchlist and a new row being added.</figcaption></figure>
+<p><span class="ui">Presets</span> opens <b>1-click Watchlists</b>: ready-made lists you can install from the CommStat server with one click (internet needed).</p>
+<h2>Adding members</h2>
+<ol>
+  <li>Select a watchlist and click <span class="ui">Members</span>.</li>
+  <li>Click <span class="ui">Add</span>, type a callsign and click <span class="ui">Search</span>. CommStat checks your local contacts first, then QRZ.com if you have a subscription. Found details fill in automatically; otherwise type the name, city, state and grid yourself. Click <span class="ui">Save</span>; the box stays open for the next one.</li>
+  <li>Or click <span class="ui">Bulk Add</span> and paste a comma-separated list of callsigns.</li>
+</ol>
+<figure class="s"><img src="images/dlg_watchlist_members.png"><figcaption>The Members window for a watchlist.</figcaption></figure>
+<div class="tip"><b>Not just callsigns</b><br>An entry can be any place: a hospital, a shelter, a power plant, a relative's house. Type a name, click Search (the callsign lookup will fail, which is fine), type the grid square yourself and click Save. If a station's grid is out of date, add it again and type the correct grid; your correction is kept even when QRZ data refreshes later.</div>
+<h2>Showing a watchlist on the map</h2>
+<p>Tick its name under <span class="ui">Map → Watchlist Overlay</span>. Only watchlists that have at least one member are listed. Your choices are remembered.</p>
+
+<!-- ================= 14 ================= -->
+<h1 id="tools">14. The Tools Menu</h1>
+<figure class="menu"><img src="images/menu_tools.png"><figcaption>The Tools menu.</figcaption></figure>
+<h2>Export</h2>
+<p>Saves data to a <b>CSV</b> file you can open in a spreadsheet: QRZ Contacts, Status Reports, Watchlist Callsigns or Watchlist Members. A standard Save dialog asks where to put the file.</p>
+<h2>HamQSL Tools (online)</h2>
+<p><b>Band Conditions</b> and <b>Solar Flux</b> show current solar-terrestrial and propagation data from HamQSL (N0NBH). <b>World Map</b> shows an HF propagation map.</p>
+<h2>Brevity</h2>
+<p>Builds or decodes an 8-character <b>brevity code</b> that packs a whole situation into a short string, saving transmit time. Choose, in order: the list (Natural Events, Health Events, Incidents/Attacks, Civil Unrest, Resource Availability, Community Discussion), Event/Hazard, Phase, Severity, Impact, Official Response, Trust/Source and Station Status. The code builds as you choose. <span class="ui">Copy</span> copies it (from the StatRep window it goes straight into the Remarks). To decode a code you received, type it at the top and click <span class="ui">Decode</span>.</p>
+<figure><img src="images/dlg_brevity.png"><figcaption>Brevity code builder.</figcaption></figure>
+<h2>Grid Finder</h2>
+<p>Finds a Maidenhead grid square. Type a city, a state or country, or part of a grid; matching places list below. Select one and click <span class="ui">Copy</span>. Also opened by the Grid Finder button in the StatRep and Incident windows, where it fills in the grid for you.</p>
+<figure class="s"><img src="images/dlg_grid_finder.png"><figcaption>Grid Finder.</figcaption></figure>
+<h2>Data Manager</h2>
+<p>Shows how many Alerts, Messages, Status Reports and Videos are stored, and how old the oldest is. To tidy up, choose a table and an age, for example “Delete all <i>Alerts</i> that are more than <i>30</i> days old”, and click <span class="ui">Run</span>. <span class="ui">Delete RFI Messages</span> removes RFI messages. Deletions cannot be undone.</p>
+<figure class="s"><img src="images/dlg_data_manager.png"><figcaption>Data Manager (empty database).</figcaption></figure>
+<div style="page-break-inside:avoid"><h2>Video Manager</h2>
+<p>Lists every shared video with <span class="ui">Play</span> (opens it in your web browser) and <span class="ui">Delete</span>.</p></div>
+<h2>Maintenance</h2>
+<p>For support use: the CommStat team may give you a short code to fix a specific problem. Type the code and click <span class="ui">Run</span> (online only). Public codes are listed in the window:</p>
+<table>
+  <tr><th style="width:14%">Code</th><th>What it does</th></tr>
+  <tr><td>GY9875</td><td>Installs the map key so the Dark Map shows without an “API key required” watermark. Safe to run again.</td></tr>
+  <tr><td>AA3815</td><td>Refreshes all your QRZ contacts from the CommStat server. Only for users <b>without</b> a QRZ subscription; about twice a year (server data updates in January and July). Can take up to 10 minutes.</td></tr>
+  <tr><td>AC1984</td><td>Downloads the latest version of CommStat again. Can take up to 3 minutes.</td></tr>
+  <tr><td>DY4088</td><td>Removes all installed 1-click watchlists and their members (your own watchlists are not touched). Reinstall the ones you want from Manage Watchlists → Presets.</td></tr>
+</table>
+<figure class="s"><img src="images/dlg_maintenance.png"><figcaption>Maintenance.</figcaption></figure>
+<p><b>RFI Watch Floor</b> appears at the bottom of this menu only when the optional <code>rfi_watch_floor.py</code> add-on file is in the CommStat folder.</p>
+
+<!-- ================= 15 ================= -->
+<h1 id="qrz">15. QRZ Lookups and Contacts</h1>
+<p>The <span class="ui">QRZ</span> item on the menu bar opens a lookup window. Type any callsign and press Enter or click <span class="ui">Search</span>. Details come from your local database first; QRZ.com is contacted only if the saved record is missing or out of date <b>and</b> you have a QRZ XML subscription set up. Without a subscription the saved record is used no matter how old it is. A successful lookup is saved locally (kept for 30 days before being refreshed).</p>
+<figure><img src="images/dlg_qrz_lookup.png"><figcaption>QRZ Lookup (empty).</figcaption></figure>
+<h2>Favorites</h2>
+<p>The arrow at the end of any callsign box opens your Favorites list; typing the start of a favorite fills in the rest (press Enter to accept). A callsign becomes a favorite when you tick its <b>Fav</b> box in the Contacts view, or when you send to it from a callsign box (StatRep, Alert, Share Video, Direct Message), as long as it is already in your local database.</p>
+
+<!-- ================= 16 ================= -->
+<h1 id="websites">16. The Websites Menu and Other Buttons</h1>
+<p>The <span class="ui">Websites</span> menu opens useful situational-awareness websites (online only): open-source intelligence sites, weather maps (National Weather Service, Ventusky, Windy.com, Zoom Earth), and maps of lightning, power outages, earthquakes, wildfires, radiation, internet outages and more.</p>
+<figure class="menu"><img src="images/menu_websites.png"><figcaption>The Websites menu.</figcaption></figure>
+<table>
+  <tr><th style="width:20%">Menu bar item</th><th>What it does</th></tr>
+  <tr><td>Help</td><td>A link to the CommStat community group on Telegram.</td></tr>
+  <tr><td>Exit</td><td>Closes CommStat cleanly, saving the window position.</td></tr>
+  <tr><td>What's New</td><td>Opens the new-features page on commstat.app.</td></tr>
+  <tr><td>Live Better</td><td>Opens the “Live Better” page on commstat.app.</td></tr>
+</table>
+<figure class="xs"><img src="images/dlg_help.png"><figcaption>Help.</figcaption></figure>
+
+<!-- ================= 17 ================= -->
+<h1 id="settings-more">17. More Settings: Saving Rules and Theme</h1>
+<h2>Alerts, Msgs &amp; Videos</h2>
+<p>By default CommStat saves alerts and videos sent to your callsign or to any group in your list. Tick <span class="ui">Settings → Save all Alerts</span> or <span class="ui">Save all Videos</span> to also save those sent to <i>any</i> group. Status Reports and Messages sent to any group are always saved; ones sent to a single station are saved only when addressed to you. The <span class="ui">Help</span> item under these settings explains the rules in full.</p>
+<figure class="s"><img src="images/dlg_alerts_help.png"><figcaption>Settings → Help: how saving and showing work.</figcaption></figure>
+<div style="page-break-inside:avoid"><h2>Theme (CommStat-Improved build)</h2>
+<p>The CommStat-Improved build adds a <b>Theme</b> section to the Settings menu: <b>Auto</b> (follow your computer's light/dark setting), <b>Light (Default)</b> (the original CommStat colours, used for every screenshot in this manual), <b>Dark</b>, and <b>Custom</b>. <span class="ui">Custom colors…</span> lets you pick your own colour for each part of the window; status and alert colours keep their meaning and cannot be changed. A theme change takes effect after CommStat restarts; <span class="ui">Save and Restart</span> does it for you.</p></div>
+<figure class="s"><img src="images/dlg_custom_colors.png"><figcaption>Custom colors (CommStat-Improved build).</figcaption></figure>
+
+<!-- ================= 18 ================= -->
+<h1 id="trouble">18. Troubleshooting</h1>
+<table>
+  <tr><th style="width:34%">Problem</th><th>What to try</th></tr>
+  <tr><td>CommStat won't start: <code>ModuleNotFoundError</code> (for example <i>No module named 'folium'</i>)</td><td>Python packages are missing, usually after a Python upgrade. Run the installer again: <code>python install.py</code> on Windows, <code>./linuxinstall.sh</code> or <code>./macinstall.sh</code> on Linux/Mac.</td></tr>
+  <tr><td><code>python</code> is not recognised (Windows)</td><td>Python was installed without “Add python.exe to PATH”. Re-run the Python installer, tick that box, and restart.</td></tr>
+  <tr><td>numpy error mentioning <code>X86_V2</code>, or install.py stops at numpy</td><td>Install Python 3.13 or 3.14 and run <code>python install.py</code> again.</td></tr>
+  <tr><td>Rig status stays <span class="k r">Disconnected</span></td><td>Check JS8Call is running; that both TCP options are ticked under File → Settings → Reporting; that the port matches; that TCP Max Connections leaves room for CommStat; and that a firewall is not blocking the port when JS8Call is on another computer. Then click Reconnect in JS8 Connectors.</td></tr>
+  <tr><td>Rig status shows <span class="k gr">Disabled</span></td><td>The connector is turned off or set not to auto-connect. Open JS8 Connectors, check its settings and click Reconnect.</td></tr>
+  <tr><td>The Live Feed says “… NOT Found, Go to Settings …”</td><td>That setting has not been filled in yet; follow the hint (Chapter 5).</td></tr>
+  <tr><td>Reports are being received but don't show</td><td>Check the Filter menu: the date range, the group checkboxes, Hide Internet Feed and Hide Green/All Pins. Turn the map FILTER back to Off. Tick Show Other Groups if the traffic is for a group you haven't added.</td></tr>
+  <tr><td>Online features are gray</td><td>CommStat is off-grid or has no internet. Click the header switch to ONLINE; CommStat re-checks the connection every 30 minutes.</td></tr>
+  <tr><td>Dark Map shows an “API key required” watermark</td><td>Run maintenance code GY9875, or switch to the Light Map.</td></tr>
+  <tr><td>A watchlist doesn't appear under Map → Watchlist Overlay</td><td>Only watchlists with at least one member are listed. Members with no grid square draw no marker.</td></tr>
+</table>
+<h2>Where your data lives</h2>
+<p>Everything is stored in the CommStat folder: <code>traffic.db3</code> (all reports, messages, contacts, groups, watchlists and connector settings) and <code>config.ini</code> (window and display preferences). Back up these two files to keep your setup. They are kept when CommStat updates itself.</p>
+
+<!-- ================= 19 ================= -->
+<h1 id="support">19. Support, Credits and License</h1>
+<h2>Getting help</h2>
+<ul>
+  <li><b>Community:</b> the CommStat Telegram group (link under <span class="ui">Help</span> in the menu bar, and on commstat.app).</li>
+  <li><b>Email:</b> commstat@proton.me for questions, comments and suggestions.</li>
+  <li><b>Website:</b> commstat.app (downloads and news). CommStat is under active development and new features are added regularly.</li>
+  <li>The <span class="ui">Help</span> buttons in most windows explain that window in detail.</li>
+</ul>
+<h2>Credits</h2>
+<p>CommStat (current version) is by Manuel G. Ochoa (N0DDK), with the window title crediting N0DDK &amp; N1MAG. It is derived from earlier CommStat projects created by Daniel M. Hurd (W5DMH), the original CommStatOne Python version, and expanded by Rich W. Whittington (KD9DSS), who added the AmRRON StatRep 5.1 form and offline maps. Special credit to L. Hutchinson (M0IAX) for the JS8CallAPISupport script that enables message transmission. The original design incorporated concepts and workflows developed with AmRRON, MPURN and PrepperNet; references to these organisations are historical and descriptive only. AI assistance: Claude (Anthropic) and ChatGPT (OpenAI).</p>
+<h2>License</h2>
+<p>Copyright © 2025–2026 Manuel Ochoa. CommStat is free software licensed under the <b>GNU General Public License v3.0</b>. See the <code>LICENSE</code> file in the CommStat folder.</p>
+<p style="margin-top:20pt;font-size:9pt;color:#666">This manual describes CommStat 5.9.2. Screenshots were taken with the Light theme in Off-Grid mode on a new database containing only sample records.</p>
+
+</body>
+</html>
