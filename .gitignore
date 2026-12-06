@@ -42,3 +42,6 @@ my_images/
 
 # Spell checker personal word list
 spell_words.txt
+
+# Built-in theme rows (run by hand, delivered by db_update)
+themes_builtin.sql
