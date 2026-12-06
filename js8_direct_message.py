@@ -32,6 +32,7 @@ from constants import (
     CONTACTS_RETENTION_HOURS,
 )
 from db_utils import db_connect
+from spell_check import attach_spell_check
 from id_utils import generate_time_based_id
 from qrz_client import get_qrz_cached
 from text_utils import base_callsign
@@ -337,6 +338,7 @@ class JS8DirectMessageDialog(RigDialogMixin, QDialog):
         layout.addLayout(msg_row)
 
         self.body = QPlainTextEdit()
+        attach_spell_check(self.body)
         self.body.setPlaceholderText(f"{MAX_MESSAGE_LENGTH} characters max, multiple lines allowed")
         self.body.installEventFilter(_UpperCaseEventFilter(self.body))
         self.body.textChanged.connect(self._on_body_changed)

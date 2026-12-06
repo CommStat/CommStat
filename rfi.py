@@ -24,6 +24,7 @@ from constants import (
     COLOR_BTN_BLUE, COLOR_BTN_RED, COLOR_BTN_HELP,
 )
 from db_utils import db_connect
+from spell_check import attach_spell_check
 from id_utils import generate_time_based_id
 from ui_helpers import (show_error, get_internet_user_settings, make_title_strip,
     make_button, apply_standard_dialog_chrome, connect_single, show_help_dialog,
@@ -254,6 +255,7 @@ class RFIDialog(QDialog):
         body.addLayout(msg_row)
 
         self.message_edit = QPlainTextEdit()
+        attach_spell_check(self.message_edit)
         self.message_edit.setMinimumHeight(160)
         self.message_edit.setPlaceholderText(f"{MAX_MESSAGE_LENGTH} characters max, multiple lines allowed")
         self.message_edit.textChanged.connect(self._enforce_message_limit)

@@ -27,6 +27,7 @@ from constants import (
     COLOR_BTN_BLUE, COLOR_BTN_CYAN, COLOR_BTN_RED, COLOR_BTN_HELP,
 )
 from db_utils import db_connect
+from spell_check import attach_spell_check
 from id_utils import generate_time_based_id
 from transmit_base import RigDialogMixin
 from ui_helpers import (show_error, get_internet_user_settings, make_button, label_font, apply_standard_dialog_chrome, connect_single,
@@ -256,6 +257,7 @@ class AlertDialog(RigDialogMixin, QDialog):
         body.addLayout(message_row)
 
         self.message_field = QPlainTextEdit()
+        attach_spell_check(self.message_field)
         self.message_field.setPlaceholderText(f"{MAX_MESSAGE_LENGTH} characters max, multiple lines allowed")
         self.message_field.setFixedHeight(86)
         self.message_field.textChanged.connect(self._enforce_message_limit)

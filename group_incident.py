@@ -28,6 +28,7 @@ from constants import (
     RIG_FREQ_DELAY_MS,
 )
 from db_utils import db_connect
+from spell_check import attach_spell_check
 from id_utils import generate_time_based_id
 from statrep import STATUS_EVENT, STATUS_ATTACK, make_uppercase
 from transmit_base import RigDialogMixin
@@ -551,6 +552,7 @@ class GroupIncidentDialog(RigDialogMixin, QDialog):
         layout.addLayout(message_row)
 
         self.message_edit = QtWidgets.QPlainTextEdit()
+        attach_spell_check(self.message_edit)
         self.message_edit.setFont(mono_font())
         self.message_edit.setFixedHeight(160)
         self.message_edit.setPlaceholderText(

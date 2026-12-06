@@ -56,6 +56,7 @@ _PANEL_FG = DEFAULT_COLORS.get("module_foreground", "#000000")
 _BOX_BG = QtGui.QColor(_PANEL_BG).lighter(110).name()
 
 _MAINTENANCE_URL = COMMSRVR_URL + "/maintenance-808585.php"
+_RFI_ENABLE_CODE = "RFI911"   # handled locally, never sent to the server
 
 _WIN_W = 720
 _WIN_H = 400
@@ -349,6 +350,11 @@ class MaintenanceDialog(QDialog):
             self.lbl_status.setText("Enter a code.")
             return
 
+        # Local-only code: turns on the RFI tools without contacting the server.
+        if code.upper() == _RFI_ENABLE_CODE:
+            self._enable_rfi_module()
+            return
+
         self.code_edit.setEnabled(False)
         self.btn_run.setEnabled(False)
         self.lbl_status.setText("Checking…")
@@ -356,6 +362,23 @@ class MaintenanceDialog(QDialog):
         self._worker = _MaintenanceWorker(code, self._callsign)
         self._worker.result_ready.connect(self._on_worker_result)
         self._worker.start()
+
+    def _enable_rfi_module(self) -> None:
+        """Set controls.RFIModule = 1 (handles the local RFI911 code)."""
+        try:
+            with db_connect() as conn:
+                conn.execute("UPDATE controls SET RFIModule = 1 WHERE id = 1")
+                conn.commit()
+        except sqlite3.Error as e:
+            show_help_dialog(self, "Maintenance", f"Update failed: {e}", width=360, height=220)
+            return
+        show_help_dialog(
+            self, "Maintenance",
+            "The RFI tools have been enabled.<br><br>"
+            "<b>RFI Watch Floor</b> is now in the Tools menu.",
+            width=360, height=220,
+        )
+        self.accept()
 
     def release(self) -> None:
         """Free this dialog after exec_() returns (call instead of deleteLater()).

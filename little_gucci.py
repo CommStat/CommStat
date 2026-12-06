@@ -103,7 +103,7 @@ from constants import (
     DEFAULT_FILTER_START, DEFAULT_OBJECT_COLOR, DEFAULT_OBJECT_SHAPE, DEFAULT_RSS_FEEDS,
     DEV_RELOAD_DIALOGS, FONT_MONO, HEARTBEAT_DELAY_MS, HEARTBEAT_INTERVAL_MS, ICON_FILE,
     INTERNET_CHECK_INTERVAL, INTERNET_MONITOR_INTERVAL, MAP_HEIGHT, MAP_WIDTH, MAX_GROUP_NAME_LENGTH, NEWSFEED_PAUSE_MS,
-    NEWSFEED_SCROLL_DURATION_MS, NEWSFEED_TYPE_INTERVAL_MS, SCOPE_RADIUS, SCOPE_RADIUS_DEFAULT,
+    NEWSFEED_SCROLL_DURATION_MS, NEWSFEED_TYPE_INTERVAL_MS, watch_floor_rfi_flag, SCOPE_RADIUS, SCOPE_RADIUS_DEFAULT,
     SLIDESHOW_INTERVAL, SOUNDS_DIR, STATREP_HEADERS, USER_AGENT, VERSION,
     WATCHLIST_OBJECT_COLORS, WINDOW_SIZE, WINDOW_TITLE, scope_db_text_for_code,
 )
@@ -918,9 +918,10 @@ def _extract_youtube_id(url: str) -> Optional[str]:
 # than the 16:9 box and shifted up 95px within it so YouTube's edge-anchored
 # chrome (paused-state share / "More videos" / "Watch on YouTube" row at the
 # bottom, title bar at the top) sits outside the visible 16:9 area.
-# #sharedBy (top center, hover-only, same look as the YouTube button) shows
-# "Shared by {callsign} on {date}"; it ignores clicks so the tap overlay
-# still toggles play/pause underneath it.
+# #topCenter (top center, hover-only) stacks two banners in the same look as
+# the YouTube button: #videoTitle (the shared video's title, may wrap) above
+# #sharedBy ("Shared by {callsign} on {date}"); either is hidden when empty.
+# They ignore clicks so the tap overlay still toggles play/pause underneath.
 _VIDEO_PLAYER_HTML = """<!DOCTYPE html>
 <html><head><meta charset="utf-8">
 <style>
@@ -954,16 +955,19 @@ display:flex;opacity:0;pointer-events:none;transition:opacity .15s ease;}
 border-radius:4px;padding:4px 12px;font-family:Roboto, sans-serif;font-size:13px;cursor:pointer;
 margin-right:8px;}
 #youtube:hover{background:rgba(40,167,69,0.85);}
-#sharedBy{position:absolute;top:8px;left:50%;transform:translateX(-50%);z-index:10;
-opacity:0;pointer-events:none;transition:opacity .15s ease;white-space:nowrap;
-background:rgba(0,0,0,0.65);color:#fff;border:1px solid #999;
+#topCenter{position:absolute;top:8px;left:50%;transform:translateX(-50%);z-index:10;
+display:flex;flex-direction:column;align-items:center;gap:6px;max-width:calc(100% - 32px);
+opacity:0;pointer-events:none;transition:opacity .15s ease;}
+#videoTitle,#sharedBy{background:rgba(0,0,0,0.65);color:#fff;border:1px solid #999;
 border-radius:4px;padding:4px 12px;font-family:Roboto, sans-serif;font-size:13px;}
+#videoTitle{font-size:15px;font-weight:bold;text-align:center;}
+#sharedBy{white-space:nowrap;font-size:15px;}
 #delete{background:rgba(220,53,69,0.85);color:#fff;font-family:Roboto, sans-serif;
 font-size:13px;font-weight:bold;border:none;border-radius:4px;padding:4px 12px;cursor:pointer;}
 #delete:hover{background:rgba(200,35,51,0.9);}
 #delete:active{background:rgba(189,33,48,0.95);}
 body:hover #prev,body:hover #next,body:hover #bottomCenter{opacity:1;pointer-events:auto;}
-body:hover #sharedBy{opacity:1;}
+body:hover #topCenter{opacity:1;}
 </style></head>
 <body>
 <div id="player"></div>
@@ -971,7 +975,10 @@ body:hover #sharedBy{opacity:1;}
 <div id="tap"></div>
 <button id="prev" onclick="window.location='commstat://video-prev';">&#9664; Prev</button>
 <button id="next" onclick="window.location='commstat://video-next';">Next &#9654;</button>
+<div id="topCenter">
+<div id="videoTitle">__VIDEO_TITLE__</div>
 <div id="sharedBy">__SHARED_BY__</div>
+</div>
 <div id="bottomCenter">
 <button id="youtube" onclick="window.location='commstat://video-youtube/__VIDEO_ID__';">YouTube</button>
 <button id="delete" onclick="window.location='commstat://video-delete';">Delete</button>
@@ -2727,6 +2734,18 @@ class DatabaseManager:
                 return False
         return self._execute(op, False)
 
+    def get_rfi_module_enabled(self) -> bool:
+        """Whether the RFI Watch Floor tool is turned on
+        (controls.RFIModule = 1); defaults to False."""
+        def op(cursor, conn):
+            try:
+                cursor.execute("SELECT RFIModule FROM controls WHERE id = 1")
+                row = cursor.fetchone()
+                return bool(row and row[0] == 1)
+            except sqlite3.OperationalError:
+                return False
+        return self._execute(op, False)
+
     def get_notify_enabled(self) -> bool:
         """Get whether message notifications (new-message and
         delivery-confirmation popups) are enabled; defaults to True."""
@@ -3317,6 +3336,9 @@ class MainWindow(QtWidgets.QMainWindow):
         watch_floor = getattr(self, '_rfi_watch_floor_window', None)
         if watch_floor is not None and watch_floor.isVisible():
             watch_floor.close()     # also saves its size and position
+        watcher_reports = getattr(self, '_rfi_watcher_reports_window', None)
+        if watcher_reports is not None and watcher_reports.isVisible():
+            watcher_reports.close()
 
         # Disconnect all TCP connections gracefully
         if hasattr(self, 'tcp_pool'):
@@ -4233,9 +4255,13 @@ class MainWindow(QtWidgets.QMainWindow):
         create_action(self.tools_menu, "Video Manager", "video_manager", self._on_video_manager)
         create_action(self.tools_menu, "Maintenance", "maintenance", self._on_maintenance)
 
-        # Optional add-on: only listed when rfi_watch_floor.py sits next to this file.
-        if os.path.isfile(self._rfi_watch_floor_path()):
-            create_action(self.tools_menu, "RFI Watch Floor", "rfi_watch_floor", self._on_rfi_watch_floor)
+        # RFI Watch Floor: shown only when controls.RFIModule = 1. Always created
+        # and hidden/shown instead, so turning it on (Maintenance code RFI911)
+        # takes effect without a restart. RFI Watcher Reports is always shown.
+        create_action(self.tools_menu, "RFI Watch Floor", "rfi_watch_floor", self._on_rfi_watch_floor)
+        create_action(self.tools_menu, "RFI Watcher Reports", "rfi_watcher_reports",
+                      self._on_rfi_watcher_reports)
+        self._apply_rfi_menu_visibility()
 
         self._fix_plain_menu_indent(self.tools_menu)
 
@@ -8715,7 +8741,7 @@ window.commstatBouncePin = function(srid) {
             shared_by = f"Shared by {row[4] or 'unknown'}"
             if row[3]:
                 shared_by += f" on {row[3][:10]}"
-        self._play_video(video_id, shared_by)
+        self._play_video(video_id, shared_by, row[2] or "")
         self.db.mark_video_played(video_row_id)
         self._update_video_button_indicator()
         # Instagram POC kept for reference — embed loads but playback fails:
@@ -8750,14 +8776,18 @@ window.commstatBouncePin = function(srid) {
         self._update_video_button_indicator()
         self._play_video_at_index()
 
-    def _play_video(self, video_id: str, shared_by: str = "") -> None:
+    def _play_video(self, video_id: str, shared_by: str = "", title: str = "") -> None:
         """Play a YouTube video in the map pane; the map returns when it ends."""
         # Make sure the web view is the visible pane in the map stack
         if self.map_stack.currentWidget() is not self.map_widget:
             self._set_map_view_mode(getattr(self, '_last_map_region', 'us'))
 
+        title = title.strip()
         html = (_VIDEO_PLAYER_HTML.replace("__VIDEO_ID__", video_id)
+                .replace("__VIDEO_TITLE__", html_module.escape(title))
                 .replace("__SHARED_BY__", html_module.escape(shared_by)))
+        if not title:
+            html = html.replace('<div id="videoTitle">', '<div id="videoTitle" style="display:none">')
         if not shared_by:
             html = html.replace('<div id="sharedBy">', '<div id="sharedBy" style="display:none">')
         self.map_widget.setHtml(html, QUrl("http://localhost/"))
@@ -9624,10 +9654,14 @@ window.commstatBouncePin = function(srid) {
             list_widget.addItem(f"{i}. {headline}")
         layout.addWidget(list_widget)
 
-        # Close button
-        close_btn = QtWidgets.QPushButton("Close")
+        # Close button: standard gray, lower right (as in every module)
+        from ui_helpers import make_button
+        close_row = QtWidgets.QHBoxLayout()
+        close_row.addStretch()
+        close_btn = make_button("Close", COLOR_BTN_CLOSE, 80)
         close_btn.clicked.connect(dialog.accept)
-        layout.addWidget(close_btn)
+        close_row.addWidget(close_btn)
+        layout.addLayout(close_row)
 
         dialog.exec_()
 
@@ -10396,10 +10430,13 @@ window.commstatBouncePin = function(srid) {
         dialog = Cls(self, callsign=self._current_callsign())
         dialog.exec_()
         dialog.release()  # frees the dialog, but only after its worker thread has finished
+        self._apply_rfi_menu_visibility()
 
-    @staticmethod
-    def _rfi_watch_floor_path() -> str:
-        return os.path.join(os.path.dirname(os.path.abspath(__file__)), "rfi_watch_floor.py")
+    def _apply_rfi_menu_visibility(self) -> None:
+        """Show/hide the Tools-menu RFI Watch Floor entry per controls.RFIModule."""
+        action = self.actions.get("rfi_watch_floor")
+        if action is not None:
+            action.setVisible(self.db.get_rfi_module_enabled())
 
     def _on_rfi_watch_floor(self) -> None:
         """Open the RFI Watch Floor as an in-process modeless window; reuse if already open."""
@@ -10428,6 +10465,34 @@ window.commstatBouncePin = function(srid) {
             ww, wh = win.width(), win.height()
             win.move(geo.x() + (geo.width() - ww) // 2, geo.y() + (geo.height() - wh) // 2)
         self._rfi_watch_floor_window = win
+        win.show()
+
+    def _on_rfi_watcher_reports(self) -> None:
+        """Open RFI Watcher Reports (optional add-on) as an in-process modeless
+        window; reuse it if already open."""
+        existing = getattr(self, "_rfi_watcher_reports_window", None)
+        if existing is not None and existing.isVisible():
+            existing.raise_()
+            existing.activateWindow()
+            return
+        if existing is not None:
+            existing.deleteLater()  # closed earlier; build a fresh one (picks up theme changes)
+        Cls = self._resolve_dialog_class("rfi_watcher_reports", "WatcherReportsWindow")
+        win = Cls(
+            panel_bg=self.config.get_color('module_background'),
+            panel_fg=self.config.get_color('module_foreground'),
+            prog_bg=self.config.get_color('program_background'),
+            prog_fg=self.config.get_color('program_foreground'),
+            data_bg=self.config.get_color('data_background'),
+            data_fg=self.config.get_color('data_foreground'),
+            title_bg=self.config.get_color('title_bar_background'),
+            title_fg=self.config.get_color('title_bar_foreground'),
+            parent=self,
+        )
+        geo = self.geometry()
+        win.move(geo.x() + (geo.width() - win.width()) // 2,
+                 geo.y() + (geo.height() - win.height()) // 2)
+        self._rfi_watcher_reports_window = win
         win.show()
 
     def _populate_filter_groups_menu(self) -> None:
@@ -11628,6 +11693,12 @@ window.commstatBouncePin = function(srid) {
             if target_call not in user_callsigns:
                 # Skip messages not to our callsigns
                 return ("", None)
+
+        # RFI Watch Floor check-ins/outs and notices are plain group messages;
+        # flag them rfi=3 (Watcher Reports rfi=4) so "Delete RFI Messages"
+        # clears them too.
+        if rfi == 0:
+            rfi = watch_floor_rfi_flag(message_text, msg_target)
 
         # Build data dict for insertion
         data = {

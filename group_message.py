@@ -24,9 +24,10 @@ from constants import (
     COMMSRVR_URL,
     DEFAULT_COLORS, COLOR_INPUT_TEXT, COLOR_INPUT_BORDER,
     COLOR_BTN_CYAN, COLOR_BTN_BLUE, COLOR_BTN_RED, COLOR_BTN_HELP,
-    RIG_FETCH_DELAY_MS,
+    RIG_FETCH_DELAY_MS, watch_floor_rfi_flag,
 )
 from db_utils import db_connect
+from spell_check import attach_spell_check
 from id_utils import generate_time_based_id
 from transmit_base import RigDialogMixin
 from ui_helpers import (show_error, show_info, get_internet_user_settings, make_title_strip,
@@ -237,6 +238,7 @@ class GroupMessageDialog(RigDialogMixin, QDialog):
         body.addLayout(msg_row)
 
         self.message_edit = QPlainTextEdit()
+        attach_spell_check(self.message_edit)
         self.message_edit.setMinimumHeight(160)
         self.message_edit.setPlaceholderText(f"{MAX_MESSAGE_LENGTH} characters max, multiple lines allowed")
         self.message_edit.textChanged.connect(self._enforce_message_limit)
@@ -451,14 +453,17 @@ class GroupMessageDialog(RigDialogMixin, QDialog):
             saved_data: Snapshot from _capture_save_data().
             global_id: The global ID returned by the commsrvr server (0 if unknown).
         """
+        # RFI Watch Floor check-ins/outs and notices are saved as rfi=3, Watcher
+        # Reports as rfi=4, so "Delete RFI Messages" clears them too.
+        rfi = watch_floor_rfi_flag(saved_data['message'], saved_data['target'])
         with db_connect() as conn:
             conn.execute(
                 "INSERT OR REPLACE INTO messages "
-                "(global_id, datetime, date, freq, db, source, msg_id, from_callsign, target, message) "
-                "VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                "(global_id, datetime, date, freq, db, source, msg_id, from_callsign, target, message, rfi) "
+                "VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (global_id, saved_data['datetime_str'], saved_data['date_only'], saved_data['frequency'], 30,
                  saved_data['source'], saved_data['msg_id'], saved_data['callsign'],
-                 saved_data['target'], saved_data['message'])
+                 saved_data['target'], saved_data['message'], rfi)
             )
             conn.commit()
 

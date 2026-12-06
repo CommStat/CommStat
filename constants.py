@@ -31,7 +31,7 @@ TELEGRAM_INVITE_URL = "https://t.me/+3k3n7O8a1yI1N2E5"
 # lets edits to files like maintenance.py show up without restarting
 # CommStat. Leave False for normal/shipped runs.
 DEV_RELOAD_DIALOGS = False
-WINDOW_TITLE = f"CommStat (version {VERSION}) by N0DDK & N1MAG"
+WINDOW_TITLE = f"CommStat  {VERSION}"
 WINDOW_SIZE = (1360, 768)
 CONFIG_FILE = "config.ini"
 ICON_FILE = "radiation-32.png"
@@ -327,3 +327,45 @@ DEFAULT_RSS_FEEDS: Dict[str, str] = {
     "NPR News":   "https://feeds.npr.org/1001/rss.xml",
     "Reuters":    "https://news.google.com/rss/search?q=when:24h+site:reuters.com&hl=en-US&gl=US&ceid=US:en",
 }
+
+# =============================================================================
+# RFI Watch Floor message tags (messages.rfi = 3, Watcher Reports = 4)
+# =============================================================================
+# The Watch Floor's Check In / Check Out / Watcher Notice / Watcher Report go out
+# as plain group messages. Watcher Reports are saved with rfi = 4, the rest with
+# rfi = 3, so Data Manager's "Delete RFI Messages" (rfi > 0) clears them along
+# with RFIs (1) and replies (2).
+# Matching follows the rules rfi_watch_floor.py uses to read them back.
+
+RFI_SYSTEM_MESSAGE = 3
+RFI_WATCHER_REPORT = 4
+
+WATCH_FLOOR_PRESENCE_TAGS = ("WF CHECKING IN*", "WF CHECKING OUT*", "WF CHECKIN", "CHECKING OUT*")
+WATCH_FLOOR_NOTICE_TAG = "NOTICE*"
+WATCH_FLOOR_NOTICE_GROUP = "WATCHER"
+WATCH_FLOOR_REPORT_TAGS = ("RFI WATCHER REPORT*", "RFI WATCH FLOOR REPORT*")
+
+
+def is_watch_floor_message(message: str, target: str) -> bool:
+    """True when a plain group message is RFI Watch Floor traffic: a check-in or
+    check-out, a Watcher Notice to WATCHER, or a Watcher Report (any case)."""
+    text = (message or "").strip().upper()
+    if not text:
+        return False
+    for tag in WATCH_FLOOR_PRESENCE_TAGS:
+        if text == tag or text.startswith(tag + " "):
+            return True
+    if any(tag in text for tag in WATCH_FLOOR_REPORT_TAGS):
+        return True
+    group = (target or "").strip().lstrip("@").upper()
+    return group == WATCH_FLOOR_NOTICE_GROUP and WATCH_FLOOR_NOTICE_TAG in text
+
+
+def watch_floor_rfi_flag(message: str, target: str) -> int:
+    """messages.rfi value for a plain group message: RFI_WATCHER_REPORT (4) for
+    a Watcher Report, RFI_SYSTEM_MESSAGE (3) for other Watch Floor traffic,
+    0 for anything else."""
+    text = (message or "").upper()
+    if any(tag in text for tag in WATCH_FLOOR_REPORT_TAGS):
+        return RFI_WATCHER_REPORT
+    return RFI_SYSTEM_MESSAGE if is_watch_floor_message(message, target) else 0

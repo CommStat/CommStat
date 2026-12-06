@@ -48,6 +48,7 @@ from constants import (
     USER_AGENT,
 )
 from db_utils import db_connect
+from spell_check import attach_spell_check
 # Single source of truth for mouse-wheel zoom dampening — see little_gucci.py
 from little_gucci import MAP_WHEEL_PX_PER_ZOOM, _LINK_COLOR
 from ssl_utils import create_verified_ssl_context
@@ -1188,6 +1189,7 @@ class QRZLookupDialog(QDialog):
         self.resize(902, 580 + memo_extra)
 
         self.msg_edit = QPlainTextEdit()
+        attach_spell_check(self.msg_edit)
         self.msg_edit.setFont(_mono_font())
         self.msg_edit.setPlaceholderText("Enter message, multiple lines allowed")
         self.msg_edit.setStyleSheet(

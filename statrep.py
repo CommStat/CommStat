@@ -25,6 +25,7 @@ from constants import (
     SCOPE_OPTIONS, scope_code_for_text, scope_db_text_for_code,
 )
 from db_utils import db_connect
+from spell_check import attach_spell_check
 from id_utils import generate_time_based_id
 from transmit_base import RigDialogMixin
 from ui_helpers import (show_error, show_info, get_internet_user_settings, make_title_strip, make_button, label_font, mono_font, apply_standard_dialog_chrome,
@@ -621,6 +622,7 @@ class StatRepDialog(RigDialogMixin, QDialog):
         layout.addLayout(remarks_row)
 
         self.remarks_edit = QtWidgets.QPlainTextEdit()
+        attach_spell_check(self.remarks_edit)
         self.remarks_edit.setFont(mono_font())
         self.remarks_edit.setFixedHeight(160)
         self.remarks_edit.setPlaceholderText(
