@@ -19,6 +19,8 @@ from PyQt5.QtWidgets import (
     QLabel, QPlainTextEdit,
 )
 
+from constants import COLOR_COUNTER_TEXT
+from constants import COLOR_INPUT_BG
 from constants import (
     DEFAULT_COLORS, COLOR_INPUT_TEXT, COLOR_INPUT_BORDER,
     COLOR_BTN_BLUE, COLOR_BTN_RED, COLOR_BTN_HELP,
@@ -45,7 +47,7 @@ _PANEL_BG = DEFAULT_COLORS.get("module_background",    "#DDDDDD")
 _PANEL_FG = DEFAULT_COLORS.get("module_foreground",    "#000000")
 
 _COL_CANCEL = "#555555"
-_COL_COUNTER = "#444444"  # muted but legible counter text (COLOR_DISABLED_TEXT is too light here)
+_COL_COUNTER = COLOR_COUNTER_TEXT  # muted but legible counter text; follows the theme
 
 _WIN_W          = 700  # matches the Group Message dialog
 _WIN_H          = 470
@@ -141,7 +143,7 @@ class RFIDialog(QDialog):
         self.setStyleSheet(
             f"QDialog {{ background-color:{_PANEL_BG}; }}"
             f"QLabel {{ color:{_PANEL_FG}; font-family:Roboto; font-size:13px; }}"
-            f"QPlainTextEdit {{ background-color:white; color:{COLOR_INPUT_TEXT};"
+            f"QPlainTextEdit {{ background-color:{COLOR_INPUT_BG}; color:{COLOR_INPUT_TEXT};"
             f" border:1px solid {COLOR_INPUT_BORDER}; border-radius:4px; padding:4px;"
             f" font-family:'Kode Mono'; font-size:13px; }}"
         )

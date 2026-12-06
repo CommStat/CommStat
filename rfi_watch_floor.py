@@ -55,6 +55,9 @@ from PyQt5.QtWidgets import (
 
 from config_utils import read_config, write_config
 from text_utils import base_callsign
+import theme
+from constants import COLOR_MUTED_TEXT, COLOR_LINK, COLOR_DISABLED_TEXT, COLOR_GRID_LINE, COLOR_SELECTION_BG, COLOR_SELECTION_FG, COLOR_TOOLTIP_BG, COLOR_TOOLTIP_FG
+from constants import COLOR_INPUT_BG
 from constants import (
     CONFIG_FILE, DATABASE_FILE, DEFAULT_COLORS, FONT_MONO, FONT_ROBOTO, FONT_ROBOTO_STACK,
     COLOR_BTN_BLUE, COLOR_BTN_GREEN, COLOR_BTN_GRAY, COLOR_BTN_RED, COLOR_BTN_HELP,
@@ -187,9 +190,9 @@ def _status_btn_qss(name: str, selected: bool) -> str:
         f"QPushButton:pressed {{ background-color:{base.darker(150).name()}; }}"
     )
 
-_MUTED_FG = "#555555"
-_LINK_COLOR = "#0000CC"       # same as CommStat's clickable callsigns
-_DETAIL_HEADER_FG = "#555555"
+_MUTED_FG = COLOR_MUTED_TEXT
+_LINK_COLOR = COLOR_LINK       # same as CommStat's clickable callsigns
+_DETAIL_HEADER_FG = COLOR_MUTED_TEXT
 _CLAIM_FG, _CLAIM_BG = "#b35900", "#ffe8cc"
 _CLOSE_FG, _CLOSE_BG = "#1a5f1a", "#d4edda"
 
@@ -895,16 +898,16 @@ def pick_date(parent, title: str, current: str, panel_bg: str, panel_fg: str,
     cal.setVerticalHeaderFormat(QCalendarWidget.NoVerticalHeader)
     cal.setStyleSheet(
         f"QCalendarWidget QWidget {{ font-family:{FONT_ROBOTO_STACK}; font-size:13px;"
-        f" color:{COLOR_INPUT_TEXT}; background-color:white; }}"
+        f" color:{COLOR_INPUT_TEXT}; background-color:{COLOR_INPUT_BG}; }}"
         f"QCalendarWidget QAbstractItemView {{ selection-background-color:{COLOR_BTN_BLUE};"
         f" selection-color:#ffffff; }}"
-        f"QCalendarWidget QAbstractItemView:disabled {{ color:#999999; }}"
+        f"QCalendarWidget QAbstractItemView:disabled {{ color:{COLOR_DISABLED_TEXT}; }}"
         f"QCalendarWidget QToolButton {{ color:{panel_fg}; background-color:{panel_bg};"
         f" font-family:{FONT_ROBOTO_STACK}; font-size:13px; font-weight:bold; padding:4px; }}"
         f"QCalendarWidget QWidget#qt_calendar_navigationbar {{ background-color:{panel_bg}; }}"
-        f"QCalendarWidget QSpinBox {{ color:{COLOR_INPUT_TEXT}; background-color:white;"
+        f"QCalendarWidget QSpinBox {{ color:{COLOR_INPUT_TEXT}; background-color:{COLOR_INPUT_BG};"
         f" font-family:{FONT_ROBOTO_STACK}; font-size:13px; }}"
-        f"QCalendarWidget QMenu {{ color:{COLOR_INPUT_TEXT}; background-color:white;"
+        f"QCalendarWidget QMenu {{ color:{COLOR_INPUT_TEXT}; background-color:{COLOR_INPUT_BG};"
         f" font-family:{FONT_ROBOTO_STACK}; font-size:13px; }}"
     )
     if current:
@@ -1018,7 +1021,12 @@ def _style_links(table: QTableWidget, col: int, rows: Optional[List[int]] = None
         font = item.font()
         font.setUnderline(True)
         item.setFont(font)
-        item.setForeground(QtGui.QColor(_LINK_COLOR))
+        # A status-colored row keeps its fixed light background in every theme,
+        # so the link color is adjusted to stay readable on whatever is behind it.
+        brush = item.background()
+        behind = (brush.color().name() if brush.style() != Qt.NoBrush
+                  else DEFAULT_COLORS.get("data_background", "#F5EDD7"))
+        item.setForeground(QtGui.QColor(theme.readable_on(_LINK_COLOR, behind, theme.MIN_TEXT_CONTRAST)))
         item.setToolTip("Open QRZ details and this message")
 
 
@@ -1034,8 +1042,8 @@ def apply_main_grid_style(table: QTableWidget, colors: dict) -> None:
             color: {colors["data_fg"]};
             font-family: Roboto;
             font-size: 13px;
-            gridline-color: #D2D0CF;
-            border: 1px solid #D2D0CF;
+            gridline-color: {COLOR_GRID_LINE};
+            border: 1px solid {COLOR_GRID_LINE};
         }}
         QTableWidget QHeaderView::section {{
             background-color: {title_bg};
@@ -1046,13 +1054,13 @@ def apply_main_grid_style(table: QTableWidget, colors: dict) -> None:
             border: 1px solid {title_bg};
         }}
         QTableWidget::item:selected {{
-            background-color: #cce5ff;
-            color: #000000;
+            background-color: {COLOR_SELECTION_BG};
+            color: {COLOR_SELECTION_FG};
         }}
         QToolTip {{
-            background-color: #FFFFE1;
-            color: black;
-            border: 1px solid black;
+            background-color: {COLOR_TOOLTIP_BG};
+            color: {COLOR_TOOLTIP_FG};
+            border: 1px solid {COLOR_TOOLTIP_FG};
         }}
     """)
     table.horizontalHeader().setStyleSheet(f"""
@@ -2752,10 +2760,10 @@ class RFIWatchFloorWindow(QDialog):
             return
         menu = QMenu(self)
         menu.setStyleSheet(
-            f"QMenu {{ background-color:white; color:{COLOR_INPUT_TEXT};"
+            f"QMenu {{ background-color:{COLOR_INPUT_BG}; color:{COLOR_INPUT_TEXT};"
             f" font-family:{FONT_ROBOTO_STACK}; font-size:13px; border:1px solid {COLOR_INPUT_BORDER}; }}"
             f"QMenu::item {{ padding:5px 18px; }}"
-            f"QMenu::item:selected {{ background-color:#cce5ff; color:#000000; }}"
+            f"QMenu::item:selected {{ background-color:{COLOR_SELECTION_BG}; color:{COLOR_SELECTION_FG}; }}"
         )
         action = menu.addAction(f"Edit {callsign} in Roster" if callsign in self._roster
                                 else f"Add {callsign} to Roster")

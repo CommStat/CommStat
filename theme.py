@@ -1,0 +1,263 @@
+# Copyright (c) 2026 Manuel Ochoa
+# This file is part of CommStat.
+# Licensed under the GNU General Public License v3.0.
+"""
+theme.py - Color themes.
+
+A theme is one row of the `themes` table: a name plus a JSON object of
+{"role": "#RRGGBB"}. The selected theme's uuid is the `theme_uuid` key in
+config.ini.
+
+constants.py calls apply_saved() as its last step, so the selected theme's
+colors replace the Classic values in DEFAULT_COLORS before any other module
+copies them. A theme therefore takes effect when CommStat starts.
+
+Anything wrong (no table, no row, bad JSON, a bad color value) leaves the
+Classic color in place. Nothing here raises at startup.
+
+This module must not import constants (constants imports it).
+"""
+
+import configparser
+import json
+import re
+import sqlite3
+import uuid as _uuid
+from typing import Dict, List, Tuple
+
+FORMAT_VERSION = 1
+THEME_FILE_EXTENSION = ".commstat-theme"
+MAX_NAME_LENGTH = 30
+
+# The built-in Classic theme (today's colors). Selecting it, or selecting
+# nothing, leaves DEFAULT_COLORS as constants.py defines it.
+CLASSIC_UUID = "00000000-0000-4000-8000-000000000001"
+CLASSIC_NAME = "CommStat Classic"
+
+# Themeable roles: (key, label, group, backgrounds this text color sits on).
+# The last item is empty for backgrounds and lines; for a text color it lists
+# the background roles it must stay readable against.
+ROLES: List[Tuple[str, str, str, Tuple[str, ...]]] = [
+    ("program_background",   "Window background",        "Main window", ()),
+    ("program_foreground",   "Window text",              "Main window", ("program_background",)),
+    ("menu_background",      "Menu bar background",      "Main window", ()),
+    ("menu_foreground",      "Menu bar text",            "Main window", ("menu_background",)),
+    ("title_bar_background", "Table header background",  "Main window", ()),
+    ("title_bar_foreground", "Table header text",        "Main window", ("title_bar_background",)),
+    ("newsfeed_background",  "News ticker background",   "Main window", ()),
+    ("newsfeed_foreground",  "News ticker text",         "Main window", ("newsfeed_background",)),
+    ("time_background",      "Clock background",         "Main window", ()),
+    ("time_foreground",      "Clock text",               "Main window", ("time_background",)),
+    ("feed_background",      "Live feed background",     "Main window", ()),
+    ("feed_foreground",      "Live feed text",           "Main window", ("feed_background",)),
+    ("data_background",      "Table background",         "Tables", ()),
+    ("data_foreground",      "Table text",               "Tables", ("data_background",)),
+    ("grid_line",            "Table grid lines",         "Tables", ()),
+    ("link_foreground",      "Links and callsigns",      "Tables", ("data_background",)),
+    ("selection_background", "Selected row background",  "Tables", ()),
+    ("selection_foreground", "Selected row text",        "Tables", ("selection_background",)),
+    ("module_background",    "Dialog background",        "Dialogs", ()),
+    ("module_foreground",    "Dialog text",              "Dialogs", ("module_background",)),
+    ("note_foreground",      "Note labels",              "Dialogs", ("module_background",)),
+    ("muted_foreground",     "Secondary text",           "Dialogs", ("module_background", "input_background")),
+    ("input_background",     "Input background",         "Inputs", ()),
+    ("input_foreground",     "Input text",               "Inputs", ("input_background",)),
+    ("input_border",         "Input border",             "Inputs", ()),
+    ("disabled_background",  "Disabled input background", "Inputs", ()),
+    ("disabled_foreground",  "Disabled input text",      "Inputs", ()),
+    ("tooltip_background",   "Tooltip background",       "Inputs", ()),
+    ("tooltip_foreground",   "Tooltip text",             "Inputs", ("tooltip_background",)),
+]
+ROLE_KEYS = [r[0] for r in ROLES]
+ROLE_LABELS = {r[0]: r[1] for r in ROLES}
+
+MIN_TEXT_CONTRAST = 4.5
+
+_HEX_RE = re.compile(r"^#[0-9A-Fa-f]{6}$")
+
+# Filled in by apply_saved().
+CLASSIC: Dict[str, str] = {}     # every DEFAULT_COLORS entry before a theme was applied
+ACTIVE_UUID = CLASSIC_UUID       # the theme actually in effect for this run
+ACTIVE_NAME = CLASSIC_NAME
+
+
+# ── Color helpers ─────────────────────────────────────────────────────────────
+
+def is_hex(value) -> bool:
+    return isinstance(value, str) and bool(_HEX_RE.match(value))
+
+
+def _rgb(color: str) -> Tuple[int, int, int]:
+    return int(color[1:3], 16), int(color[3:5], 16), int(color[5:7], 16)
+
+
+def mix(a: str, b: str, t: float) -> str:
+    """The color t of the way from a to b (t = 0 gives a, t = 1 gives b)."""
+    ra, ga, ba = _rgb(a)
+    rb, gb, bb = _rgb(b)
+    return "#{:02X}{:02X}{:02X}".format(
+        round(ra + (rb - ra) * t), round(ga + (gb - ga) * t), round(ba + (bb - ba) * t))
+
+
+def luminance(color: str) -> float:
+    """WCAG relative luminance, 0 (black) to 1 (white)."""
+    def channel(c: int) -> float:
+        c = c / 255
+        return c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4
+    r, g, b = _rgb(color)
+    return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b)
+
+
+def contrast(fg: str, bg: str) -> float:
+    """WCAG contrast ratio between two colors, 1 (none) to 21 (black on white)."""
+    hi, lo = sorted((luminance(fg), luminance(bg)), reverse=True)
+    return (hi + 0.05) / (lo + 0.05)
+
+
+def readable_on(color: str, background: str, minimum: float = 3.0) -> str:
+    """*color* if it can be read on *background*; otherwise the same hue pushed
+    toward white or black until it can. For fixed-meaning text colors (status
+    words, action links) that sit on a themed background."""
+    if contrast(color, background) >= minimum:
+        return color
+    toward = "#FFFFFF" if luminance(background) < 0.4 else "#000000"
+    for step in range(1, 11):
+        candidate = mix(color, toward, step / 10)
+        if contrast(candidate, background) >= MIN_TEXT_CONTRAST:
+            return candidate
+    return toward
+
+
+# ── Validation ────────────────────────────────────────────────────────────────
+
+def validate(colors) -> Dict[str, str]:
+    """The usable part of a theme's colors: known roles with #RRGGBB values.
+    Unknown roles and bad values are dropped, never raised on."""
+    if not isinstance(colors, dict):
+        return {}
+    return {k: v.upper() for k, v in colors.items() if k in ROLE_LABELS and is_hex(v)}
+
+
+def resolved(colors) -> Dict[str, str]:
+    """A complete set of themeable colors: Classic with this theme's valid
+    colors laid over it."""
+    full = {k: CLASSIC[k] for k in ROLE_KEYS if k in CLASSIC}
+    full.update(validate(colors))
+    return full
+
+
+def contrast_problems(colors) -> List[Tuple[str, str, float]]:
+    """(text role, background role, ratio) for every pair under MIN_TEXT_CONTRAST."""
+    full = resolved(colors)
+    problems = []
+    for key, _label, _group, backgrounds in ROLES:
+        for bg in backgrounds:
+            if key in full and bg in full:
+                ratio = contrast(full[key], full[bg])
+                if ratio < MIN_TEXT_CONTRAST:
+                    problems.append((key, bg, ratio))
+    return problems
+
+
+def clean_name(name) -> str:
+    """A theme name made safe to store and show: one line, trimmed, length-limited."""
+    name = re.sub(r"\s+", " ", str(name or "")).strip()
+    return name[:MAX_NAME_LENGTH]
+
+
+def new_uuid() -> str:
+    return str(_uuid.uuid4())
+
+
+# ── Theme files (import / export) ─────────────────────────────────────────────
+
+def to_file_text(theme_uuid: str, name: str, author: str, colors) -> str:
+    """The JSON text of a theme file."""
+    return json.dumps({
+        "commstat_theme": FORMAT_VERSION,
+        "uuid": theme_uuid,
+        "name": clean_name(name),
+        "author": clean_name(author),
+        "format_version": FORMAT_VERSION,
+        "colors": validate(colors),
+    }, indent=2)
+
+
+def from_file_text(text: str) -> Dict:
+    """Parse a theme file. Returns {"uuid", "name", "author", "colors"}.
+
+    Raises ValueError with a message for the user when the file is not a
+    usable theme. Unknown roles are dropped; roles the file lacks are simply
+    absent (they fall back to Classic when the theme is used)."""
+    try:
+        data = json.loads(text)
+    except (ValueError, TypeError):
+        raise ValueError("This file is not a CommStat theme (it is not valid JSON).")
+    if not isinstance(data, dict) or not isinstance(data.get("colors"), dict):
+        raise ValueError("This file is not a CommStat theme (it has no colors).")
+    colors = validate(data["colors"])
+    if not colors:
+        raise ValueError("This theme file has no colors that CommStat recognizes.")
+    name = clean_name(data.get("name"))
+    if not name:
+        raise ValueError("This theme file has no name.")
+    theme_uuid = str(data.get("uuid") or "")
+    try:
+        theme_uuid = str(_uuid.UUID(theme_uuid))
+    except ValueError:
+        theme_uuid = new_uuid()
+    return {"uuid": theme_uuid, "name": name,
+            "author": clean_name(data.get("author")), "colors": colors}
+
+
+# ── Startup ───────────────────────────────────────────────────────────────────
+
+def _selected_uuid(config_path: str) -> str:
+    parser = configparser.ConfigParser(interpolation=None, strict=False)
+    try:
+        parser.read(config_path)
+        return parser.get("DIRECTEDCONFIG", "theme_uuid", fallback="").strip()
+    except (configparser.Error, OSError, UnicodeDecodeError):
+        return ""
+
+
+def _read_theme(db_path: str, theme_uuid: str):
+    """(name, colors) for a stored theme, or None."""
+    try:
+        conn = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True, timeout=5)
+        try:
+            row = conn.execute(
+                "SELECT name, colors FROM themes WHERE uuid = ?", (theme_uuid,)).fetchone()
+        finally:
+            conn.close()
+    except sqlite3.Error:
+        return None
+    if not row:
+        return None
+    try:
+        return row[0], validate(json.loads(row[1]))
+    except (ValueError, TypeError):
+        return None
+
+
+def apply_saved(constants_globals: dict) -> None:
+    """Lay the selected theme over DEFAULT_COLORS. Called once, by constants.py."""
+    global ACTIVE_UUID, ACTIVE_NAME
+    default_colors = constants_globals["DEFAULT_COLORS"]
+    CLASSIC.clear()
+    CLASSIC.update(default_colors)
+    try:
+        selected = _selected_uuid(constants_globals.get("CONFIG_FILE", "config.ini"))
+        if not selected or selected == CLASSIC_UUID:
+            return
+        theme = _read_theme(constants_globals.get("DATABASE_FILE", "traffic.db3"), selected)
+        if theme is None:
+            return
+        name, colors = theme
+        default_colors.update(colors)
+        ACTIVE_UUID, ACTIVE_NAME = selected, name or "Theme"
+    except Exception as e:     # a theme must never stop CommStat from starting
+        default_colors.clear()
+        default_colors.update(CLASSIC)
+        ACTIVE_UUID, ACTIVE_NAME = CLASSIC_UUID, CLASSIC_NAME
+        print(f"[theme] Could not load the selected theme ({e}); using Classic.")

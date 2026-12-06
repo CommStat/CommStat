@@ -14,7 +14,7 @@ from typing import Dict
 # Application Identity
 # =============================================================================
 
-VERSION = "5.9.2"
+VERSION = "5.9.2a"
 
 # Identifies CommStat in outbound HTTP requests (User-Agent) and the QRZ XML "agent" field.
 USER_AGENT = f"CommStat/{VERSION}"
@@ -68,13 +68,10 @@ FONT_MONO_STACK   = "'Kode Mono'"
 # UI Colors
 # =============================================================================
 
-# Input / form fields
-COLOR_INPUT_TEXT    = "#333333"
-COLOR_INPUT_BORDER  = "#cccccc"
-COLOR_DISABLED_BG   = "#e9ecef"
-COLOR_DISABLED_TEXT = "#999999"
+# Input / form field colors (COLOR_INPUT_TEXT, COLOR_INPUT_BORDER, COLOR_DISABLED_BG,
+# COLOR_DISABLED_TEXT) follow the theme; they are defined at the end of this file.
 
-# Semantic button colors
+# Semantic button colors: the same in every theme
 COLOR_BTN_RED   = "#dc3545"
 COLOR_BTN_GREEN = "#28a745"
 COLOR_BTN_BLUE  = "#007bff"
@@ -84,8 +81,11 @@ COLOR_BTN_HELP  = "#e83e8c"  # Help buttons app-wide
 COLOR_BTN_CLOSE = "#555555"  # Close/dismiss buttons app-wide
 
 # =============================================================================
-# Default Color Scheme (used by ConfigManager / config.ini)
+# Default Color Scheme: the Classic theme
 # =============================================================================
+# These are the Classic values. The selected theme (theme.py) replaces the
+# themeable ones at the end of this file, before any other module reads them.
+# The condition_* colors carry meaning and are the same in every theme.
 
 DEFAULT_COLORS: Dict[str, str] = {
     # Main window
@@ -120,6 +120,22 @@ DEFAULT_COLORS: Dict[str, str] = {
     # Module / dialog background
     'module_background': '#E4E4E4',
     'module_foreground': '#242424',
+    'note_foreground': '#AA0000',          # "Note:" labels in dialogs
+    'muted_foreground': '#555555',         # Secondary text, help headings
+    # Inputs (text boxes, dropdowns, message boxes)
+    'input_background': '#FFFFFF',
+    'input_foreground': '#333333',
+    'input_border': '#cccccc',
+    'disabled_background': '#e9ecef',
+    'disabled_foreground': '#999999',
+    # Tables
+    'grid_line': '#D2D0CF',
+    'link_foreground': '#0000CC',          # Clickable callsigns and links
+    'selection_background': '#cce5ff',
+    'selection_foreground': '#000000',
+    # Tooltips
+    'tooltip_background': '#FFFFE1',
+    'tooltip_foreground': '#000000',
 }
 
 # =============================================================================
@@ -369,3 +385,40 @@ def watch_floor_rfi_flag(message: str, target: str) -> int:
     if any(tag in text for tag in WATCH_FLOOR_REPORT_TAGS):
         return RFI_WATCHER_REPORT
     return RFI_SYSTEM_MESSAGE if is_watch_floor_message(message, target) else 0
+
+
+# =============================================================================
+# Active theme
+# =============================================================================
+# Must stay at the end of this file: it replaces the Classic colors above with
+# the selected theme's, and the names below are then read from the result.
+
+import theme as _theme
+
+_theme.apply_saved(globals())
+
+COLOR_INPUT_BG      = DEFAULT_COLORS['input_background']
+COLOR_INPUT_TEXT    = DEFAULT_COLORS['input_foreground']
+COLOR_INPUT_BORDER  = DEFAULT_COLORS['input_border']
+COLOR_DISABLED_BG   = DEFAULT_COLORS['disabled_background']
+COLOR_DISABLED_TEXT = DEFAULT_COLORS['disabled_foreground']
+COLOR_SELECTION_BG  = DEFAULT_COLORS['selection_background']
+COLOR_SELECTION_FG  = DEFAULT_COLORS['selection_foreground']
+COLOR_GRID_LINE     = DEFAULT_COLORS['grid_line']
+COLOR_LINK          = DEFAULT_COLORS['link_foreground']
+COLOR_MUTED_TEXT    = DEFAULT_COLORS['muted_foreground']
+COLOR_NOTE_TEXT     = DEFAULT_COLORS['note_foreground']
+COLOR_TOOLTIP_BG    = DEFAULT_COLORS['tooltip_background']
+COLOR_TOOLTIP_FG    = DEFAULT_COLORS['tooltip_foreground']
+
+# Character counters under message boxes: dialog text softened one sixth of the
+# way toward the dialog background (#444444 in Classic), so it stays readable
+# on any theme's dialog background.
+COLOR_COUNTER_TEXT = _theme.mix(
+    DEFAULT_COLORS['module_foreground'], DEFAULT_COLORS['module_background'], 1 / 6)
+
+# Application-wide tooltip style.
+APP_TOOLTIP_QSS = (
+    f"QToolTip {{ background-color: {COLOR_TOOLTIP_BG}; color: {COLOR_TOOLTIP_FG};"
+    f" border: 1px solid {COLOR_TOOLTIP_FG}; }}"
+)

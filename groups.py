@@ -18,6 +18,7 @@ from PyQt5.QtWidgets import (
     QHeaderView, QMessageBox, QAbstractItemView, QWidget,
 )
 
+from constants import COLOR_NOTE_TEXT
 from constants import DEFAULT_COLORS
 from ui_helpers import (
     make_button, make_input, confirm, apply_standard_dialog_chrome,
@@ -101,7 +102,7 @@ class GroupsDialog(QDialog):
 
         # ── Note ──────────────────────────────────────────────────────────────
         note = QLabel(
-            f"<b><span style='color:#AA0000'>Note:</span></b>"
+            f"<b><span style='color:{COLOR_NOTE_TEXT}'>Note:</span></b>"
             f" <span style='color:{_PANEL_FG}'>The @ symbol is not required"
             f" (e.g., enter MAGNET, not @MAGNET)</span>"
         )

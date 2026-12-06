@@ -20,6 +20,8 @@ from PyQt5.QtWidgets import (
     QPlainTextEdit,
 )
 
+from constants import COLOR_COUNTER_TEXT
+from constants import COLOR_INPUT_BG, COLOR_INPUT_TEXT, COLOR_INPUT_BORDER
 from constants import (
     SPEED_OPTIONS, INTERNET_RIG,
     COMMSRVR_URL,
@@ -59,7 +61,7 @@ _PANEL_BG = DEFAULT_COLORS.get("module_background",    "#DDDDDD")
 _PANEL_FG = DEFAULT_COLORS.get("module_foreground",    "#000000")
 
 _COL_CANCEL = "#555555"
-_COL_COUNTER = "#444444"  # muted but legible counter text (COLOR_DISABLED_TEXT is too light here)
+_COL_COUNTER = COLOR_COUNTER_TEXT  # muted but legible counter text; follows the theme
 
 # ── Help content ──────────────────────────────────────────────────────────────
 # Lives beside the feature it documents. Chrome comes from ui_helpers.
@@ -157,7 +159,7 @@ class AlertDialog(RigDialogMixin, QDialog):
         self.setStyleSheet(
             f"QDialog {{ background-color:{_PANEL_BG}; }}"
             f"QLabel {{ font-family:Roboto; font-size:13px; color:{_PANEL_FG}; }}"
-            f"QPlainTextEdit {{ background-color:white; color:#333333; border:1px solid #cccccc;"
+            f"QPlainTextEdit {{ background-color:{COLOR_INPUT_BG}; color:{COLOR_INPUT_TEXT}; border:1px solid {COLOR_INPUT_BORDER};"
             f" border-radius:4px; padding:2px 6px; font-family:'Kode Mono'; font-size:13px; }}"
             f"QPlainTextEdit:focus {{ border:1px solid #007bff; }}"
         )

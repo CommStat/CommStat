@@ -17,6 +17,7 @@ import re
 import weakref
 from typing import List, Optional
 
+from constants import COLOR_INPUT_BG, COLOR_INPUT_TEXT, COLOR_INPUT_BORDER, COLOR_DISABLED_TEXT
 from PyQt5 import QtGui, QtWidgets
 from PyQt5.QtCore import Qt
 
@@ -36,12 +37,12 @@ _TOKEN_RE = re.compile(r"@?[A-Za-z0-9]+(?:'[A-Za-z]+)*")
 _MAX_SUGGESTIONS = 5
 
 _MENU_STYLE = (
-    "QMenu { background-color: #ffffff; color: #333333; border: 1px solid #cccccc;"
+    f"QMenu {{ background-color: {COLOR_INPUT_BG}; color: {COLOR_INPUT_TEXT}; border: 1px solid {COLOR_INPUT_BORDER};"
     " font-family: Roboto; font-size: 13px; }"
     "QMenu::item { padding: 4px 20px 4px 12px; }"
     "QMenu::item:selected { background-color: #007bff; color: #ffffff; }"
-    "QMenu::item:disabled { color: #999999; }"
-    "QMenu::separator { height: 1px; background: #cccccc; margin: 4px 8px; }"
+    f"QMenu::item:disabled {{ color: {COLOR_DISABLED_TEXT}; }}"
+    f"QMenu::separator {{ height: 1px; background: {COLOR_INPUT_BORDER}; margin: 4px 8px; }}"
 )
 
 _dict = None

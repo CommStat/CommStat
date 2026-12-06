@@ -16,6 +16,8 @@ from PyQt5 import QtCore, QtGui, QtWidgets
 from PyQt5.QtCore import QDateTime, Qt
 from PyQt5.QtWidgets import QDialog, QComboBox
 
+from constants import COLOR_COUNTER_TEXT
+from constants import COLOR_INPUT_BG
 from constants import (
     SPEED_OPTIONS, INTERNET_RIG,
     COMMSRVR_URL,
@@ -164,7 +166,7 @@ _COL_CANCEL = "#555555"
 _COL_GRAY   = "#6c757d"
 _COL_PURPLE = "#6f42c1"
 _COL_PINK   = COLOR_BTN_HELP
-_COL_COUNTER = "#444444"  # muted but legible counter text (COLOR_DISABLED_TEXT is too light here)
+_COL_COUNTER = COLOR_COUNTER_TEXT  # muted but legible counter text; follows the theme
 
 
 # =============================================================================
@@ -629,7 +631,7 @@ class StatRepDialog(RigDialogMixin, QDialog):
             f"Optional - max {REMARKS_MAX} characters, multiple lines allowed"
         )
         self.remarks_edit.setStyleSheet(
-            f"background-color: white; color: {COLOR_INPUT_TEXT};"
+            f"background-color: {COLOR_INPUT_BG}; color: {COLOR_INPUT_TEXT};"
             f" border: 1px solid {COLOR_INPUT_BORDER}; border-radius: 4px; padding: 2px 4px;"
             " font-family: 'Kode Mono'; font-size: 13px;"
         )
@@ -960,7 +962,7 @@ class StatRepDialog(RigDialogMixin, QDialog):
     def _on_brevity(self) -> None:
         """Launch Brevity over StatRep; Copy Code inserts into remarks field."""
         from brevity import BrevityApp
-        self._brevity_window = BrevityApp(self.module_background, "#333333", parent=self)
+        self._brevity_window = BrevityApp(self.module_background, _PANEL_FG, parent=self)
         self._brevity_window.setWindowModality(QtCore.Qt.ApplicationModal)
         self._brevity_window.code_selected.connect(self._on_brevity_code_selected)
         self._brevity_window.show()
@@ -981,7 +983,7 @@ class StatRepDialog(RigDialogMixin, QDialog):
         """Launch Grid Finder and wire selected grid back to the grid field."""
         from gridfinder import GridFinderApp
         self._grid_finder = GridFinderApp(
-            self.module_background, "#333333", self.data_background, "#000000", parent=self
+            self.module_background, _PANEL_FG, self.data_background, DEFAULT_COLORS["data_foreground"], parent=self
         )
         self._grid_finder.setWindowModality(QtCore.Qt.ApplicationModal)
         self._grid_finder.grid_selected.connect(self._on_grid_finder_selected)

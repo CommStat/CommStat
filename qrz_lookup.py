@@ -41,6 +41,8 @@ from PyQt5.QtWidgets import (
 from id_utils import generate_time_based_id
 from text_utils import base_callsign, title_case
 from qrz_client import QRZClient, get_qrz_cached, load_qrz_config, subscription_status
+from constants import COLOR_GRID_LINE, COLOR_DISABLED_BG
+from constants import COLOR_INPUT_BG
 from constants import (
     COMMSRVR_URL, DATAFEED_URL,
     DEFAULT_COLORS, COLOR_INPUT_TEXT, COLOR_INPUT_BORDER,
@@ -69,7 +71,7 @@ _DATA_BG    = DEFAULT_COLORS.get("data_background",    "#F8F6F4")
 _COL_CANCEL = "#555555"
 _COL_PURPLE = "#6f42c1"
 _COL_NAV    = "#e07b39"
-_GRID_LINE  = "#D2D0CF"   # status-grid and report borders
+_GRID_LINE  = COLOR_GRID_LINE   # status-grid and report borders
 
 # StatRep status field order: (display label, statrep column name)
 STATUS_FIELDS = [
@@ -199,7 +201,7 @@ def _hsep() -> QFrame:
     """Return a styled horizontal separator line."""
     sep = QFrame()
     sep.setFrameShape(QFrame.HLine)
-    sep.setStyleSheet("color:#cccccc;")
+    sep.setStyleSheet(f"color:{COLOR_INPUT_BORDER};")
     return sep
 
 
@@ -524,7 +526,7 @@ class _WrappingMemoEdit(QPlainTextEdit):
         font.setPixelSize(13)  # match the stylesheet so the metrics below are right
         self.setFont(font)
         self.setStyleSheet(
-            f"QPlainTextEdit {{ background-color:white; color:{COLOR_INPUT_TEXT};"
+            f"QPlainTextEdit {{ background-color:{COLOR_INPUT_BG}; color:{COLOR_INPUT_TEXT};"
             f" border:1px solid {COLOR_INPUT_BORDER}; border-radius:4px; padding:2px 6px;"
             f" font-family:'Kode Mono'; font-size:13px; }}"
             f"QPlainTextEdit:focus {{ border:1px solid {COLOR_BTN_BLUE}; }}"
@@ -746,7 +748,7 @@ class _QRZInfoSection(QWidget):
         memo_input.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
         memo_input.setTabChangesFocus(True)
         memo_input.setStyleSheet(
-            f"QPlainTextEdit {{ background-color:white; color:{COLOR_INPUT_TEXT};"
+            f"QPlainTextEdit {{ background-color:{COLOR_INPUT_BG}; color:{COLOR_INPUT_TEXT};"
             f" border:1px solid {COLOR_INPUT_BORDER}; border-radius:4px; padding:4px 8px;"
             f" font-family:'Kode Mono'; font-size:13px; }}"
         )
@@ -1129,7 +1131,7 @@ class QRZLookupDialog(QDialog):
         self.setStyleSheet(
             f"QDialog {{ background-color:{self._module_bg}; }}"
             f"QLabel {{ color:{self._module_fg}; background-color: transparent; font-size: 13px; }}"
-            f"QLineEdit {{ background-color:white; color:{COLOR_INPUT_TEXT};"
+            f"QLineEdit {{ background-color:{COLOR_INPUT_BG}; color:{COLOR_INPUT_TEXT};"
             f" border:1px solid {COLOR_INPUT_BORDER}; border-radius:4px; padding:4px 8px;"
             f" font-family:'Kode Mono'; font-size:13px; }}"
         )
@@ -1193,7 +1195,7 @@ class QRZLookupDialog(QDialog):
         self.msg_edit.setFont(_mono_font())
         self.msg_edit.setPlaceholderText("Enter message, multiple lines allowed")
         self.msg_edit.setStyleSheet(
-            f"background-color:white; color:{COLOR_INPUT_TEXT};"
+            f"background-color:{COLOR_INPUT_BG}; color:{COLOR_INPUT_TEXT};"
             f" border:1px solid {COLOR_INPUT_BORDER}; border-radius:4px; padding:4px 8px;"
             f" font-family:'Kode Mono'; font-size:13px;"
         )
@@ -3276,7 +3278,7 @@ class DeliveryConfirmationDialog(QDialog):
         self.setStyleSheet(
             f"QDialog {{ background-color:{self._module_bg}; }}"
             f"QLabel {{ color:{self._module_fg}; background-color: transparent; font-size: 13px; }}"
-            f"QPlainTextEdit {{ background-color:#e9ecef; color:{COLOR_INPUT_TEXT};"
+            f"QPlainTextEdit {{ background-color:{COLOR_DISABLED_BG}; color:{COLOR_INPUT_TEXT};"
             f" border:1px solid {COLOR_INPUT_BORDER}; border-radius:4px; padding:4px 8px;"
             f" font-family:'Kode Mono'; font-size:13px; }}"
         )

@@ -33,6 +33,7 @@ from constants import (
     COLOR_BTN_GREEN, COLOR_BTN_RED, COLOR_BTN_GRAY, COLOR_BTN_BLUE, COLOR_BTN_CLOSE,
     COLOR_INPUT_TEXT, COLOR_INPUT_BORDER, COLOR_DISABLED_BG, COLOR_DISABLED_TEXT,
     DEFAULT_COLORS, ICON_FILE,
+    COLOR_INPUT_BG, COLOR_SELECTION_BG, COLOR_SELECTION_FG, COLOR_MUTED_TEXT, COLOR_LINK,
 )
 from db_utils import db_connect
 
@@ -328,7 +329,7 @@ def make_input(placeholder: str = "", default: str = "", max_len: int = 0,
         )
         return e
     e.setStyleSheet(
-        f"QLineEdit {{ background-color:white; color:{COLOR_INPUT_TEXT}; border:1px solid {COLOR_INPUT_BORDER};"
+        f"QLineEdit {{ background-color:{COLOR_INPUT_BG}; color:{COLOR_INPUT_TEXT}; border:1px solid {COLOR_INPUT_BORDER};"
         f" border-radius:4px; padding:2px 6px; font-family:{FONT_MONO_STACK}; font-size:13px; }}"
         f"QLineEdit:focus {{ border:1px solid {COLOR_BTN_BLUE}; }}"
         f"QLineEdit:disabled {{ background-color:{COLOR_DISABLED_BG}; color:{COLOR_DISABLED_TEXT}; }}"
@@ -426,12 +427,12 @@ def make_combobox(items, list_popup: bool = False, editable: bool = False,
         )
     cb.setStyleSheet(
         popup_qss +
-        f"QComboBox {{ background-color:white; color:{COLOR_INPUT_TEXT}; border:1px solid {COLOR_INPUT_BORDER};"
+        f"QComboBox {{ background-color:{COLOR_INPUT_BG}; color:{COLOR_INPUT_TEXT}; border:1px solid {COLOR_INPUT_BORDER};"
         f" border-radius:4px; padding:2px 6px; font-family:{FONT_MONO_STACK}; font-size:13px; }}"
         f"QComboBox:focus {{ border:1px solid {COLOR_BTN_BLUE}; }}"
         f"QComboBox:disabled {{ background-color:{COLOR_DISABLED_BG}; color:{COLOR_DISABLED_TEXT}; }}"
-        f"QComboBox QAbstractItemView {{ background-color:white; color:{COLOR_INPUT_TEXT};"
-        " selection-background-color:#cce5ff; selection-color:#000000;"
+        f"QComboBox QAbstractItemView {{ background-color:{COLOR_INPUT_BG}; color:{COLOR_INPUT_TEXT};"
+        f" selection-background-color:{COLOR_SELECTION_BG}; selection-color:{COLOR_SELECTION_FG};"
         f" font-family:{FONT_MONO_STACK}; font-size:13px; }}"
     )
     for label, value in items:
@@ -588,7 +589,7 @@ def make_checkbox_cell(checked: bool = False) -> Tuple[QWidget, QCheckBox]:
     # (Linux default) draws no box at all for an unchecked box. Checked = filled green.
     cb.setStyleSheet(
         "QCheckBox { background-color: transparent; }"
-        f"QCheckBox::indicator {{ width:16px; height:16px; background-color:white;"
+        f"QCheckBox::indicator {{ width:16px; height:16px; background-color:{COLOR_INPUT_BG};"
         f" border:1px solid {COLOR_INPUT_BORDER}; border-radius:3px; }}"
         f"QCheckBox::indicator:checked {{ background-color:{COLOR_BTN_GREEN};"
         f" border:1px solid {COLOR_BTN_GREEN}; }}"
@@ -619,13 +620,13 @@ def dialog_table_qss(data_bg: str = None, data_fg: str = None) -> str:
     fg = data_fg or _DATA_FG
     return (
         f"QTableWidget {{ background-color:{bg}; alternate-background-color:{bg};"
-        f" gridline-color:#cccccc; color:{fg};"
+        f" gridline-color:{COLOR_INPUT_BORDER}; color:{fg};"
         f" font-family:'Kode Mono'; font-size:13px; }}"
         f"QTableWidget::item {{ padding:4px 6px; }}"
         f"QHeaderView::section {{ background-color:{_TITLE_BG}; color:{_TITLE_FG};"
         f" padding:5px 6px; border:none; font-family:Roboto; font-size:13px;"
         f" font-weight:bold; }}"
-        f"QTableWidget::item:selected {{ background-color:#cce5ff; color:#000000; }}"
+        f"QTableWidget::item:selected {{ background-color:{COLOR_SELECTION_BG}; color:{COLOR_SELECTION_FG}; }}"
     )
 
 
@@ -713,9 +714,31 @@ def apply_standard_dialog_chrome(dialog, title: str, w: int = 0, h: int = 0) -> 
 # the body — the scaffolding lives here so all five popups stay identical and
 # nobody re-implements the chrome.
 _HELP_BODY_CSS = f"""
-QTextBrowser {{ background-color: #FFFFFF; color: {COLOR_INPUT_TEXT}; border: 1px solid #C8C8C8; padding: 10px;
+QTextBrowser {{ background-color: {COLOR_INPUT_BG}; color: {COLOR_INPUT_TEXT}; border: 1px solid #C8C8C8; padding: 10px;
     font-family: {FONT_ROBOTO_STACK}; font-size: 13px; }}
 """
+
+
+def themed_help_html(body_html: str) -> str:
+    """Help text is written in the Classic colors. Under another theme, swap the
+    body text, heading and link colors for the theme's, and on a dark help
+    background dim the pale highlight boxes so the text on them stays readable.
+    Classic is returned unchanged."""
+    import theme
+    if theme.ACTIVE_UUID == theme.CLASSIC_UUID:
+        return body_html
+    text_color = r"(?i)((?<![-\w])color:\s*)"
+    html = re.sub(text_color + "#333333", lambda m: m.group(1) + COLOR_INPUT_TEXT, body_html)
+    html = re.sub(text_color + "#555555", lambda m: m.group(1) + COLOR_MUTED_TEXT, html)
+    html = re.sub(text_color + "#0000CC", lambda m: m.group(1) + COLOR_LINK, html)
+    if theme.luminance(COLOR_INPUT_BG) < 0.4:
+        def dim(m):
+            color = m.group(2)
+            if theme.luminance(color) > 0.6:
+                color = theme.mix(COLOR_INPUT_BG, color, 0.22)
+            return m.group(1) + color
+        html = re.sub(r'(?i)(background-color:\s*|bgcolor=")(#[0-9a-f]{6})', dim, html)
+    return html
 
 
 def make_help_dialog(parent, title: str, body_html: str,
@@ -769,7 +792,7 @@ def make_help_dialog(parent, title: str, body_html: str,
 
     body.anchorClicked.connect(_on_link)
     body.setStyleSheet(_HELP_BODY_CSS)
-    body.setHtml(body_html)
+    body.setHtml(themed_help_html(body_html))
     body.moveCursor(QtGui.QTextCursor.Start)
     layout.addWidget(body, 1)
 

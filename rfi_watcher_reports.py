@@ -28,6 +28,8 @@ from PyQt5.QtWidgets import (
     QTableWidget, QTableWidgetItem, QTextBrowser, QVBoxLayout, QAbstractItemView,
 )
 
+from constants import COLOR_MUTED_TEXT, COLOR_DISABLED_TEXT, COLOR_GRID_LINE, COLOR_SELECTION_BG, COLOR_SELECTION_FG
+from constants import COLOR_INPUT_BG
 from constants import (
     DATABASE_FILE, DEFAULT_COLORS, FONT_MONO, FONT_ROBOTO, FONT_ROBOTO_STACK,
     COLOR_BTN_BLUE, COLOR_BTN_GREEN, COLOR_BTN_GRAY, COLOR_BTN_HELP, COLOR_BTN_CLOSE,
@@ -42,7 +44,7 @@ AUTO_REFRESH_MS = 30000
 DATETIME_DISPLAY_FMT = "%b-%d  %H:%M"
 _SECTION_NAME = "wfSection"
 _SECTION_BORDER = "#a0a0a0"
-_DETAIL_HEADER_FG = "#555555"
+_DETAIL_HEADER_FG = COLOR_MUTED_TEXT
 _WIN_W, _WIN_H = 980, 700
 
 COLUMNS = ["Date Time", "From", "Target", "GID", "Message"]
@@ -295,16 +297,16 @@ def pick_date(parent, title: str, current: str, panel_bg: str, panel_fg: str,
     cal.setVerticalHeaderFormat(QCalendarWidget.NoVerticalHeader)
     cal.setStyleSheet(
         f"QCalendarWidget QWidget {{ font-family:{FONT_ROBOTO_STACK}; font-size:13px;"
-        f" color:{COLOR_INPUT_TEXT}; background-color:white; }}"
+        f" color:{COLOR_INPUT_TEXT}; background-color:{COLOR_INPUT_BG}; }}"
         f"QCalendarWidget QAbstractItemView {{ selection-background-color:{COLOR_BTN_BLUE};"
         f" selection-color:#ffffff; }}"
-        f"QCalendarWidget QAbstractItemView:disabled {{ color:#999999; }}"
+        f"QCalendarWidget QAbstractItemView:disabled {{ color:{COLOR_DISABLED_TEXT}; }}"
         f"QCalendarWidget QToolButton {{ color:{panel_fg}; background-color:{panel_bg};"
         f" font-family:{FONT_ROBOTO_STACK}; font-size:13px; font-weight:bold; padding:4px; }}"
         f"QCalendarWidget QWidget#qt_calendar_navigationbar {{ background-color:{panel_bg}; }}"
-        f"QCalendarWidget QSpinBox {{ color:{COLOR_INPUT_TEXT}; background-color:white;"
+        f"QCalendarWidget QSpinBox {{ color:{COLOR_INPUT_TEXT}; background-color:{COLOR_INPUT_BG};"
         f" font-family:{FONT_ROBOTO_STACK}; font-size:13px; }}"
-        f"QCalendarWidget QMenu {{ color:{COLOR_INPUT_TEXT}; background-color:white;"
+        f"QCalendarWidget QMenu {{ color:{COLOR_INPUT_TEXT}; background-color:{COLOR_INPUT_BG};"
         f" font-family:{FONT_ROBOTO_STACK}; font-size:13px; }}"
     )
     if current:
@@ -352,12 +354,12 @@ def apply_grid(table: QTableWidget, data_bg: str, data_fg: str, title_bg: str, t
             color: {data_fg};
             font-family: Roboto;
             font-size: 13px;
-            gridline-color: #D2D0CF;
-            border: 1px solid #D2D0CF;
+            gridline-color: {COLOR_GRID_LINE};
+            border: 1px solid {COLOR_GRID_LINE};
         }}
         QTableWidget::item:selected {{
-            background-color: #cce5ff;
-            color: #000000;
+            background-color: {COLOR_SELECTION_BG};
+            color: {COLOR_SELECTION_FG};
         }}
     """)
     table.horizontalHeader().setStyleSheet(f"""

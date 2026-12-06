@@ -27,6 +27,7 @@ from PyQt5.QtWidgets import (
     QHeaderView, QMessageBox, QAbstractItemView, QWidget,
 )
 
+from constants import COLOR_INPUT_BG
 from constants import (
     DEFAULT_COLORS,
     COLOR_BTN_GREEN, COLOR_BTN_BLUE, COLOR_BTN_CLOSE,
@@ -139,7 +140,7 @@ class _BulkFailedDialog(QDialog):
         self.list_box.setPlainText(self._failed_text)
         self.list_box.setReadOnly(True)
         self.list_box.setStyleSheet(
-            f"QPlainTextEdit {{ background-color:white; color:{COLOR_INPUT_TEXT};"
+            f"QPlainTextEdit {{ background-color:{COLOR_INPUT_BG}; color:{COLOR_INPUT_TEXT};"
             f" border:1px solid {COLOR_INPUT_BORDER}; border-radius:4px;"
             f" padding:4px 8px; font-family:{FONT_MONO_STACK}; font-size:13px; }}"
         )

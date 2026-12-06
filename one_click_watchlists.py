@@ -23,6 +23,7 @@ from PyQt5.QtWidgets import (
     QTableWidget, QTableWidgetItem, QHeaderView, QAbstractItemView,
 )
 
+from constants import COLOR_INPUT_BORDER, COLOR_SELECTION_BG, COLOR_SELECTION_FG
 from constants import DEFAULT_COLORS, COMMSRVR_URL
 from db_utils import db_connect
 from ui_helpers import make_button, connect_single, apply_standard_dialog_chrome
@@ -206,13 +207,13 @@ class OneClickWatchlistsDialog(QDialog):
 
         self.table.setStyleSheet(
             f"QTableWidget {{ background-color:{_DATA_BG}; alternate-background-color:{_DATA_BG};"
-            f" gridline-color:#cccccc; color:{_DATA_FG};"
+            f" gridline-color:{COLOR_INPUT_BORDER}; color:{_DATA_FG};"
             f" font-family:'Kode Mono'; font-size:13px; }}"
             f"QTableWidget::item {{ padding:4px 6px; }}"
             f"QHeaderView::section {{ background-color:{_TITLE_BG}; color:{_TITLE_FG};"
             f" padding:5px 6px; border:none; font-family:Roboto; font-size:13px;"
             f" font-weight:bold; }}"
-            f"QTableWidget::item:selected {{ background-color:#cce5ff; color:#000000; }}"
+            f"QTableWidget::item:selected {{ background-color:{COLOR_SELECTION_BG}; color:{COLOR_SELECTION_FG}; }}"
         )
         self.table.selectionModel().selectionChanged.connect(self._on_selection_changed)
 

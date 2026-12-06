@@ -30,6 +30,8 @@ from PyQt5.QtWidgets import (
     QHeaderView, QMessageBox, QAbstractItemView, QWidget,
 )
 
+import theme
+from constants import COLOR_NOTE_TEXT
 from constants import DEFAULT_COLORS, USER_AGENT
 from qrz_client import reset_subscription_status
 from ui_helpers import (
@@ -231,7 +233,7 @@ class QRZSettingsDialog(QDialog):
 
         # ── Note ──────────────────────────────────────────────────────────────
         note_lbl = QLabel(
-            f"<b><span style='color:#FF0000'>Note:</span></b>"
+            f"<b><span style='color:{COLOR_NOTE_TEXT}'>Note:</span></b>"
             f" <span style='color:{_PANEL_FG}'>QRZ callsign lookups require a paid"
             f" QRZ XML Data subscription. Any active paid QRZ subscription qualifies.</span>"
         )
@@ -304,7 +306,8 @@ class QRZSettingsDialog(QDialog):
                 item.setFlags(Qt.ItemIsSelectable | Qt.ItemIsEnabled)
                 if col == 2:
                     item.setForeground(
-                        QtGui.QColor("#1a7f37") if is_active else QtGui.QColor("#cc0000")
+                        QtGui.QColor(theme.readable_on("#1a7f37" if is_active else "#cc0000",
+                                                       DEFAULT_COLORS["data_background"]))
                     )
                 self.table.setItem(0, col, item)
 

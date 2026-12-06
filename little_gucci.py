@@ -96,6 +96,9 @@ from html import escape as html_escape
 import functools
 from id_utils import parse_message_datetime
 from text_utils import base_callsign, title_case
+import theme
+from constants import RFI_WATCHER_REPORT
+from constants import COLOR_INPUT_BG, COLOR_SELECTION_BG, COLOR_SELECTION_FG, COLOR_GRID_LINE, COLOR_LINK, COLOR_TOOLTIP_BG, COLOR_TOOLTIP_FG, APP_TOOLTIP_QSS
 from constants import (
     COLOR_BTN_CLOSE, COLOR_BTN_CYAN, COLOR_BTN_GRAY, COLOR_BTN_GREEN, COLOR_BTN_HELP,
     COLOR_BTN_RED, COLOR_INPUT_BORDER, COLOR_INPUT_TEXT, COMMSRVR_URL, CONFIG_FILE,
@@ -123,7 +126,7 @@ _PING = _COMMSRVR + "/heartbeat-808585.php"
 
 # Default hyperlink blue - used to style the StatRep table's clickable
 # From/TID columns like links (color + underline, always on, not just hover).
-_LINK_COLOR = "#0000CC"
+_LINK_COLOR = COLOR_LINK
 
 # Backoff interval after repeated commsrvr heartbeat failures.
 HEARTBEAT_BACKOFF_MS = 30 * 60 * 1000  # 30 minutes
@@ -1222,6 +1225,7 @@ class ConfigManager:
             'wildfire_refresh': 30,
             'shown_watchlists': '',
             'map_theme': 'dark',
+            'theme_uuid': '',
             'carto_api_key': '',
         }
 
@@ -1400,6 +1404,13 @@ class ConfigManager:
 
     def set_map_theme(self, value: str) -> None:
         self._save_setting('map_theme', value)
+
+    def get_theme_uuid(self) -> str:
+        """uuid of the selected color theme ("" = Classic). Read at startup by theme.py."""
+        return self.directed_config.get('theme_uuid', '')
+
+    def set_theme_uuid(self, value: str) -> None:
+        self._save_setting('theme_uuid', value)
 
     def get_carto_api_key(self) -> str:
         return self.directed_config.get('carto_api_key', '')
@@ -2828,6 +2839,94 @@ class DatabaseManager:
                 return False
         return self._execute(op, False)
 
+    # ── Color themes (themes table; see theme.py) ─────────────────────────────
+
+    def themes_available(self) -> bool:
+        """True when this database has the themes table."""
+        def op(cursor, conn):
+            try:
+                cursor.execute("SELECT 1 FROM themes LIMIT 1")
+                return True
+            except sqlite3.OperationalError:
+                return False
+        return self._execute(op, False)
+
+    def get_themes(self) -> List[Dict]:
+        """Every stored theme, built-in ones first, then by name. Each is a dict:
+        uuid, name, author, source, is_builtin, colors (validated). Classic is
+        always first, even when the table has no row for it."""
+        def op(cursor, conn):
+            try:
+                cursor.execute(
+                    "SELECT uuid, name, author, source, is_builtin, colors FROM themes"
+                    " ORDER BY is_builtin DESC, name COLLATE NOCASE"
+                )
+                rows = cursor.fetchall()
+            except sqlite3.OperationalError:
+                rows = []
+            themes = []
+            for theme_uuid, name, author, source, is_builtin, colors in rows:
+                try:
+                    colors = theme.validate(json.loads(colors))
+                except (ValueError, TypeError):
+                    colors = {}
+                themes.append({
+                    'uuid': theme_uuid, 'name': name or "", 'author': author or "",
+                    'source': source or "", 'is_builtin': bool(is_builtin), 'colors': colors,
+                })
+            classic = [t for t in themes if t['uuid'] == theme.CLASSIC_UUID]
+            others = [t for t in themes if t['uuid'] != theme.CLASSIC_UUID]
+            if not classic:
+                classic = [{'uuid': theme.CLASSIC_UUID, 'name': theme.CLASSIC_NAME, 'author': "",
+                            'source': "builtin", 'is_builtin': True, 'colors': {}}]
+            classic[0]['is_builtin'] = True
+            return classic + others
+        return self._execute(op, [])
+
+    def save_theme(self, theme_uuid: str, name: str, author: str,
+                   colors: Dict[str, str], source: str = "user") -> bool:
+        """Insert a user theme, or update it if the uuid exists. Built-in themes
+        are never changed; returns False for one."""
+        if theme_uuid == theme.CLASSIC_UUID:
+            return False
+        colors_json = json.dumps(theme.validate(colors), sort_keys=True)
+        def op(cursor, conn):
+            try:
+                cursor.execute("SELECT is_builtin FROM themes WHERE uuid = ?", (theme_uuid,))
+                row = cursor.fetchone()
+                if row and row[0]:
+                    return False
+                if row:
+                    cursor.execute(
+                        "UPDATE themes SET name = ?, author = ?, colors = ?,"
+                        " updated_at = datetime('now') WHERE uuid = ? AND is_builtin = 0",
+                        (name, author, colors_json, theme_uuid)
+                    )
+                else:
+                    cursor.execute(
+                        "INSERT INTO themes (uuid, name, author, source, is_builtin,"
+                        " format_version, colors, created_at, updated_at)"
+                        " VALUES (?, ?, ?, ?, 0, ?, ?, datetime('now'), datetime('now'))",
+                        (theme_uuid, name, author, source, theme.FORMAT_VERSION, colors_json)
+                    )
+                conn.commit()
+                return True
+            except sqlite3.OperationalError:
+                return False
+        return self._execute(op, False)
+
+    def delete_theme(self, theme_uuid: str) -> bool:
+        """Delete a user theme. Built-in themes are never deleted."""
+        def op(cursor, conn):
+            try:
+                cursor.execute(
+                    "DELETE FROM themes WHERE uuid = ? AND is_builtin = 0", (theme_uuid,))
+                conn.commit()
+                return cursor.rowcount > 0
+            except sqlite3.OperationalError:
+                return False
+        return self._execute(op, False)
+
     def set_qrz_active(self, is_active: bool) -> bool:
         """Toggle QRZ active status."""
         def op(cursor, conn):
@@ -3949,6 +4048,7 @@ class MainWindow(QtWidgets.QMainWindow):
             ("qrz_enable",     "QRZ Settings",    self._on_qrz_enable),
             ("sound_settings", "Sound Settings",  self._on_sound_settings),
             ("manage_watchlists", "Manage Watchlists", self._on_manage_watchlists),
+            ("themes",            "Themes Manager",    self._on_themes),
         ]
 
         configuration_label = QtWidgets.QAction("Configuration", self)
@@ -3965,6 +4065,7 @@ class MainWindow(QtWidgets.QMainWindow):
             self.actions[name] = action
 
         self.groups_menu = self.menu
+        self._apply_themes_menu_visibility()
 
         # ALERTS, MESSAGES & VIDEOS section (moved here from the Filter menu)
         alerts_messages_label = QtWidgets.QAction("Alerts, Msgs && Videos", self)
@@ -4542,8 +4643,8 @@ class MainWindow(QtWidgets.QMainWindow):
                 color: {data_fg};
                 font-family: Roboto;
                 font-size: 13px;
-                gridline-color: #D2D0CF;
-                border: 1px solid #D2D0CF;
+                gridline-color: {COLOR_GRID_LINE};
+                border: 1px solid {COLOR_GRID_LINE};
             }}
             QTableWidget QHeaderView::section {{
                 background-color: {title_bg};
@@ -4554,13 +4655,13 @@ class MainWindow(QtWidgets.QMainWindow):
                 border: 1px solid {title_bg};
             }}
             QTableWidget::item:selected {{
-                background-color: #cce5ff;
-                color: #000000;
+                background-color: {COLOR_SELECTION_BG};
+                color: {COLOR_SELECTION_FG};
             }}
             QToolTip {{
-                background-color: #FFFFE1;
-                color: black;
-                border: 1px solid black;
+                background-color: {COLOR_TOOLTIP_BG};
+                color: {COLOR_TOOLTIP_FG};
+                border: 1px solid {COLOR_TOOLTIP_FG};
             }}
         """)
         table.setShowGrid(True)
@@ -4816,7 +4917,7 @@ class MainWindow(QtWidgets.QMainWindow):
         _ph_palette.setColor(QtGui.QPalette.PlaceholderText, QtGui.QColor("#8A8A8A"))
         for edit in self._cf_inputs.values():
             edit.setStyleSheet(
-                f"QLineEdit {{ background-color: #FFFFFF; color: {COLOR_INPUT_TEXT};"
+                f"QLineEdit {{ background-color: {COLOR_INPUT_BG}; color: {COLOR_INPUT_TEXT};"
                 " border: 1px solid rgba(0,0,0,0.25); border-radius: 3px;"
                 " padding: 1px 5px; font-family: Roboto; font-size: 13px; }"
                 f"QLineEdit:focus {{ border: 1px solid {COLOR_BTN_GREEN}; }}"
@@ -4828,12 +4929,12 @@ class MainWindow(QtWidgets.QMainWindow):
         # is a separate top-level widget, so QAbstractItemView must be styled
         # here or the list falls back to the platform palette.
         _combo_qss = (
-            f"QComboBox {{ background-color: #FFFFFF; color: {COLOR_INPUT_TEXT};"
+            f"QComboBox {{ background-color: {COLOR_INPUT_BG}; color: {COLOR_INPUT_TEXT};"
             " border: 1px solid rgba(0,0,0,0.25); border-radius: 3px;"
             " padding: 1px 5px; font-family: Roboto; font-size: 13px; }"
             f"QComboBox:focus {{ border: 1px solid {COLOR_BTN_GREEN}; }}"
-            f"QComboBox QAbstractItemView {{ background-color: #FFFFFF; color: {COLOR_INPUT_TEXT};"
-            " selection-background-color: #cce5ff; selection-color: #000000;"
+            f"QComboBox QAbstractItemView {{ background-color: {COLOR_INPUT_BG}; color: {COLOR_INPUT_TEXT};"
+            f" selection-background-color: {COLOR_SELECTION_BG}; selection-color: {COLOR_SELECTION_FG};"
             " font-family: Roboto; font-size: 13px; }"
         )
         self._cf_saved_combo.setStyleSheet(_combo_qss)
@@ -7187,7 +7288,7 @@ class MainWindow(QtWidgets.QMainWindow):
         header = _FilterHeader(
             self.message_table, label_h=30, strip_h=30,
             strip_bg=self.config.get_color('data_background'),
-            grid_color="#D2D0CF",
+            grid_color=COLOR_GRID_LINE,
         )
         self.message_table.setHorizontalHeader(header)
 
@@ -7206,7 +7307,7 @@ class MainWindow(QtWidgets.QMainWindow):
         filter_font = QtGui.QFont("Kode Mono", -1)
         filter_font.setPixelSize(13)
         filter_style = (
-            "QLineEdit { background-color: white; color: #333333; "
+            f"QLineEdit {{ background-color: {COLOR_INPUT_BG}; color: {COLOR_INPUT_TEXT}; "
             "border: none; padding: 1px 3px; }"
         )
         for col in range(self.message_table.columnCount()):
@@ -7299,7 +7400,7 @@ class MainWindow(QtWidgets.QMainWindow):
         header = _FilterHeader(
             self.contacts_table, label_h=30, strip_h=30,
             strip_bg=self.config.get_color('data_background'),
-            grid_color="#D2D0CF",
+            grid_color=COLOR_GRID_LINE,
         )
         self.contacts_table.setHorizontalHeader(header)
 
@@ -7322,7 +7423,7 @@ class MainWindow(QtWidgets.QMainWindow):
         filter_font = QtGui.QFont("Kode Mono", -1)
         filter_font.setPixelSize(13)
         filter_style = (
-            "QLineEdit { background-color: white; color: #333333; "
+            f"QLineEdit {{ background-color: {COLOR_INPUT_BG}; color: {COLOR_INPUT_TEXT}; "
             "border: none; padding: 1px 3px; }"
         )
         self._contacts_filters: List[Optional[QtWidgets.QLineEdit]] = []
@@ -7331,13 +7432,13 @@ class MainWindow(QtWidgets.QMainWindow):
                 # Fav filters with a checkbox (checked = favorites only)
                 # instead of a text box; see _apply_contacts_filter.
                 fav_box = QtWidgets.QWidget()
-                fav_box.setStyleSheet("background-color: white;")
+                fav_box.setStyleSheet(f"background-color: {COLOR_INPUT_BG};")
                 fav_layout = QtWidgets.QHBoxLayout(fav_box)
                 fav_layout.setContentsMargins(0, 0, 0, 0)
                 self.contacts_fav_filter = QtWidgets.QCheckBox()
                 self.contacts_fav_filter.setStyleSheet(
                     "QCheckBox { font-family: Roboto; font-size: 13px; "
-                    "color: #333333; background-color: white; }"
+                    f"color: {COLOR_INPUT_TEXT}; background-color: {COLOR_INPUT_BG}; }}"
                 )
                 self.contacts_fav_filter.setToolTip("Show favorites only")
                 self.contacts_fav_filter.toggled.connect(self._apply_contacts_filter)
@@ -7413,7 +7514,8 @@ class MainWindow(QtWidgets.QMainWindow):
                 elif col == _IMAGE_COL:
                     if raw:
                         item = QTableWidgetItem("View")
-                        item.setForeground(QColor("#0078d7"))
+                        item.setForeground(QColor(theme.readable_on(
+                            "#0078d7", self.config.get_color('data_background'))))
                         item.setData(Qt.UserRole, raw)
                     else:
                         item = QTableWidgetItem("—")
@@ -7444,7 +7546,8 @@ class MainWindow(QtWidgets.QMainWindow):
             # Far-right "Delete" action link.
             del_item = QTableWidgetItem("Delete")
             del_item.setFont(kode_font)
-            del_item.setForeground(QColor("#cc0000"))
+            del_item.setForeground(QColor(theme.readable_on(
+                "#cc0000", self.config.get_color('data_background'))))
             del_item.setTextAlignment(Qt.AlignCenter)
             del_item.setFlags(Qt.ItemIsEnabled | Qt.ItemIsSelectable)
             self.contacts_table.setItem(table_row, _DELETE_COL, del_item)
@@ -9648,7 +9751,7 @@ window.commstatBouncePin = function(srid) {
             f" color:{data_fg}; border:1px solid {COLOR_INPUT_BORDER};"
             f" font-family:'Kode Mono'; font-size:13px; }}"
             "QListWidget::item { padding:4px 6px; }"
-            "QListWidget::item:selected { background-color:#cce5ff; color:#000000; }"
+            f"QListWidget::item:selected {{ background-color:{COLOR_SELECTION_BG}; color:{COLOR_SELECTION_FG}; }}"
         )
         for i, headline in enumerate(headlines[:20], 1):
             list_widget.addItem(f"{i}. {headline}")
@@ -10169,7 +10272,9 @@ window.commstatBouncePin = function(srid) {
             rfi_value = int(row_data[11]) if is_message_table and len(row_data) > 11 and row_data[11] else 0
         except (ValueError, TypeError):
             rfi_value = 0
-        row_is_rfi = rfi_value in (1, 2)
+        # Highlighted message rows: RFI (1) pink, RFI reply (2) gray, Watcher Report (4) light green.
+        rfi_row_color = {1: "#FFD1DC", 2: "#D9D9D9", RFI_WATCHER_REPORT: "#D1FFD1"}.get(rfi_value)
+        row_is_rfi = rfi_row_color is not None
 
         for col_num, value in enumerate(row_data[:table.columnCount()]):
             display_value = str(value) if value is not None else ""
@@ -10274,7 +10379,7 @@ window.commstatBouncePin = function(srid) {
                 font.setBold(True)
                 item.setFont(font)
                 item.setForeground(QColor("#333333"))
-                item.setBackground(QColor("#FFD1DC") if rfi_value == 1 else QColor("#D9D9D9"))
+                item.setBackground(QColor(rfi_row_color))
             elif (is_statrep_table and col_num in (StatRepCol.GRID, StatRepCol.COMMENTS)) or (is_message_table and col_num == 7):
                 item.setFont(QtGui.QFont("Kode Mono", -1))
             elif (is_statrep_table and col_num in (StatRepCol.FREQ, StatRepCol.FROM_CALLSIGN, StatRepCol.GLOBAL_ID, StatRepCol.SR_ID)) or (is_message_table and col_num in (2, 3, 5, 6)):
@@ -10431,6 +10536,7 @@ window.commstatBouncePin = function(srid) {
         dialog.exec_()
         dialog.release()  # frees the dialog, but only after its worker thread has finished
         self._apply_rfi_menu_visibility()
+        self._apply_themes_menu_visibility()
 
     def _apply_rfi_menu_visibility(self) -> None:
         """Show/hide the Tools-menu RFI Watch Floor entry per controls.RFIModule."""
@@ -12087,6 +12193,20 @@ window.commstatBouncePin = function(srid) {
             self._sound_player.play(msg_type)
         self._pending_sound_type = None
 
+    def _apply_themes_menu_visibility(self) -> None:
+        """Show the Settings-menu Themes entry only when the database has the
+        themes table (older databases get it from a server update)."""
+        action = self.actions.get("themes")
+        if action is not None:
+            action.setVisible(self.db.themes_available())
+
+    def _on_themes(self) -> None:
+        """Open the Themes dialog (choose, create, import and export color themes)."""
+        Cls = self._resolve_dialog_class("themes", "ThemesDialog")
+        dlg = Cls(self.db, self.config, parent=self)
+        dlg.exec_()
+        dlg.deleteLater()
+
     def _on_sound_settings(self) -> None:
         """Open Sound Settings dialog (per-event sound file + enable)."""
         Cls = self._resolve_dialog_class("sound_settings", "SoundSettingsDialog")
@@ -12252,7 +12372,7 @@ def main() -> None:
     _web_settings.setAttribute(QWebEngineSettings.FullScreenSupportEnabled, True)
 
     # Set tooltip colors to match Windows (tan background, black text)
-    app.setStyleSheet("QToolTip { background-color: #FFFFE1; color: black; border: 1px solid black; }")
+    app.setStyleSheet(APP_TOOLTIP_QSS)
 
     # Load bundled fonts
     from PyQt5.QtGui import QFontDatabase

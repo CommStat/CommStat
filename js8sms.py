@@ -14,6 +14,8 @@ from PyQt5 import QtWidgets
 from PyQt5.QtCore import QDateTime, QUrl
 from PyQt5.QtWidgets import QDialog
 
+from constants import COLOR_NOTE_TEXT
+from constants import COLOR_COUNTER_TEXT
 from constants import DEFAULT_COLORS, COLOR_BTN_BLUE, COLOR_BTN_RED, SPEED_OPTIONS
 from transmit_base import RigDialogMixin
 from ui_helpers import (
@@ -39,7 +41,7 @@ WINDOW_HEIGHT = 360
 
 _PANEL_BG = DEFAULT_COLORS.get("module_background",    "#DDDDDD")
 _PANEL_FG = DEFAULT_COLORS.get("module_foreground",    "#000000")
-_COL_COUNTER = "#444444"  # muted but legible counter text (COLOR_DISABLED_TEXT is too light here)
+_COL_COUNTER = COLOR_COUNTER_TEXT  # muted but legible counter text; follows the theme
 
 
 # =============================================================================
@@ -155,7 +157,7 @@ class JS8SMSDialog(RigDialogMixin, QDialog):
 
         # Note + Opt-in + Limitations
         note = QtWidgets.QLabel(
-            '<span style="color:#CC0000; font-weight:bold;">Note:</span> '
+            f'<span style="color:{COLOR_NOTE_TEXT}; font-weight:bold;">Note:</span> '
             "Recipients must often opt-in on the SMS gateway before delivery will work."
         )
         note.setWordWrap(True)
@@ -174,7 +176,7 @@ class JS8SMSDialog(RigDialogMixin, QDialog):
         layout.addWidget(optin)
 
         limitations = QtWidgets.QLabel(
-            '<span style="color:#CC0000; font-weight:bold;">Limitations:</span> '
+            f'<span style="color:{COLOR_NOTE_TEXT}; font-weight:bold;">Limitations:</span> '
             "Sending SMS depends on APRS services being available."
         )
         limitations.setWordWrap(True)

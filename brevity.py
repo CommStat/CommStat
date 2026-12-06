@@ -19,6 +19,7 @@ from PyQt5.QtWidgets import (
 from PyQt5.QtCore import Qt, QRegExp, pyqtSignal
 from PyQt5.QtGui import QFont, QRegExpValidator, QIcon, QColor
 
+from constants import COLOR_INPUT_BG
 from constants import (
     COLOR_BTN_GREEN, COLOR_BTN_RED, COLOR_BTN_CLOSE, COLOR_INPUT_TEXT, COLOR_INPUT_BORDER,
 )
@@ -1025,7 +1026,7 @@ class BrevityApp(QMainWindow):
         self.setStyleSheet(f"""
             QMainWindow {{ background-color: {self.panel_bg}; color: {self.panel_fg}; }}
             QLabel {{ color: {self.panel_fg}; font-family: Roboto; font-weight: bold; font-size: 13px; }}
-            QTextEdit {{ background-color: #ffffff; color: {COLOR_INPUT_TEXT}; border: 1px solid {COLOR_INPUT_BORDER}; font-family: 'Kode Mono'; font-size: 12pt; }}
+            QTextEdit {{ background-color: {COLOR_INPUT_BG}; color: {COLOR_INPUT_TEXT}; border: 1px solid {COLOR_INPUT_BORDER}; font-family: 'Kode Mono'; font-size: 12pt; }}
         """)
         central = QWidget()
         self.setCentralWidget(central)

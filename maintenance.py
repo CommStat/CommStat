@@ -38,6 +38,7 @@ from PyQt5 import QtGui
 from PyQt5.QtCore import Qt, QThread, QTimer, QUrl, pyqtSignal
 from PyQt5.QtWidgets import QDialog, QVBoxLayout, QHBoxLayout, QLabel, QFrame, QScrollArea, QWidget
 
+from constants import COLOR_NOTE_TEXT
 from constants import (
     DEFAULT_COLORS, COLOR_BTN_GREEN, COLOR_BTN_CLOSE, COMMSRVR_URL,
     COLOR_BTN_BLUE,
@@ -86,7 +87,7 @@ _PRESET_CODES = [
      "For users without a <b>QRZ subscription</b>, you can run this code "
      "twice a year. The <b>CommStat</b> server’s QRZ data will be updated "
      "in January and July.<br><br>"
-     "<b><span style='color:#CC0000;'>Note:</span></b> This update may take "
+     f"<b><span style='color:{COLOR_NOTE_TEXT};'>Note:</span></b> This update may take "
      "up to 10 minutes to complete, depending on the number of records "
      "being updated."),
     ("AC1984", "Download Latest Version of CommStat",
@@ -94,7 +95,7 @@ _PRESET_CODES = [
      "<a href='https://commstat.app/downloads.php'>https://commstat.app/downloads.php</a>."
      "<br><br>"
      "If you missed this version, use this code to retrieve it again.<br><br>"
-     "<b><span style='color:#CC0000;'>Note:</span></b> The download trigger "
+     f"<b><span style='color:{COLOR_NOTE_TEXT};'>Note:</span></b> The download trigger "
      "may take up to three minutes to complete."),
     ("DY4088", "Remove All 1-click Watchlists",
      "Removes every <b>1-click Watchlist</b> you have installed, along with "
@@ -104,7 +105,7 @@ _PRESET_CODES = [
      "Watchlist, and the watchlists that were missing addresses now have "
      "them. To get the updated data, run this code, then reinstall the "
      "watchlists you want from <b>Manage Watchlists</b> → <b>Presets</b>.<br><br>"
-     "<b><span style='color:#CC0000;'>Note:</span></b> This update runs "
+     f"<b><span style='color:{COLOR_NOTE_TEXT};'>Note:</span></b> This update runs "
      "instantly — there is no waiting period."),
 ]
 

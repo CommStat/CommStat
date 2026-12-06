@@ -15,6 +15,8 @@ from PyQt5 import QtWidgets
 from PyQt5.QtCore import QDateTime
 from PyQt5.QtWidgets import QDialog
 
+from constants import COLOR_NOTE_TEXT
+from constants import COLOR_COUNTER_TEXT
 from constants import (
     SPEED_OPTIONS,
     DEFAULT_COLORS,
@@ -42,7 +44,7 @@ WINDOW_HEIGHT = 335
 
 _PANEL_BG = DEFAULT_COLORS.get("module_background",    "#DDDDDD")
 _PANEL_FG = DEFAULT_COLORS.get("module_foreground",    "#000000")
-_COL_COUNTER = "#444444"  # muted but legible counter text (COLOR_DISABLED_TEXT is too light here)
+_COL_COUNTER = COLOR_COUNTER_TEXT  # muted but legible counter text; follows the theme
 
 
 # =============================================================================
@@ -158,14 +160,14 @@ class JS8MailDialog(RigDialogMixin, QDialog):
 
         # Note + Limitations
         note = QtWidgets.QLabel(
-            '<span style="color:#CC0000; font-weight:bold;">Note:</span> '
+            f'<span style="color:{COLOR_NOTE_TEXT}; font-weight:bold;">Note:</span> '
             "APRS emails are sent in the subject line. Replies are not supported."
         )
         note.setStyleSheet(f"QLabel {{ color:{_PANEL_FG}; font-family:Roboto; font-size:13px; }}")
         layout.addWidget(note)
 
         limitations = QtWidgets.QLabel(
-            '<span style="color:#CC0000; font-weight:bold;">Limitations:</span> '
+            f'<span style="color:{COLOR_NOTE_TEXT}; font-weight:bold;">Limitations:</span> '
             "Sending email depends on APRS services being available."
         )
         limitations.setStyleSheet(f"QLabel {{ color:{_PANEL_FG}; font-family:Roboto; font-size:13px; }}")

@@ -157,7 +157,7 @@ class UserSettingsDialog(QDialog):
         desc_lbl.setWordWrap(True)
         desc_lbl.setAlignment(Qt.AlignCenter)
         desc_lbl.setStyleSheet(
-            f"QLabel {{ font-family:Roboto; font-size:13px; color:#000000; }}"
+            f"QLabel {{ font-family:Roboto; font-size:13px; color:{_PANEL_FG}; }}"
         )
         body.addWidget(desc_lbl)
 
