@@ -248,8 +248,8 @@ def prompt_text(parent, title: str, label: str, default: str = "",
     """
     panel_bg = panel_bg or DEFAULT_COLORS.get("module_background", "#E4E4E4")
     panel_fg = panel_fg or DEFAULT_COLORS.get("module_foreground", "#000000")
-    prog_bg = prog_bg or DEFAULT_COLORS.get("program_background", "#A52A2A")
-    prog_fg = prog_fg or DEFAULT_COLORS.get("program_foreground", "#FFFFFF")
+    prog_bg = prog_bg or DEFAULT_COLORS.get("menu_background", "#A52A2A")
+    prog_fg = prog_fg or DEFAULT_COLORS.get("menu_foreground", "#FFFFFF")
 
     dlg = QDialog(parent)
     # Width is fixed, height is left to the layout: macOS and most Linux desktops
@@ -604,8 +604,8 @@ def make_checkbox_cell(checked: bool = False) -> Tuple[QWidget, QCheckBox]:
 
 # ── Dialog scaffolding ─────────────────────────────────────────────────────────
 
-_PROG_BG  = DEFAULT_COLORS.get("program_background",   "#A52A2A")
-_PROG_FG  = DEFAULT_COLORS.get("program_foreground",   "#FFFFFF")
+_PROG_BG  = DEFAULT_COLORS.get("menu_background",   "#A52A2A")
+_PROG_FG  = DEFAULT_COLORS.get("menu_foreground",   "#FFFFFF")
 _TITLE_BG = DEFAULT_COLORS.get("title_bar_background", "#F07800")
 _TITLE_FG = DEFAULT_COLORS.get("title_bar_foreground", "#FFFFFF")
 _DATA_BG  = DEFAULT_COLORS.get("data_background",      "#F8F6F4")
@@ -634,9 +634,9 @@ DIALOG_TABLE_QSS = dialog_table_qss()
 
 
 def make_title_strip(text: str, bg: str = None, fg: str = None) -> QLabel:
-    """Standard dialog title strip: Roboto Slab Black 16px in the program colors.
+    """Standard dialog title strip: Roboto Slab Black 16px in the menu bar colors.
 
-    bg / fg: override the default program colors (for dialogs that receive the
+    bg / fg: override the default menu bar colors (for dialogs that receive the
     user's configured colors from the main window)."""
     lbl = QLabel(text)
     lbl.setAlignment(Qt.AlignCenter)
@@ -763,8 +763,8 @@ def make_help_dialog(parent, title: str, body_html: str,
     Returns the QDialog so callers can exec_() or show() it.
     """
     panel_bg = panel_bg or DEFAULT_COLORS.get("module_background", "#E4E4E4")
-    prog_bg = prog_bg or DEFAULT_COLORS.get("program_background", "#A52A2A")
-    prog_fg = prog_fg or DEFAULT_COLORS.get("program_foreground", "#FFFFFF")
+    prog_bg = prog_bg or DEFAULT_COLORS.get("menu_background", "#A52A2A")
+    prog_fg = prog_fg or DEFAULT_COLORS.get("menu_foreground", "#FFFFFF")
 
     dlg = QDialog(parent)
     apply_standard_dialog_chrome(dlg, title)

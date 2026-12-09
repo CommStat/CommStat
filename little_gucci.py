@@ -3927,8 +3927,8 @@ class MainWindow(QtWidgets.QMainWindow):
         """
         menu_bg = self.config.get_color('menu_background')
         menu_fg = self.config.get_color('menu_foreground')
-        panel_bg = self.config.get_color('module_background')
-        panel_fg = self.config.get_color('module_foreground')
+        panel_bg = self.config.get_color('dropdown_background')
+        panel_fg = self.config.get_color('dropdown_foreground')
         # Extra declarations folded into the shared QMenu::indicator rule.
         indicator_rule = ""
         if sys.platform == "win32":
@@ -6939,8 +6939,8 @@ class MainWindow(QtWidgets.QMainWindow):
             message=message,
             module_background=self.config.get_color('module_background'),
             module_foreground=self.config.get_color('module_foreground'),
-            program_background=self.config.get_color('program_background'),
-            program_foreground=self.config.get_color('program_foreground'),
+            program_background=self.config.get_color('menu_background'),
+            program_foreground=self.config.get_color('menu_foreground'),
             parent=self,
         )
         dlg.exec_()
@@ -6967,8 +6967,8 @@ class MainWindow(QtWidgets.QMainWindow):
                 module_background=self.config.get_color('module_background'),
                 module_foreground=self.config.get_color('module_foreground'),
                 data_background=self.config.get_color('data_background'),
-                program_background=self.config.get_color('program_background'),
-                program_foreground=self.config.get_color('program_foreground'),
+                program_background=self.config.get_color('menu_background'),
+                program_foreground=self.config.get_color('menu_foreground'),
                 msg_id=msg_id,
                 tcp_pool=self.tcp_pool,
                 connector_manager=self.connector_manager,
@@ -7624,8 +7624,8 @@ class MainWindow(QtWidgets.QMainWindow):
                 dlg = QRZLookupDialog(
                     module_background=self.config.get_color('module_background'),
                     module_foreground=self.config.get_color('module_foreground'),
-                    program_background=self.config.get_color('program_background'),
-                    program_foreground=self.config.get_color('program_foreground'),
+                    program_background=self.config.get_color('menu_background'),
+                    program_foreground=self.config.get_color('menu_foreground'),
                     refresh_callback=self._load_message_data,
                     parent=self
                 )
@@ -9068,9 +9068,12 @@ window.commstatBouncePin = function(srid) {
         from qrz_lookup import StatRepDetailDialog
         colors = {key: self.config.get_color(key) for key in (
             'module_background', 'module_foreground', 'title_bar_background', 'title_bar_foreground',
-            'data_background', 'program_background', 'program_foreground', 'condition_green',
+            'data_background', 'condition_green',
             'condition_yellow', 'condition_red', 'condition_gray', 'condition_purple', 'condition_magenta',
         )}
+        # The dialog's title strip takes the menu bar colors, like every module.
+        colors['program_background'] = self.config.get_color('menu_background')
+        colors['program_foreground'] = self.config.get_color('menu_foreground')
         dlg = StatRepDetailDialog(
             record_id, callsign, self._internet_available,
             commsrvr_url=_COMMSRVR,
@@ -9125,7 +9128,8 @@ window.commstatBouncePin = function(srid) {
 
     @_guard_slot
     def _on_message_click(self, item: QTableWidgetItem) -> None:
-        """From callsign (col 3) opens detail view; all other cells copy their text."""
+        """From callsign (col 3) opens detail view (RFI Watcher Reports for a
+        Watcher Report row); all other cells copy their text."""
         _FROM_COL = 3
         row = item.row()
 
@@ -9138,6 +9142,14 @@ window.commstatBouncePin = function(srid) {
                 message_text = (message_item.data(QtCore.Qt.UserRole) or message_item.text()) if message_item else ""
                 msg_id = msg_id_item.text().strip() if msg_id_item else ""
                 record_id = callsign_item.data(QtCore.Qt.UserRole)
+                # Watcher Reports (rfi = 4) open in RFI Watcher Reports with that
+                # report selected, instead of the message detail view.
+                if callsign_item.data(QtCore.Qt.UserRole + 1) == RFI_WATCHER_REPORT:
+                    self._on_rfi_watcher_reports()
+                    win = getattr(self, "_rfi_watcher_reports_window", None)
+                    if win is not None:
+                        win.select_report(record_id)
+                    return
                 from qrz_lookup import MessageDetailDialog
                 dlg = MessageDetailDialog(
                     record_id, callsign, message_text, self._internet_available,
@@ -9145,8 +9157,8 @@ window.commstatBouncePin = function(srid) {
                     module_background=self.config.get_color('module_background'),
                     module_foreground=self.config.get_color('module_foreground'),
                     data_background=self.config.get_color('data_background'),
-                    program_background=self.config.get_color('program_background'),
-                    program_foreground=self.config.get_color('program_foreground'),
+                    program_background=self.config.get_color('menu_background'),
+                    program_foreground=self.config.get_color('menu_foreground'),
                     msg_id=msg_id,
                     tcp_pool=self.tcp_pool,
                     connector_manager=self.connector_manager,
@@ -9316,8 +9328,8 @@ window.commstatBouncePin = function(srid) {
         instead of being stuck on the DEFAULT_COLORS baked in at import."""
         return {
             'panel_bg': self.config.get_color('module_background'),
-            'prog_bg': self.config.get_color('program_background'),
-            'prog_fg': self.config.get_color('program_foreground'),
+            'prog_bg': self.config.get_color('menu_background'),
+            'prog_fg': self.config.get_color('menu_foreground'),
         }
 
     def _on_help(self) -> None:
@@ -9360,8 +9372,8 @@ window.commstatBouncePin = function(srid) {
         dlg = QRZLookupDialogCls(
             module_background=self.config.get_color('module_background'),
             module_foreground=self.config.get_color('module_foreground'),
-            program_background=self.config.get_color('program_background'),
-            program_foreground=self.config.get_color('program_foreground'),
+            program_background=self.config.get_color('menu_background'),
+            program_foreground=self.config.get_color('menu_foreground'),
             refresh_callback=self._load_message_data,
             parent=self,
             title=title,
@@ -10127,8 +10139,8 @@ window.commstatBouncePin = function(srid) {
         dlg = QRZLookupDialog(
             module_background=self.config.get_color('module_background'),
             module_foreground=self.config.get_color('module_foreground'),
-            program_background=self.config.get_color('program_background'),
-            program_foreground=self.config.get_color('program_foreground'),
+            program_background=self.config.get_color('menu_background'),
+            program_foreground=self.config.get_color('menu_foreground'),
             refresh_callback=self._load_message_data,
             parent=self
         )
@@ -10462,6 +10474,7 @@ window.commstatBouncePin = function(srid) {
             cs_item = table.item(row_num, 3)
             if cs_item:
                 cs_item.setData(QtCore.Qt.UserRole, row_data[10])
+                cs_item.setData(QtCore.Qt.UserRole + 1, rfi_value)
 
     def _get_normalization_settings(self) -> Tuple[bool, Optional[Dict[str, str]]]:
         """Get text normalization flag and abbreviations dict.
@@ -10558,8 +10571,8 @@ window.commstatBouncePin = function(srid) {
             refresh_callback=self._load_message_data,
             panel_bg=self.config.get_color('module_background'),
             panel_fg=self.config.get_color('module_foreground'),
-            prog_bg=self.config.get_color('program_background'),
-            prog_fg=self.config.get_color('program_foreground'),
+            prog_bg=self.config.get_color('menu_background'),
+            prog_fg=self.config.get_color('menu_foreground'),
             data_bg=self.config.get_color('data_background'),
             data_fg=self.config.get_color('data_foreground'),
             parent=self,
@@ -10587,8 +10600,8 @@ window.commstatBouncePin = function(srid) {
         win = Cls(
             panel_bg=self.config.get_color('module_background'),
             panel_fg=self.config.get_color('module_foreground'),
-            prog_bg=self.config.get_color('program_background'),
-            prog_fg=self.config.get_color('program_foreground'),
+            prog_bg=self.config.get_color('menu_background'),
+            prog_fg=self.config.get_color('menu_foreground'),
             data_bg=self.config.get_color('data_background'),
             data_fg=self.config.get_color('data_foreground'),
             title_bg=self.config.get_color('title_bar_background'),
@@ -12258,7 +12271,7 @@ window.commstatBouncePin = function(srid) {
         layout.setSpacing(10)
 
         layout.addWidget(make_title_strip(
-            title, self.config.get_color('program_background'), self.config.get_color('program_foreground')
+            title, self.config.get_color('menu_background'), self.config.get_color('menu_foreground')
         ))
 
         # Image label (shows loading text, then image or error)

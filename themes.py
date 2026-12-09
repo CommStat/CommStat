@@ -31,7 +31,7 @@ from constants import (
 )
 from ui_helpers import (
     apply_standard_dialog_chrome, confirm, connect_single, make_button,
-    make_title_strip, prompt_text, show_help_dialog,
+    make_combobox, make_title_strip, prompt_text, show_help_dialog,
 )
 
 _PANEL_BG = DEFAULT_COLORS.get("module_background", "#E4E4E4")
@@ -56,17 +56,54 @@ the preview updates as you go. Click <b>Save Changes</b> when you are done.</p>
 <p>CommStat warns you if text would be hard to read against its background.
 You can fix the colors or save anyway.</p>
 
+<h3 style="color:#555555;">What Is a Module?</h3>
+<p>A module is any window that opens on top of the main program, whether you
+open it from the menu (Status Report, Group Message, User Settings and so on)
+or it pops up on its own, like an alert or a notice. The <b>Module</b> colors
+set the background and text of all of these windows.</p>
+
 <h3 style="color:#555555;">Sharing Themes</h3>
 <p><b>Export</b> saves the selected theme as a file you can send to another
 operator. <b>Import</b> loads a theme file someone sent you. A theme file
 holds colors only.</p>
 
+<h3 style="color:#555555;">Status Colors</h3>
+<p>The status colors (green, yellow, red, gray) mean the same thing in every
+theme. <b>Status colors</b> sets how bright they are: <b>Bright</b>,
+<b>Medium</b> or <b>Dark</b>. The darker choices are easier on the eyes in a
+dark theme. Status is also shown in words, never by color alone.</p>
+
 <h3 style="color:#555555;">Colors That Never Change</h3>
-<p>The status colors (green, yellow, red, gray) and the action buttons
-(Save, Delete, Close and so on) are the same in every theme, so they always
-mean the same thing. Status is also shown in words, never by color alone.</p>
+<p>The action buttons (Save, Delete, Close and so on) are the same in every
+theme, so they always mean the same thing.</p>
 </div>
 """
+
+
+# Color editor rows: (section, element, background role, text role,
+# sample background, sample text, sample border). A horizontal line is drawn
+# above each section. A role of "" leaves that cell empty; a sample border
+# of "" draws the usual neutral outline.
+_ROWS = [
+    (1, "Main Program",       "program_background",   "program_foreground",   "program_background",   "program_foreground",   ""),
+    (1, "Menu Bar",           "menu_background",      "menu_foreground",      "menu_background",      "menu_foreground",      ""),
+    (1, "Menu Dropdown",      "dropdown_background",  "dropdown_foreground",  "dropdown_background",  "dropdown_foreground",  ""),
+    (1, "News Ticker",        "newsfeed_background",  "newsfeed_foreground",  "newsfeed_background",  "newsfeed_foreground",  ""),
+    (1, "Clock",              "time_background",      "time_foreground",      "time_background",      "time_foreground",      ""),
+    (1, "Table Header",       "title_bar_background", "title_bar_foreground", "title_bar_background", "title_bar_foreground", ""),
+    (1, "Table Rows",         "data_background",      "data_foreground",      "data_background",      "data_foreground",      ""),
+    (1, "Table Grid Lines",   "grid_line",            "",                     "data_background",      "data_foreground",      "grid_line"),
+    (1, "Hyperlinks",         "",                     "link_foreground",      "data_background",      "link_foreground",      ""),
+    (1, "Selected Row",       "selection_background", "selection_foreground", "selection_background", "selection_foreground", ""),
+    (1, "Live Feed",          "feed_background",      "feed_foreground",      "feed_background",      "feed_foreground",      ""),
+    (2, "Module",           "module_background",    "module_foreground",    "module_background",    "module_foreground",    ""),
+    (2, "Input Box",          "input_background",     "input_foreground",     "input_background",     "input_foreground",     ""),
+    (2, "Disabled Input Box", "disabled_background",  "disabled_foreground",  "disabled_background",  "disabled_foreground",  ""),
+    (2, "Input Box Border",   "input_border",         "",                     "input_background",     "input_foreground",     "input_border"),
+    (2, "Note Labels",        "",                     "note_foreground",      "module_background",    "note_foreground",      ""),
+    (2, "Secondary Text",     "",                     "muted_foreground",     "module_background",    "muted_foreground",     ""),
+    (2, "Tooltips",           "tooltip_background",   "tooltip_foreground",   "tooltip_background",   "tooltip_foreground",   ""),
+]
 
 
 def _text_on(color: str) -> str:
@@ -129,16 +166,12 @@ class _Preview(QFrame):
         grid.addWidget(self._disabled, 1, 1)
         chips = QHBoxLayout()
         chips.setSpacing(4)
+        self._chips = []                        # (label, status color key); drawn in set_colors
         for text, key in (("Green", "condition_green"), ("Yellow", "condition_yellow"),
                           ("Red", "condition_red"), ("Unknown", "condition_gray")):
             chip = QLabel(text)
-            color = DEFAULT_COLORS[key]
             chip.setAlignment(Qt.AlignCenter)
-            chip.setStyleSheet(
-                f"QLabel {{ background-color:{color}; color:{_text_on(color)};"
-                f" font-family:{FONT_ROBOTO_STACK}; font-size:13px; font-weight:bold;"
-                f" padding:3px 8px; border-radius:3px; }}"
-            )
+            self._chips.append((chip, key))
             chips.addWidget(chip)
         grid.addLayout(chips, 1, 2)
         grid.setColumnStretch(0, 1)
@@ -151,10 +184,18 @@ class _Preview(QFrame):
         self._rows[1].setText("Dec-06 18:43 &nbsp;&nbsp; <u>K4THR</u> &nbsp;&nbsp; Selected row")
         self._rows[2].setText(f"Dec-06 18:38 &nbsp;&nbsp; <span style='color:{link};'><u>KG4AQH</u></span> &nbsp;&nbsp; Table text")
         self._panel_text.setText(
-            "Dialog text &nbsp;&nbsp; "
+            "Module text &nbsp;&nbsp; "
             f"<b><span style='color:{c['note_foreground']};'>Note:</span></b> &nbsp;&nbsp; "
             f"<span style='color:{c['muted_foreground']};'>Secondary text</span>"
         )
+        status = theme.status_colors(c.get(theme.STATUS_LEVEL_KEY))
+        for chip, key in self._chips:
+            color = status[key]
+            chip.setStyleSheet(
+                f"QLabel {{ background-color:{color}; color:{_text_on(color)};"
+                f" font-family:{FONT_ROBOTO_STACK}; font-size:13px; font-weight:bold;"
+                f" padding:3px 8px; border-radius:3px; }}"
+            )
         base = f"font-family:{FONT_ROBOTO_STACK}; font-size:13px;"
         row = f"padding:4px 8px; border:1px solid {c['grid_line']}; border-top:none;"
         self.setStyleSheet(
@@ -197,6 +238,8 @@ class ThemesDialog(QDialog):
         self._colors: Dict[str, str] = {}          # full colors shown in the editor
         self._dirty = False
         self._swatches: Dict[str, QPushButton] = {}
+        self._hex_labels: Dict[str, QLabel] = {}
+        self._samples: List[tuple] = []            # (label, bg role, text role, border role)
 
         apply_standard_dialog_chrome(self, "Themes", _WIN_W, _WIN_H)
         self._setup_ui()
@@ -272,14 +315,37 @@ class ThemesDialog(QDialog):
         self.hint_lbl.setWordWrap(True)
         self.hint_lbl.setTextFormat(Qt.RichText)
         self.hint_lbl.setStyleSheet(label_qss)
-        right.addWidget(self.hint_lbl)
+        hint_row = QHBoxLayout()
+        hint_row.setSpacing(8)
+        hint_row.addWidget(self.hint_lbl, 1)
+        status_lbl = QLabel("Status colors:")
+        status_lbl.setStyleSheet(label_qss)
+        hint_row.addWidget(status_lbl)
+        self.status_combo = make_combobox(theme.STATUS_LEVEL_LABELS)
+        self.status_combo.setFixedWidth(110)
+        self.status_combo.setToolTip("How bright the green, yellow, red and gray status colors are")
+        self.status_combo.currentIndexChanged.connect(self._on_status_level)
+        hint_row.addWidget(self.status_combo)
+        right.addLayout(hint_row)
 
+        # The column headings sit above the scroll area so they stay in view.
+        editor = QFrame()
+        editor.setObjectName("themeEditor")
+        editor.setStyleSheet(
+            f"QFrame#themeEditor {{ background-color:{_PANEL_BG}; border:1px solid {COLOR_INPUT_BORDER}; }}"
+        )
+        editor_lay = QVBoxLayout(editor)
+        editor_lay.setContentsMargins(1, 1, 1, 1)
+        editor_lay.setSpacing(0)
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
-        scroll.setStyleSheet(
-            f"QScrollArea {{ background-color:{_PANEL_BG}; border:1px solid {COLOR_INPUT_BORDER}; }}"
-        )
+        scroll.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOn)   # fixed width, so headings line up
+        scroll.setStyleSheet(f"QScrollArea {{ background-color:{_PANEL_BG}; border:none; }}")
+        head = QGridLayout()
+        head.setContentsMargins(10, 8, 10 + scroll.verticalScrollBar().sizeHint().width(), 0)
+        head.setHorizontalSpacing(10)
+        head.setVerticalSpacing(6)
         holder = QWidget()
         holder.setObjectName("themeRoles")
         holder.setStyleSheet(f"QWidget#themeRoles {{ background-color:{_PANEL_BG}; }}" + label_qss)
@@ -287,41 +353,72 @@ class ThemesDialog(QDialog):
         grid.setContentsMargins(10, 8, 10, 8)
         grid.setHorizontalSpacing(10)
         grid.setVerticalSpacing(5)
+        # Columns: element, background hex + box, text hex + box, sample.
+        header_qss = (f"QLabel {{ font-family:{FONT_ROBOTO_STACK}; font-size:13px; font-weight:bold;"
+                      f" color:{_PANEL_FG}; background:transparent; }}")
+        hex_qss = (f"QLabel {{ font-family:{FONT_MONO_STACK}; font-size:13px;"
+                   f" color:{_PANEL_FG}; background:transparent; }}")
+        for col, title in enumerate(("Element", "Background", "Text", "Results")):
+            header = QLabel(title)
+            header.setStyleSheet(header_qss)
+            head.addWidget(header, 0, col)
+
+        def rule() -> QFrame:
+            line = QFrame()
+            line.setFixedHeight(1)
+            line.setStyleSheet(f"QFrame {{ background-color:{COLOR_MUTED_TEXT}; border:none; }}")
+            return line
+
+        head.addWidget(rule(), 1, 0, 1, 4)      # the line above the first section
         grid_row = 0
-        column = 0
-        group_shown = None
-        for key, text, group, _backgrounds in theme.ROLES:
+        group_shown = _ROWS[0][0]
+        for group, element, bg_key, fg_key, s_bg, s_fg, s_border in _ROWS:
             if group != group_shown:
-                if column:
-                    grid_row += 1
-                    column = 0
-                heading = QLabel(group)
-                heading.setStyleSheet(
-                    f"QLabel {{ font-family:{FONT_ROBOTO_STACK}; font-size:13px; font-weight:bold;"
-                    f" color:{COLOR_MUTED_TEXT}; background:transparent; padding-top:4px; }}"
-                )
-                grid.addWidget(heading, grid_row, 0, 1, 4)
-                grid_row += 1
+                grid.setRowMinimumHeight(grid_row, 26)        # an empty row above the line
+                grid.addWidget(rule(), grid_row + 1, 0, 1, 4)
+                grid_row += 2
                 group_shown = group
-            lbl = QLabel(text)
+            lbl = QLabel(element)
             lbl.setStyleSheet(label_qss)
-            swatch = QPushButton()
-            swatch.setFixedSize(96, 26)
-            swatch.setCursor(Qt.PointingHandCursor)
-            swatch.setToolTip(f"Change the {text.lower()} color")
-            swatch.setAccessibleName(text)
-            swatch.clicked.connect(lambda _checked=False, k=key: self._on_pick_color(k))
-            self._swatches[key] = swatch
-            grid.addWidget(lbl, grid_row, column * 2)
-            grid.addWidget(swatch, grid_row, column * 2 + 1)
-            column += 1
-            if column == 2:
-                column = 0
-                grid_row += 1
-        grid.setColumnStretch(0, 1)
-        grid.setColumnStretch(2, 1)
+            grid.addWidget(lbl, grid_row, 0)
+            for key, col in ((bg_key, 1), (fg_key, 2)):
+                if not key:
+                    continue
+                role = theme.ROLE_LABELS[key]
+                hex_lbl = QLabel("")
+                hex_lbl.setStyleSheet(hex_qss)
+                hex_lbl.setTextInteractionFlags(Qt.TextSelectableByMouse)
+                hex_lbl.setCursor(Qt.IBeamCursor)
+                hex_lbl.setToolTip("Select to copy")
+                self._hex_labels[key] = hex_lbl
+                swatch = QPushButton()
+                swatch.setFixedSize(52, 26)
+                swatch.setCursor(Qt.PointingHandCursor)
+                swatch.setToolTip(f"Change the {role.lower()} color")
+                swatch.setAccessibleName(role)
+                swatch.clicked.connect(lambda _checked=False, k=key: self._on_pick_color(k))
+                self._swatches[key] = swatch
+                cell = QHBoxLayout()
+                cell.setContentsMargins(0, 0, 0, 0)
+                cell.setSpacing(8)
+                cell.addWidget(hex_lbl)
+                cell.addWidget(swatch)
+                cell.addStretch()
+                grid.addLayout(cell, grid_row, col)
+            sample = QLabel("CommStat")
+            sample.setFixedSize(130, 26)
+            sample.setAlignment(Qt.AlignCenter)
+            self._samples.append((sample, s_bg, s_fg, s_border))
+            grid.addWidget(sample, grid_row, 3, Qt.AlignLeft)
+            grid_row += 1
+        for col in range(4):                    # four equal columns
+            for layout in (head, grid):
+                layout.setColumnStretch(col, 1)
+                layout.setColumnMinimumWidth(col, 150)
         scroll.setWidget(holder)
-        right.addWidget(scroll, 1)
+        editor_lay.addLayout(head)
+        editor_lay.addWidget(scroll, 1)
+        right.addWidget(editor, 1)
         middle.addLayout(right, 1)
         body.addLayout(middle, 1)
 
@@ -393,14 +490,26 @@ class ThemesDialog(QDialog):
         by = f"  by {t['author']}" if t['author'] else ""
         self.name_lbl.setText(t['name'] + by + ("  (unsaved changes)" if self._dirty else ""))
         self.preview.set_colors(self._colors)
+        self.status_combo.blockSignals(True)
+        self.status_combo.setCurrentIndex(
+            max(0, self.status_combo.findData(self._colors.get(theme.STATUS_LEVEL_KEY))))
+        self.status_combo.blockSignals(False)
+        self.status_combo.setEnabled(editable)
         for key, swatch in self._swatches.items():
             color = self._colors[key]
             swatch.setEnabled(editable)
-            swatch.setText(color)
             swatch.setStyleSheet(
-                f"QPushButton {{ background-color:{color}; color:{_text_on(color)};"
-                f" border:1px solid {COLOR_INPUT_BORDER}; border-radius:3px;"
-                f" font-family:{FONT_MONO_STACK}; font-size:13px; }}"
+                f"QPushButton {{ background-color:{color};"
+                f" border:1px solid {COLOR_INPUT_BORDER}; border-radius:3px; }}"
+            )
+            self._hex_labels[key].setText(color.upper())
+        for sample, s_bg, s_fg, s_border in self._samples:
+            border = (f"2px solid {self._colors[s_border]}" if s_border
+                      else f"1px solid {COLOR_INPUT_BORDER}")
+            sample.setStyleSheet(
+                f"QLabel {{ background-color:{self._colors[s_bg]}; color:{self._colors[s_fg]};"
+                f" border:{border}; border-radius:3px;"
+                f" font-family:{FONT_ROBOTO_STACK}; font-size:13px; font-weight:bold; }}"
             )
         if editable:
             self.hint_lbl.setText("Click a color box to change it. The preview updates as you go.")
@@ -503,6 +612,16 @@ class ThemesDialog(QDialog):
         if color == self._colors[key].upper():
             return
         self._colors[key] = color
+        self._dirty = True
+        self._refresh()
+
+    def _on_status_level(self, _index: int) -> None:
+        if self._current is None or self._current['is_builtin']:
+            return
+        level = self.status_combo.currentData()
+        if level == self._colors.get(theme.STATUS_LEVEL_KEY):
+            return
+        self._colors[theme.STATUS_LEVEL_KEY] = level
         self._dirty = True
         self._refresh()
 

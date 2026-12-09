@@ -1560,8 +1560,8 @@ class RFIWatchFloorWindow(QDialog):
         self.refresh_callback = refresh_callback
         self.panel_bg = panel_bg or DEFAULT_COLORS.get("module_background", "#E4E4E4")
         self.panel_fg = panel_fg or DEFAULT_COLORS.get("module_foreground", "#242424")
-        self.prog_bg = prog_bg or DEFAULT_COLORS.get("program_background", "#A52A2A")
-        self.prog_fg = prog_fg or DEFAULT_COLORS.get("program_foreground", "#FFFFFF")
+        self.prog_bg = prog_bg or DEFAULT_COLORS.get("menu_background", "#A52A2A")
+        self.prog_fg = prog_fg or DEFAULT_COLORS.get("menu_foreground", "#FFFFFF")
         self.data_bg = data_bg or DEFAULT_COLORS.get("data_background", "#F5EDD7")
         self.data_fg = data_fg or DEFAULT_COLORS.get("data_foreground", "#000000")
 

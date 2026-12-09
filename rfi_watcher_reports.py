@@ -24,17 +24,18 @@ from pathlib import Path
 from PyQt5 import QtGui
 from PyQt5.QtCore import Qt, QDate, QTimer, QUrl
 from PyQt5.QtWidgets import (
-    QApplication, QCalendarWidget, QDialog, QFrame, QHBoxLayout, QHeaderView, QLabel, QSplitter,
+    QApplication, QCalendarWidget, QDialog, QHBoxLayout, QHeaderView, QLabel, QSplitter,
     QTableWidget, QTableWidgetItem, QTextBrowser, QVBoxLayout, QAbstractItemView,
 )
 
 from constants import COLOR_MUTED_TEXT, COLOR_DISABLED_TEXT, COLOR_GRID_LINE, COLOR_SELECTION_BG, COLOR_SELECTION_FG
-from constants import COLOR_INPUT_BG
+from constants import COLOR_INPUT_BG, COLOR_LINK
 from constants import (
     DATABASE_FILE, DEFAULT_COLORS, FONT_MONO, FONT_ROBOTO, FONT_ROBOTO_STACK,
     COLOR_BTN_BLUE, COLOR_BTN_GREEN, COLOR_BTN_GRAY, COLOR_BTN_HELP, COLOR_BTN_CLOSE,
     COLOR_INPUT_TEXT, COLOR_INPUT_BORDER, RFI_WATCHER_REPORT,
 )
+from text_utils import base_callsign
 from ui_helpers import (
     make_button, make_title_strip, apply_standard_dialog_chrome, show_error,
     show_help_dialog, show_info, open_external_url,
@@ -42,12 +43,11 @@ from ui_helpers import (
 
 AUTO_REFRESH_MS = 30000
 DATETIME_DISPLAY_FMT = "%b-%d  %H:%M"
-_SECTION_NAME = "wfSection"
-_SECTION_BORDER = "#a0a0a0"
 _DETAIL_HEADER_FG = COLOR_MUTED_TEXT
 _WIN_W, _WIN_H = 980, 700
 
 COLUMNS = ["Date Time", "From", "Target", "GID", "Message"]
+_FROM_COL = 1
 COLUMN_WIDTHS = [130, 95, 95, 70]
 
 _HELP_HTML = """
@@ -82,6 +82,17 @@ def read_reports(path: str):
     return [dict(r) for r in rows]
 
 
+def read_qrz_callsigns(path: str) -> set:
+    """Callsigns in the local QRZ cache (shown bold, as in CommStat's tables)."""
+    conn = _connect_ro(path)
+    try:
+        return {(r[0] or "").upper() for r in conn.execute("SELECT callsign FROM qrz")}
+    except sqlite3.Error:
+        return set()
+    finally:
+        conn.close()
+
+
 def read_report_signature(path: str):
     """(row count, highest id) of the Watcher Report rows (rfi = 4). Changes
     when a report arrives or is deleted; cheap enough to check every 30 s."""
@@ -95,6 +106,9 @@ def read_report_signature(path: str):
     finally:
         conn.close()
 
+
+# Print button on the browser page: the app's green, darker on hover (as make_button does).
+_PRINT_BTN_HOVER = QtGui.QColor(COLOR_BTN_GREEN).darker(125).name()
 
 # One file, overwritten on each Print, so printing never piles up temp files.
 PRINT_FILE = os.path.join(tempfile.gettempdir(), "rfi_watcher_report.html")
@@ -148,7 +162,7 @@ def _paragraph_html(text: str) -> str:
 
 
 def report_html(message: str, from_cs: str, target: str, when: str, gid: str,
-                heading: bool = True, bg: str = "#F5EDD7") -> str:
+                heading: bool = True) -> str:
     """Turn a stored report reply into a short formatted report."""
     text = format_message(message or "")
     rfi_id = ""
@@ -233,13 +247,13 @@ def report_html(message: str, from_cs: str, target: str, when: str, gid: str,
         + '</tr></table>'
     )
     title = (
-        f'<div style="font-size:28px; font-weight:bold; color:#9b2335; margin:0; background:{bg};">'
+        '<div style="font-size:28px; font-weight:bold; color:#9b2335; margin:0;">'
         'RFI Watcher Report</div>'
-        f'<div style="color:#666666; margin:4px 0 8px; background:{bg};">{html.escape(when or "")}</div>'
+        f'<div style="color:#666666; margin:4px 0 8px;">{html.escape(when or "")}</div>'
     ) if heading else ""
     return (
         f'<div style="font-family:Roboto, \'Segoe UI\', Helvetica, Arial, sans-serif;'
-        f' font-size:15px; color:#1a1a1a; background:{bg};">'
+        f' font-size:15px; color:#1a1a1a;">'
         + title
         + _h2("Report Details")
         + details
@@ -251,7 +265,7 @@ def report_html(message: str, from_cs: str, target: str, when: str, gid: str,
 
 def print_page(message: str, from_cs: str, target: str, when: str, gid: str) -> str:
     """A full HTML document for the browser, laid out like a CommStat StatRep."""
-    inner = report_html(message, from_cs, target, when, gid, heading=True, bg="#ffffff")
+    inner = report_html(message, from_cs, target, when, gid, heading=True)
     safe_gid = html.escape(str(gid or ""))
     return f"""<!DOCTYPE html>
 <html lang="en">
@@ -261,8 +275,10 @@ def print_page(message: str, from_cs: str, target: str, when: str, gid: str) -> 
 <style>
   body {{ margin: 0; background: #ececec; color: #1a1a1a; }}
   .toolbar {{ max-width: 820px; margin: 16px auto 0; text-align: right; }}
-  .toolbar button {{ font-family: Roboto, "Segoe UI", sans-serif; font-size: 14px;
-    background: #2e7d32; color: #fff; border: 0; border-radius: 4px; padding: 8px 16px; cursor: pointer; }}
+  .toolbar button {{ font-family: Roboto, "Segoe UI", Helvetica, Arial, sans-serif; font-size: 17px;
+    font-weight: bold; background: {COLOR_BTN_GREEN}; color: #fff; border: 0; border-radius: 4px;
+    padding: 9px 26px; cursor: pointer; }}
+  .toolbar button:hover {{ background: {_PRINT_BTN_HOVER}; }}
   .page {{ max-width: 820px; margin: 12px auto 36px; background: #fff;
     padding: 36px 48px 48px; box-shadow: 0 1px 4px rgba(0,0,0,.12); }}
   a {{ color: #1565C0; }}
@@ -370,6 +386,7 @@ def apply_grid(table: QTableWidget, data_bg: str, data_fg: str, title_bg: str, t
             font-weight: bold;
             font-size: 13px;
             padding: 4px;
+            border: 1px solid {title_bg};
         }}
     """)
     table.horizontalHeader().setFixedHeight(30)
@@ -386,10 +403,11 @@ class WatcherReportsWindow(QDialog):
         # A standalone top-level window (not owned by CommStat's main window),
         # so it can sit behind other windows. CommStat closes it on exit.
         super().__init__(None)
+        self._main_window = parent
         self.panel_bg = panel_bg or DEFAULT_COLORS.get("module_background", "#E4E4E4")
         self.panel_fg = panel_fg or DEFAULT_COLORS.get("module_foreground", "#242424")
-        self.prog_bg = prog_bg or DEFAULT_COLORS.get("program_background", "#A52A2A")
-        self.prog_fg = prog_fg or DEFAULT_COLORS.get("program_foreground", "#FFFFFF")
+        self.prog_bg = prog_bg or DEFAULT_COLORS.get("menu_background", "#A52A2A")
+        self.prog_fg = prog_fg or DEFAULT_COLORS.get("menu_foreground", "#FFFFFF")
         self.data_bg = data_bg or DEFAULT_COLORS.get("data_background", "#F5EDD7")
         self.data_fg = data_fg or DEFAULT_COLORS.get("data_foreground", "#000000")
         self.title_bg = title_bg or DEFAULT_COLORS.get("title_bar_background", "#F07800")
@@ -398,8 +416,8 @@ class WatcherReportsWindow(QDialog):
         self._rows = []
         self._entry_by_row = {}
         self._signature = None
-        # Message times are UTC, so "yesterday" is too.
-        self._date_from = (datetime.now(timezone.utc) - timedelta(days=1)).strftime("%Y-%m-%d")
+        # Start 10 days back. Message times are UTC, so the date is too.
+        self._date_from = (datetime.now(timezone.utc) - timedelta(days=10)).strftime("%Y-%m-%d")
         self._date_to = ""
 
         apply_standard_dialog_chrome(self, WINDOW_TITLE)
@@ -412,7 +430,6 @@ class WatcherReportsWindow(QDialog):
             f"QLabel {{ color:{self.panel_fg}; font-family:{FONT_ROBOTO_STACK}; font-size:13px; }}"
             f"QSplitter::handle {{ background-color:{self.panel_bg}; }}"
             f"QSplitter::handle:hover {{ background-color:#999999; }}"
-            f"QFrame#{_SECTION_NAME} {{ border:1px solid {_SECTION_BORDER}; border-radius:6px; }}"
         )
         self._setup_ui()
         self.reload()
@@ -442,21 +459,12 @@ class WatcherReportsWindow(QDialog):
         self._poll.stop()
         super().closeEvent(event)
 
-    def _section(self):
-        frame = QFrame()
-        frame.setObjectName(_SECTION_NAME)
-        lay = QVBoxLayout(frame)
-        lay.setContentsMargins(8, 8, 8, 8)
-        lay.setSpacing(6)
-        return frame, lay
-
     def _setup_ui(self) -> None:
         body = QVBoxLayout(self)
         body.setContentsMargins(15, 15, 15, 10)
         body.setSpacing(10)
         body.addWidget(make_title_strip("RFI Watcher Reports", self.prog_bg, self.prog_fg))
 
-        list_box, list_lay = self._section()
         self.table = QTableWidget(0, len(COLUMNS))
         self.table.setHorizontalHeaderLabels(COLUMNS)
         self.table.verticalHeader().setVisible(False)
@@ -471,9 +479,8 @@ class WatcherReportsWindow(QDialog):
             self.table.setColumnWidth(col, width)
         header.setSectionResizeMode(len(COLUMNS) - 1, QHeaderView.Stretch)
         self.table.itemSelectionChanged.connect(self._on_select)
-        list_lay.addWidget(self.table, 1)
+        self.table.cellClicked.connect(self._on_cell_clicked)
 
-        detail_box, detail_lay = self._section()
         self.detail = QTextBrowser()
         self.detail.setReadOnly(True)
         self.detail.setOpenLinks(False)
@@ -486,13 +493,12 @@ class WatcherReportsWindow(QDialog):
             f" border:1px solid {COLOR_INPUT_BORDER}; border-radius:4px; padding:6px;"
             f" font-family:{FONT_ROBOTO_STACK}; font-size:15px; }}"
         )
-        detail_lay.addWidget(self.detail, 1)
 
         splitter = QSplitter(Qt.Vertical)
         splitter.setChildrenCollapsible(False)
         splitter.setHandleWidth(8)
-        splitter.addWidget(list_box)
-        splitter.addWidget(detail_box)
+        splitter.addWidget(self.table)
+        splitter.addWidget(self.detail)
         splitter.setStretchFactor(0, 3)
         splitter.setStretchFactor(1, 2)
         body.addWidget(splitter, 1)
@@ -538,6 +544,10 @@ class WatcherReportsWindow(QDialog):
         except (sqlite3.Error, OSError) as e:
             show_error(self, f"Could not read the database:\n{self.db_path}\n\n{e}", "RFI Watcher Reports")
             return
+        try:
+            qrz_callsigns = read_qrz_callsigns(self.db_path)
+        except (sqlite3.Error, OSError):
+            qrz_callsigns = set()
         roboto = QtGui.QFont(FONT_ROBOTO)
         roboto.setPixelSize(13)
         mono = QtGui.QFont(FONT_MONO)
@@ -563,6 +573,17 @@ class WatcherReportsWindow(QDialog):
             for col, value in enumerate(values):
                 item = QTableWidgetItem(value)
                 item.setFont(mono if col == len(COLUMNS) - 1 else roboto)
+                if col == _FROM_COL and value:
+                    # Clickable: opens QRZ Lookup, where a message can be sent.
+                    link = QtGui.QFont(roboto)
+                    link.setUnderline(True)
+                    if base_callsign(value) in qrz_callsigns:
+                        link.setBold(True)
+                        item.setToolTip("Exists in QRZ local cache")
+                    else:
+                        item.setToolTip("Open QRZ Lookup / send a message")
+                    item.setFont(link)
+                    item.setForeground(QtGui.QColor(COLOR_LINK))
                 if col == 3:
                     item.setTextAlignment(Qt.AlignCenter)
                 self.table.setItem(row, col, item)
@@ -576,6 +597,62 @@ class WatcherReportsWindow(QDialog):
         else:
             self.table.clearSelection()
             self.detail.clear()
+
+    def select_report(self, record_id) -> bool:
+        """Select the report with this messages.id (a callsign click in the
+        main Messages grid). Widens the date range if the report is outside it."""
+        def find():
+            return next((r for r, e in self._entry_by_row.items() if e["id"] == record_id), None)
+
+        self.reload()
+        row = find()
+        if row is None:
+            try:
+                rec = next((r for r in read_reports(self.db_path) if r["id"] == record_id), None)
+            except (sqlite3.Error, OSError):
+                rec = None
+            if rec is None:
+                return False
+            day = (rec.get("datetime") or "")[:10]
+            if self._date_from and day < self._date_from:
+                self._date_from = day
+                self.from_btn.setText(day or "From Date")
+            if self._date_to and day > self._date_to:
+                self._date_to = ""
+                self.to_btn.setText("To Date")
+            self.reload()
+            row = find()
+            if row is None:
+                return False
+        self.table.selectRow(row)
+        self.table.scrollToItem(self.table.item(row, 0), QAbstractItemView.PositionAtCenter)
+        self._on_select()
+        return True
+
+    def _on_cell_clicked(self, row: int, col: int) -> None:
+        """A From callsign opens QRZ Lookup with that callsign filled in — the
+        same module CommStat opens from its Contacts table — to send a message."""
+        if col != _FROM_COL:
+            return
+        item = self.table.item(row, col)
+        callsign = item.text().strip().upper() if item else ""
+        if not callsign:
+            return
+        from qrz_lookup import QRZLookupDialog
+        dlg = QRZLookupDialog(
+            module_background=self.panel_bg,
+            module_foreground=self.panel_fg,
+            program_background=self.prog_bg,
+            program_foreground=self.prog_fg,
+            refresh_callback=getattr(self._main_window, "_load_message_data", None),
+            parent=self,
+        )
+        dlg.cs_edit.setText(callsign)
+        dlg._search()
+        dlg.msg_edit.setFocus()
+        dlg.exec_()
+        dlg.deleteLater()
+        self.reload()       # a lookup may have added the callsign to the QRZ cache (bold)
 
     def _print_report(self) -> None:
         rec = self._selected()

@@ -42,6 +42,8 @@ ROLES: List[Tuple[str, str, str, Tuple[str, ...]]] = [
     ("program_foreground",   "Window text",              "Main window", ("program_background",)),
     ("menu_background",      "Menu bar background",      "Main window", ()),
     ("menu_foreground",      "Menu bar text",            "Main window", ("menu_background",)),
+    ("dropdown_background",  "Menu dropdown background", "Main window", ()),
+    ("dropdown_foreground",  "Menu dropdown text",       "Main window", ("dropdown_background",)),
     ("title_bar_background", "Table header background",  "Main window", ()),
     ("title_bar_foreground", "Table header text",        "Main window", ("title_bar_background",)),
     ("newsfeed_background",  "News ticker background",   "Main window", ()),
@@ -56,8 +58,8 @@ ROLES: List[Tuple[str, str, str, Tuple[str, ...]]] = [
     ("link_foreground",      "Links and callsigns",      "Tables", ("data_background",)),
     ("selection_background", "Selected row background",  "Tables", ()),
     ("selection_foreground", "Selected row text",        "Tables", ("selection_background",)),
-    ("module_background",    "Dialog background",        "Dialogs", ()),
-    ("module_foreground",    "Dialog text",              "Dialogs", ("module_background",)),
+    ("module_background",    "Module background",        "Dialogs", ()),
+    ("module_foreground",    "Module text",              "Dialogs", ("module_background",)),
     ("note_foreground",      "Note labels",              "Dialogs", ("module_background",)),
     ("muted_foreground",     "Secondary text",           "Dialogs", ("module_background", "input_background")),
     ("input_background",     "Input background",         "Inputs", ()),
@@ -70,6 +72,28 @@ ROLES: List[Tuple[str, str, str, Tuple[str, ...]]] = [
 ]
 ROLE_KEYS = [r[0] for r in ROLES]
 ROLE_LABELS = {r[0]: r[1] for r in ROLES}
+
+# Roles added after themes already existed. A theme that does not have one
+# uses its own color for the role it was split from, so it looks as it did.
+ROLE_FALLBACKS = {
+    "dropdown_background": "module_background",
+    "dropdown_foreground": "module_foreground",
+}
+
+# Status colors (green / yellow / red / gray). They mean the same thing in
+# every theme; a theme only picks how bright they are. The level is stored in
+# the theme's colors as {"status_level": "medium"}; no entry means "bright",
+# which is the Classic condition_* values in constants.py.
+STATUS_LEVEL_KEY = "status_level"
+STATUS_KEYS = ("condition_green", "condition_yellow", "condition_red", "condition_gray")
+STATUS_LEVELS: Dict[str, Dict[str, str]] = {
+    "bright": {},
+    "medium": {"condition_green": "#1C8A1C", "condition_yellow": "#D9B44A",
+               "condition_red": "#A81C1C", "condition_gray": "#5A6268"},
+    "dark":   {"condition_green": "#176B17", "condition_yellow": "#B08D2E",
+               "condition_red": "#861818", "condition_gray": "#484E53"},
+}
+STATUS_LEVEL_LABELS = [("Bright", "bright"), ("Medium", "medium"), ("Dark", "dark")]
 
 MIN_TEXT_CONTRAST = 4.5
 
@@ -135,14 +159,35 @@ def validate(colors) -> Dict[str, str]:
     Unknown roles and bad values are dropped, never raised on."""
     if not isinstance(colors, dict):
         return {}
-    return {k: v.upper() for k, v in colors.items() if k in ROLE_LABELS and is_hex(v)}
+    out = {k: v.upper() for k, v in colors.items() if k in ROLE_LABELS and is_hex(v)}
+    level = colors.get(STATUS_LEVEL_KEY)
+    if isinstance(level, str) and level.lower() in STATUS_LEVELS:
+        out[STATUS_LEVEL_KEY] = level.lower()
+    return out
+
+
+def status_colors(level) -> Dict[str, str]:
+    """The four status colors at *level* (an unknown level means bright)."""
+    out = {k: CLASSIC[k] for k in STATUS_KEYS if k in CLASSIC}
+    out.update(STATUS_LEVELS.get(level, {}))
+    return out
+
+
+def with_fallbacks(colors: Dict[str, str]) -> Dict[str, str]:
+    """*colors* plus any ROLE_FALLBACKS role it lacks but has the source for."""
+    out = dict(colors)
+    for key, source in ROLE_FALLBACKS.items():
+        if key not in out and source in out:
+            out[key] = out[source]
+    return out
 
 
 def resolved(colors) -> Dict[str, str]:
     """A complete set of themeable colors: Classic with this theme's valid
-    colors laid over it."""
+    colors laid over it. Also carries the theme's status_level."""
     full = {k: CLASSIC[k] for k in ROLE_KEYS if k in CLASSIC}
-    full.update(validate(colors))
+    full[STATUS_LEVEL_KEY] = "bright"
+    full.update(with_fallbacks(validate(colors)))
     return full
 
 
@@ -254,7 +299,10 @@ def apply_saved(constants_globals: dict) -> None:
         if theme is None:
             return
         name, colors = theme
+        colors = with_fallbacks(colors)
+        level = colors.pop(STATUS_LEVEL_KEY, "bright")
         default_colors.update(colors)
+        default_colors.update(status_colors(level))
         ACTIVE_UUID, ACTIVE_NAME = selected, name or "Theme"
     except Exception as e:     # a theme must never stop CommStat from starting
         default_colors.clear()

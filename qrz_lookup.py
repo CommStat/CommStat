@@ -63,8 +63,8 @@ from ui_helpers import (
 _COMMSRVR_URL  = COMMSRVR_URL
 _DATAFEED_URL  = DATAFEED_URL
 
-_PROG_BG    = DEFAULT_COLORS.get("program_background", "#000000")
-_PROG_FG    = DEFAULT_COLORS.get("program_foreground", "#FFFFFF")
+_PROG_BG    = DEFAULT_COLORS.get("menu_background", "#000000")
+_PROG_FG    = DEFAULT_COLORS.get("menu_foreground", "#FFFFFF")
 _PANEL_BG   = DEFAULT_COLORS.get("module_background",  "#DDDDDD")
 _PANEL_FG   = DEFAULT_COLORS.get("module_foreground",  "#000000")
 _DATA_BG    = DEFAULT_COLORS.get("data_background",    "#F8F6F4")

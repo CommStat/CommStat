@@ -30,8 +30,8 @@ from ui_helpers import make_button, connect_single, apply_standard_dialog_chrome
 
 # ── Constants ──────────────────────────────────────────────────────────────────
 
-_PROG_BG  = DEFAULT_COLORS.get("program_background",   "#A52A2A")
-_PROG_FG  = DEFAULT_COLORS.get("program_foreground",   "#FFFFFF")
+_PROG_BG  = DEFAULT_COLORS.get("menu_background",   "#A52A2A")
+_PROG_FG  = DEFAULT_COLORS.get("menu_foreground",   "#FFFFFF")
 _PANEL_BG = DEFAULT_COLORS.get("module_background",    "#DDDDDD")
 _PANEL_FG = DEFAULT_COLORS.get("module_foreground",    "#000000")
 _TITLE_BG = DEFAULT_COLORS.get("title_bar_background", "#F07800")

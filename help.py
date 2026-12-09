@@ -21,8 +21,8 @@ from ui_helpers import (
 )
 
 
-_PROG_BG  = DEFAULT_COLORS.get("program_background", "#000000")
-_PROG_FG  = DEFAULT_COLORS.get("program_foreground", "#FFFFFF")
+_PROG_BG  = DEFAULT_COLORS.get("menu_background", "#000000")
+_PROG_FG  = DEFAULT_COLORS.get("menu_foreground", "#FFFFFF")
 _PANEL_BG = DEFAULT_COLORS.get("module_background",  "#FFFFFF")
 _PANEL_FG = DEFAULT_COLORS.get("module_foreground",  "#000000")
 

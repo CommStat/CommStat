@@ -85,7 +85,8 @@ COLOR_BTN_CLOSE = "#555555"  # Close/dismiss buttons app-wide
 # =============================================================================
 # These are the Classic values. The selected theme (theme.py) replaces the
 # themeable ones at the end of this file, before any other module reads them.
-# The condition_* colors carry meaning and are the same in every theme.
+# The condition_* colors carry meaning in every theme; a theme only picks how
+# bright green/yellow/red/gray are (theme.STATUS_LEVELS). These are "bright".
 
 DEFAULT_COLORS: Dict[str, str] = {
     # Main window
@@ -93,6 +94,8 @@ DEFAULT_COLORS: Dict[str, str] = {
     'program_foreground': '#FFFFFF',
     'menu_background': '#3050CC',          # Blue
     'menu_foreground': '#FFFFFF',
+    'dropdown_background': '#E4E4E4',      # Menu dropdowns
+    'dropdown_foreground': '#242424',
     'title_bar_background': '#F07800',     # Orange
     'title_bar_foreground': '#FFFFFF',
     # News feed marquee
