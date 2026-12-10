@@ -15,7 +15,8 @@ ui_helpers.show_help_dialog; everything below is content.
 from PyQt5 import QtWidgets
 from PyQt5.QtCore import Qt, QUrl
 
-from constants import DEFAULT_COLORS, COLOR_BTN_CLOSE, TELEGRAM_INVITE_URL
+import theme
+from constants import DEFAULT_COLORS, COLOR_BTN_CLOSE, COLOR_LINK, TELEGRAM_INVITE_URL
 from ui_helpers import (
     make_button, make_title_strip, apply_standard_dialog_chrome, show_help_dialog, open_external_url,
 )
@@ -67,8 +68,11 @@ class HelpDialog(QtWidgets.QDialog):
 
         layout.addSpacing(2)
 
+        # The theme's link color (a QLabel link otherwise takes Qt's default
+        # blue), nudged only if it cannot be read on the panel background.
+        link_color = theme.readable_on(COLOR_LINK, self._panel_bg, theme.MIN_TEXT_CONTRAST)
         link = QtWidgets.QLabel(
-            f'<a href="{TELEGRAM_INVITE_URL}">{TELEGRAM_INVITE_URL}</a>'
+            f'<a href="{TELEGRAM_INVITE_URL}" style="color:{link_color};">{TELEGRAM_INVITE_URL}</a>'
         )
         link.setTextInteractionFlags(Qt.TextBrowserInteraction)
         link.linkActivated.connect(

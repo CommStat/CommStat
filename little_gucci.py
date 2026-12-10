@@ -739,6 +739,10 @@ class TileSchemeHandler(QWebEngineUrlSchemeHandler):
 # Clickable Label for Slideshow
 # =============================================================================
 
+# Message table shows only the newest rows until "Show All" is clicked.
+MESSAGE_ROW_LIMIT = 200
+
+
 class ClickableLabel(QtWidgets.QLabel):
     """A QLabel that emits a clicked signal when clicked."""
     clicked = QtCore.pyqtSignal()
@@ -5390,10 +5394,21 @@ class MainWindow(QtWidgets.QMainWindow):
             right_edge = x  # left edge of the FILTER link
             center = left_edge + (right_edge - left_edge) / 2
 
-            cx = center - count_label.width() / 2
+            # Counter and the Show All/Less link (when shown) are centered
+            # as one unit, ~4 spaces apart.
+            link = getattr(self, 'message_show_all_btn', None)
+            show_link = link is not None and not link.isHidden()
+            gap = 16
+            total_w = count_label.width() + (gap + link.width() if show_link else 0)
+
+            cx = max(0, int(center - total_w / 2))
             cy = max(0, (header_h - count_label.height()) // 2)
-            count_label.move(max(0, int(cx)), cy)
+            count_label.move(cx, cy)
             count_label.raise_()
+            if show_link:
+                link.move(cx + count_label.width() + gap,
+                          max(0, (header_h - link.height()) // 2))
+                link.raise_()
 
     def _reposition_statrep_filter_btn(self) -> None:
         """Pin the Filter toggle to the StatRep table's title bar, all the
@@ -7360,6 +7375,19 @@ class MainWindow(QtWidgets.QMainWindow):
         )
         self.message_count_label.adjustSize()
 
+        # "Show All" / "Show Less" link right of the counter - only visible
+        # when there are more than MESSAGE_ROW_LIMIT messages.
+        self._message_show_all = False
+        self._message_total = 0
+        self.message_show_all_btn = ClickableLabel("Show All", self.message_table)
+        self.message_show_all_btn.setStyleSheet(
+            self._message_filter_label_style.format(color=title_fg)
+        )
+        self.message_show_all_btn.setCursor(Qt.PointingHandCursor)
+        self.message_show_all_btn.clicked.connect(self._toggle_message_show_all)
+        self.message_show_all_btn.adjustSize()
+        self.message_show_all_btn.hide()
+
         self.message_table.installEventFilter(self)
         # The vertical scrollbar's own show/hide (as rows load) doesn't fire
         # a table Resize event, so the button's sb_w-dependent x would go
@@ -7750,6 +7778,12 @@ class MainWindow(QtWidgets.QMainWindow):
         if self._hide_internet_statrep:
             data = [row for row in data if row[8] == 1]  # row[8] = source (1 = Radio)
 
+        # Newest MESSAGE_ROW_LIMIT only (data is datetime DESC) unless the
+        # user clicked "Show All"; the counter reports "shown of total".
+        self._message_total = len(data)
+        if not getattr(self, '_message_show_all', False):
+            data = data[:MESSAGE_ROW_LIMIT]
+
         self._populate_table(self.message_table, data)
 
         # _populate_table() rebuilds every row from scratch, but the filter
@@ -7790,10 +7824,25 @@ class MainWindow(QtWidgets.QMainWindow):
             return
         table = self.message_table
         count = sum(1 for row in range(table.rowCount()) if not table.isRowHidden(row))
-        label = "1 Message" if count == 1 else f"{count} Messages"
+        total = getattr(self, '_message_total', count)
+        if count < total:
+            label = f"{count} of {total} Messages"
+        else:
+            label = "1 Message" if count == 1 else f"{count} Messages"
         self.message_count_label.setText(label)
         self.message_count_label.adjustSize()
+        if hasattr(self, 'message_show_all_btn'):
+            link = self.message_show_all_btn
+            link.setText("Show Less" if self._message_show_all else "Show All")
+            link.adjustSize()
+            link.setVisible(total > MESSAGE_ROW_LIMIT)
         self._reposition_message_filter_btn()
+
+    def _toggle_message_show_all(self) -> None:
+        """Switch the message table between the newest MESSAGE_ROW_LIMIT rows
+        and every record."""
+        self._message_show_all = not self._message_show_all
+        self._load_message_data()
 
     def _fetch_earthquake_events(self) -> list:
         """Fetch and cache USGS earthquake GeoJSON. Returns cached data on failure."""
@@ -10336,15 +10385,17 @@ window.commstatBouncePin = function(srid) {
                         table.setItem(row_num, col_num, item)
                         continue
 
-                    # Default SNR-based coloring
+                    # Default SNR-based coloring. Always the bright (Classic)
+                    # colors: a theme's Medium/Dark status level does not apply here.
                     db_value = int(value) if value is not None else 0
                     item.setToolTip(f"   RF SNR {db_value}")
+                    bright = theme.status_colors("bright")
                     if db_value >= -5:
-                        color = QColor(self.config.get_color('condition_green'))
+                        color = QColor(bright['condition_green'])
                     elif db_value >= -16:
-                        color = QColor(self.config.get_color('condition_yellow'))
+                        color = QColor(bright['condition_yellow'])
                     else:
-                        color = QColor(self.config.get_color('condition_red'))
+                        color = QColor(bright['condition_red'])
                     item.setBackground(color)
                 except (ValueError, TypeError):
                     pass

@@ -22,7 +22,8 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from PyQt5 import QtGui
-from PyQt5.QtCore import Qt, QDate, QTimer, QUrl
+from PyQt5.QtCore import Qt, QDate, QMarginsF, QStandardPaths, QTimer, QUrl
+from PyQt5.QtWebEngineWidgets import QWebEngineSettings, QWebEngineView
 from PyQt5.QtWidgets import (
     QApplication, QCalendarWidget, QDialog, QHBoxLayout, QHeaderView, QLabel, QSplitter,
     QTableWidget, QTableWidgetItem, QTextBrowser, QVBoxLayout, QAbstractItemView,
@@ -107,11 +108,68 @@ def read_report_signature(path: str):
         conn.close()
 
 
-# Print button on the browser page: the app's green, darker on hover (as make_button does).
-_PRINT_BTN_HOVER = QtGui.QColor(COLOR_BTN_GREEN).darker(125).name()
+# Printed reports are PDFs in the user's Downloads folder. Each gets its own
+# name (a PDF viewer may still hold the previous one open); they are the
+# user's files, so none is ever deleted here.
+PRINT_PREFIX = "rfi_watcher_report_"
 
-# One file, overwritten on each Print, so printing never piles up temp files.
-PRINT_FILE = os.path.join(tempfile.gettempdir(), "rfi_watcher_report.html")
+
+def _pdf_folder() -> str:
+    """The user's Downloads folder; the temp folder if there is none to write to."""
+    folder = QStandardPaths.writableLocation(QStandardPaths.DownloadLocation)
+    if folder and os.path.isdir(folder) and os.access(folder, os.W_OK):
+        return folder
+    return tempfile.gettempdir()
+
+
+def print_html_as_pdf(owner, page: str, prefix: str, title: str, tag: str = "") -> None:
+    """Render an HTML page to a US Letter PDF in the Downloads folder and open it.
+
+    owner is the dialog printing: it parents the error popups and holds the
+    off-screen web view (owner._print_view) until the PDF is written. prefix
+    starts the file name; tag (e.g. a GID) is added to it. Also used by the
+    RFI Watch Floor's Activity Report.
+    """
+    if getattr(owner, "_print_view", None) is not None:
+        return          # a PDF is already being written
+    folder = _pdf_folder()
+    safe_tag = re.sub(r"[^A-Za-z0-9_-]", "_", tag)
+    ts = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
+    name = f"{prefix}{safe_tag}_{ts}.pdf" if safe_tag else f"{prefix}{ts}.pdf"
+    pdf_path = os.path.join(folder, name)
+
+    view = QWebEngineView()
+    # The report is plain HTML; nothing in it needs scripts, so never run any.
+    view.settings().setAttribute(QWebEngineSettings.JavascriptEnabled, False)
+    owner._print_view = view
+
+    def finish() -> None:
+        owner._print_view = None
+        view.deleteLater()
+
+    def on_load_finished(ok: bool) -> None:
+        if not ok:
+            finish()
+            show_error(owner, "Could not build the report for printing.", title)
+            return
+        # US Letter (8.5 x 11 in), half-inch margins (36 pt).
+        view.page().printToPdf(
+            pdf_path,
+            QtGui.QPageLayout(QtGui.QPageSize(QtGui.QPageSize.Letter),
+                              QtGui.QPageLayout.Portrait, QMarginsF(36, 36, 36, 36)),
+        )
+
+    def on_pdf_done(file_path: str, success: bool) -> None:
+        finish()
+        if not success:
+            show_error(owner, f"Could not write the report file:\n{pdf_path}", title)
+        # A local file, so it opens even in Off-Grid mode (no open_external_url).
+        elif not QtGui.QDesktopServices.openUrl(QUrl.fromLocalFile(pdf_path)):
+            show_error(owner, f"Could not open a PDF viewer for:\n{pdf_path}", title)
+
+    view.loadFinished.connect(on_load_finished)
+    view.page().pdfPrintingFinished.connect(on_pdf_done)
+    view.setHtml(page, QUrl("http://localhost/"))
 
 
 def format_message(text: str) -> str:
@@ -162,8 +220,15 @@ def _paragraph_html(text: str) -> str:
 
 
 def report_html(message: str, from_cs: str, target: str, when: str, gid: str,
-                heading: bool = True) -> str:
-    """Turn a stored report reply into a short formatted report."""
+                heading: bool = True, text_color: str = None) -> str:
+    """Turn a stored report reply into a short formatted report.
+
+    text_color: on-screen view passes the input foreground so every piece of
+    text uses it; left as None (printed PDF) the report keeps its own colors."""
+    c_body = text_color or "#1a1a1a"
+    c_title = text_color or "#9b2335"
+    c_stamp = text_color or "#555555"
+    c_when = text_color or "#666666"
     text = format_message(message or "")
     rfi_id = ""
     head = _REPLY_HEAD_RE.match(text)
@@ -211,7 +276,7 @@ def report_html(message: str, from_cs: str, target: str, when: str, gid: str,
 
     def _h2(title: str) -> str:
         return (
-            '<h2 style="font-size:18px; font-weight:bold; color:#1a1a1a; margin:20px 0 6px;'
+            f'<h2 style="font-size:18px; font-weight:bold; color:{c_body}; margin:20px 0 6px;'
             ' padding-bottom:3px; border-bottom:1px solid #cccccc;">'
             f'{html.escape(title)}</h2>'
         )
@@ -227,7 +292,7 @@ def report_html(message: str, from_cs: str, target: str, when: str, gid: str,
             _, call, stamp, answer_text = part
             answers.append(
                 _h2(f"Answer — {call}")
-                + f'<p style="margin:0 0 8px; color:#555555;">{html.escape(stamp)}</p>'
+                + f'<p style="margin:0 0 8px; color:{c_stamp};">{html.escape(stamp)}</p>'
                 + f'<p style="margin:0 0 10px; line-height:1.4;">{_paragraph_html(answer_text)}</p>'
             )
 
@@ -247,13 +312,13 @@ def report_html(message: str, from_cs: str, target: str, when: str, gid: str,
         + '</tr></table>'
     )
     title = (
-        '<div style="font-size:28px; font-weight:bold; color:#9b2335; margin:0;">'
+        f'<div style="font-size:28px; font-weight:bold; color:{c_title}; margin:0;">'
         'RFI Watcher Report</div>'
-        f'<div style="color:#666666; margin:4px 0 8px;">{html.escape(when or "")}</div>'
+        f'<div style="color:{c_when}; margin:4px 0 8px;">{html.escape(when or "")}</div>'
     ) if heading else ""
     return (
         f'<div style="font-family:Roboto, \'Segoe UI\', Helvetica, Arial, sans-serif;'
-        f' font-size:15px; color:#1a1a1a;">'
+        f' font-size:15px; color:{c_body};">'
         + title
         + _h2("Report Details")
         + details
@@ -264,7 +329,7 @@ def report_html(message: str, from_cs: str, target: str, when: str, gid: str,
 
 
 def print_page(message: str, from_cs: str, target: str, when: str, gid: str) -> str:
-    """A full HTML document for the browser, laid out like a CommStat StatRep."""
+    """A full HTML document, rendered to PDF; the page margins come from the PDF layout."""
     inner = report_html(message, from_cs, target, when, gid, heading=True)
     safe_gid = html.escape(str(gid or ""))
     return f"""<!DOCTYPE html>
@@ -273,24 +338,11 @@ def print_page(message: str, from_cs: str, target: str, when: str, gid: str) -> 
 <meta charset="utf-8">
 <title>RFI Watcher Report {safe_gid}</title>
 <style>
-  body {{ margin: 0; background: #ececec; color: #1a1a1a; }}
-  .toolbar {{ max-width: 820px; margin: 16px auto 0; text-align: right; }}
-  .toolbar button {{ font-family: Roboto, "Segoe UI", Helvetica, Arial, sans-serif; font-size: 17px;
-    font-weight: bold; background: {COLOR_BTN_GREEN}; color: #fff; border: 0; border-radius: 4px;
-    padding: 9px 26px; cursor: pointer; }}
-  .toolbar button:hover {{ background: {_PRINT_BTN_HOVER}; }}
-  .page {{ max-width: 820px; margin: 12px auto 36px; background: #fff;
-    padding: 36px 48px 48px; box-shadow: 0 1px 4px rgba(0,0,0,.12); }}
+  body {{ margin: 0; background: #fff; color: #1a1a1a; }}
   a {{ color: #1565C0; }}
-  @media print {{
-    body {{ background: #fff; }}
-    .toolbar {{ display: none; }}
-    .page {{ margin: 0; box-shadow: none; max-width: none; padding: 0; }}
-  }}
 </style>
 </head>
 <body>
-<div class="toolbar"><button type="button" onclick="window.print()">Print</button></div>
 <article class="page">{inner}</article>
 </body>
 </html>
@@ -433,6 +485,7 @@ class WatcherReportsWindow(QDialog):
         )
         self._setup_ui()
         self.reload()
+        self._print_view = None     # off-screen web view while a PDF is being written
         self._poll = QTimer(self)
         self._poll.setInterval(AUTO_REFRESH_MS)
         self._poll.timeout.connect(self._poll_for_changes)
@@ -666,15 +719,8 @@ class WatcherReportsWindow(QDialog):
             rec.get("datetime") or "",
             rec.get("global_id") or "",
         )
-        try:
-            with open(PRINT_FILE, "w", encoding="utf-8") as f:
-                f.write(page)
-        except OSError as e:
-            show_error(self, f"Could not write the report file:\n{PRINT_FILE}\n\n{e}", "RFI Watcher Reports")
-            return
-        # A local file, so it opens even in Off-Grid mode (no open_external_url).
-        if not QtGui.QDesktopServices.openUrl(QUrl.fromLocalFile(PRINT_FILE)):
-            show_error(self, f"Could not open a browser for:\n{PRINT_FILE}", "RFI Watcher Reports")
+        print_html_as_pdf(self, page, PRINT_PREFIX, "RFI Watcher Reports",
+                          tag=str(rec.get("global_id") or ""))
 
     def _in_range(self, dt: str) -> bool:
         day = (dt or "")[:10]
@@ -720,6 +766,7 @@ class WatcherReportsWindow(QDialog):
             rec.get("target") or "",
             rec.get("datetime") or "",
             rec.get("global_id") or "",
+            text_color=COLOR_INPUT_TEXT,
         ))
         self._activate_links()
 

@@ -39,14 +39,13 @@ import json
 import os
 import re
 import sqlite3
-import tempfile
 from collections import defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable, Dict, List, Optional, Tuple
 
 from PyQt5 import QtGui
-from PyQt5.QtCore import Qt, QByteArray, QDate, QPoint, QTimer, QUrl
+from PyQt5.QtCore import Qt, QByteArray, QDate, QPoint, QTimer
 from PyQt5.QtWidgets import (
     QApplication, QBoxLayout, QCalendarWidget, QDialog, QFrame, QGridLayout, QHBoxLayout,
     QHeaderView, QLabel, QLineEdit, QMenu, QSplitter, QTableWidget, QTableWidgetItem, QTextBrowser,
@@ -56,12 +55,14 @@ from PyQt5.QtWidgets import (
 from config_utils import read_config, write_config
 from text_utils import base_callsign
 import theme
+from spell_check import attach_spell_check
 from constants import COLOR_MUTED_TEXT, COLOR_LINK, COLOR_DISABLED_TEXT, COLOR_GRID_LINE, COLOR_SELECTION_BG, COLOR_SELECTION_FG, COLOR_TOOLTIP_BG, COLOR_TOOLTIP_FG
-from constants import COLOR_INPUT_BG
+from constants import COLOR_INPUT_BG, RFI_WATCHER_REPORT
 from constants import (
     CONFIG_FILE, DATABASE_FILE, DEFAULT_COLORS, FONT_MONO, FONT_ROBOTO, FONT_ROBOTO_STACK,
     COLOR_BTN_BLUE, COLOR_BTN_GREEN, COLOR_BTN_GRAY, COLOR_BTN_RED, COLOR_BTN_HELP,
     COLOR_BTN_CLOSE, COLOR_INPUT_TEXT, COLOR_INPUT_BORDER, COMMSRVR_URL, INTERNET_RIG,
+    starts_with_tag,
 )
 from ui_helpers import (
     make_button, make_input, UpperCaseLineEdit, make_title_strip, make_combobox,
@@ -142,16 +143,6 @@ STATUSES = ("New", "In Process", "Answered", "Closed")
 NOT_CLOSED = "Not Closed"          # filter: New + In Process + Answered
 FILTER_BUTTONS = ("New", "In Process", NOT_CLOSED, "Closed")
 
-# Row backgrounds in the table (pastel, so black text stays readable).
-STATUS_ROW_COLORS = {
-    "New":        "#ffe6e6",
-    "In Process": "#fff3cd",
-    "Answered":   "#d4edda",
-    "Closed":     "#e9ecef",
-}
-NOTE_ROW_COLOR = "#fff8e1"
-ROW_TEXT_COLOR = "#000000"
-
 # Filter button colors.
 STATUS_BTN_COLORS = {
     "New":        "#c62828",
@@ -200,6 +191,9 @@ COLUMNS = ["Status", "Type", "Date Time", "From", "Target", "GID", "RFI / Reply"
 _FROM_COL = COLUMNS.index("From")
 _MESSAGE_COL = COLUMNS.index("Message")
 _GID_COL = COLUMNS.index("GID")
+# A Watcher Report's Message cell (same colors as CommStat's Messages table).
+_REPORT_CELL_BG = "#D1FFD1"
+_REPORT_CELL_FG = "#333333"
 COLUMN_WIDTHS = [95, 65, 130, 95, 95, 70, 120]   # Message stretches
 # Date Time column, same as CommStat's Status Report / message tables ("Nov-24  21:10").
 DATETIME_DISPLAY_FMT = "%b-%d  %H:%M"
@@ -287,8 +281,8 @@ the Activity Report. Right-click a callsign in a presence list to add it.</p>
 how many times it checked in, and when it was last heard. Roster members are
 always listed; other stations appear only when they have activity.</p>
 <p>Click any column header to sort. The report opens sorted by callsign (A to Z).
-A ★ next to a name means the station is on your Roster. <b>HTML Report</b> opens
-the report in your browser, where it can be printed; <b>Save CSV</b> saves it
+A ★ next to a name means the station is on your Roster. <b>Print</b> opens
+the report as a PDF, ready to print; <b>Save CSV</b> saves it
 as a spreadsheet file. Both keep the current sort.</p>
 
 </div>
@@ -498,19 +492,18 @@ def build_view(rows: List[dict], matches: Dict[int, Tuple[Optional[int], bool]],
             "full": r["message"] or "", "rfi": r["rfi"],
         })
 
-    # A stand-alone report has the trigger in its own text and is not a reply
-    # attached to an RFI. A message that only quotes a report (and is not
-    # attached to an RFI) is left out of the list entirely.
+    # A stand-alone report is a row saved with rfi = 4 (Watcher Report). An
+    # unattached reply that only quotes a report is left out of the list.
     standalone, kept = [], []
     for m in matched:
         attached = m["rfi"] == 2 and m["key"] is not None
         if m["rfi"] == 1 or attached:
             kept.append(m)
-        elif is_report(m["full"]):
+        elif m["rfi"] == RFI_WATCHER_REPORT:
             m["standalone"] = True
             m["status"] = ""
             standalone.append(m)
-        elif m["rfi"] == 2 and not has_report_trigger(m["full"]):
+        elif m["rfi"] == 2 and (is_report(m["full"]) or not has_report_trigger(m["full"])):
             kept.append(m)          # an ordinary unmatched reply
     matched = kept
 
@@ -649,11 +642,7 @@ def _within(dt_str: str, max_hours: Optional[float], now: datetime) -> bool:
 
 
 def _is_checkout(message: str) -> bool:
-    text = (message or "").strip().upper()
-    for phrase in (CHECKOUT_TEXT.upper(), _OLD_CHECKOUT.upper()):
-        if text == phrase or text.startswith(phrase + " "):
-            return True
-    return False
+    return any(starts_with_tag(message, phrase) for phrase in (CHECKOUT_TEXT, _OLD_CHECKOUT))
 
 
 def compute_presence(rows: List[dict], max_hours: Optional[float],
@@ -763,31 +752,23 @@ def _connect_ro(path: str) -> sqlite3.Connection:
     return conn
 
 
-# Messages that mention a Watcher Report (LIKE is case-insensitive for ASCII).
-_REPORT_WHERE = "OR message LIKE ? OR message LIKE ?"
-_REPORT_ARGS = (f"%{REPORT_TRIGGER}%", f"%{_OLD_REPORT_TRIGGER}%")
+# messages.rfi values the Watch Floor lists: RFI (1), reply (2), Watcher Report (4).
+_RFI_WHERE = f"rfi IN (1, 2, {RFI_WATCHER_REPORT})"
 
 
 def read_rfi_rows(path: str) -> List[dict]:
     """Read every RFI, RFI reply and Watcher Report row (RFI traffic is small, so
     there is no row limit that could split an RFI from its replies). Read-only.
-    Stand-alone reports are ordinary group messages: their rfi is set to 0."""
+    Watcher Reports are the rows saved with rfi = 4."""
     conn = _connect_ro(path)
     try:
         rows = conn.execute(
             "SELECT id, global_id, msg_id, datetime, from_callsign, target, message, rfi "
-            "FROM messages WHERE rfi IN (1, 2) " + _REPORT_WHERE + " ORDER BY datetime DESC",
-            _REPORT_ARGS,
+            "FROM messages WHERE " + _RFI_WHERE + " ORDER BY datetime DESC",
         ).fetchall()
     finally:
         conn.close()
-    out = []
-    for r in rows:
-        item = dict(r)
-        if item.get("rfi") not in (1, 2):
-            item["rfi"] = 0
-        out.append(item)
-    return out
+    return [dict(r) for r in rows]
 
 
 def read_rfi_signature(path: str) -> Tuple[int, int]:
@@ -796,8 +777,7 @@ def read_rfi_signature(path: str) -> Tuple[int, int]:
     conn = _connect_ro(path)
     try:
         count, max_id = conn.execute(
-            "SELECT COUNT(*), COALESCE(MAX(id), 0) FROM messages WHERE rfi IN (1, 2) " + _REPORT_WHERE,
-            _REPORT_ARGS,
+            "SELECT COUNT(*), COALESCE(MAX(id), 0) FROM messages WHERE " + _RFI_WHERE,
         ).fetchone()
     finally:
         conn.close()
@@ -805,22 +785,20 @@ def read_rfi_signature(path: str) -> Tuple[int, int]:
 
 
 def read_presence_rows(path: str) -> List[dict]:
-    """Every Watch Floor check-in and check-out message. Read-only."""
+    """Every Watch Floor check-in and check-out message. Read-only.
+    Text may follow the tag after a space or a new line (stored as "||")."""
+    tags = (CHECKIN_TEXT, CHECKOUT_TEXT, _OLD_CHECKIN, _OLD_CHECKOUT)
     conn = _connect_ro(path)
     try:
         rows = conn.execute(
             "SELECT id, msg_id, from_callsign, target, datetime, message FROM messages"
-            " WHERE UPPER(TRIM(message)) IN (?, ?, ?, ?)"
-            "    OR UPPER(TRIM(message)) LIKE ? OR UPPER(TRIM(message)) LIKE ?"
-            "    OR UPPER(TRIM(message)) LIKE ? OR UPPER(TRIM(message)) LIKE ?",
-            (CHECKIN_TEXT.upper(), CHECKOUT_TEXT.upper(),
-             _OLD_CHECKIN.upper(), _OLD_CHECKOUT.upper(),
-             CHECKIN_TEXT.upper() + " %", CHECKOUT_TEXT.upper() + " %",
-             _OLD_CHECKIN.upper() + " %", _OLD_CHECKOUT.upper() + " %"),
+            " WHERE " + " OR ".join(["UPPER(TRIM(message)) LIKE ?"] * len(tags)),
+            tuple(t.upper() + "%" for t in tags),
         ).fetchall()
     finally:
         conn.close()
-    return [dict(r) for r in rows]
+    return [dict(r) for r in rows
+            if any(starts_with_tag(r["message"], t) for t in tags)]
 
 
 def read_notices(path: str) -> List[dict]:
@@ -1021,8 +999,7 @@ def _style_links(table: QTableWidget, col: int, rows: Optional[List[int]] = None
         font = item.font()
         font.setUnderline(True)
         item.setFont(font)
-        # A status-colored row keeps its fixed light background in every theme,
-        # so the link color is adjusted to stay readable on whatever is behind it.
+        # The link color is adjusted to stay readable on whatever is behind it.
         brush = item.background()
         behind = (brush.color().name() if brush.style() != Qt.NoBrush
                   else DEFAULT_COLORS.get("data_background", "#F5EDD7"))
@@ -1382,10 +1359,10 @@ class ActivityReportDialog(_ThemedDialog):
         ctrl.addWidget(self.to_btn)
         ctrl.addStretch()
         # Report buttons, far right
-        html_btn = make_button("HTML Report", "#6a1b9a", 110)
-        html_btn.setToolTip("Open the report in your browser (Print available there)")
-        html_btn.clicked.connect(self._open_html_report)
-        ctrl.addWidget(html_btn)
+        print_btn = make_button("Print", "#6a1b9a", 110)
+        print_btn.setToolTip("Open the report as a PDF, ready to print")
+        print_btn.clicked.connect(self._print_report)
+        ctrl.addWidget(print_btn)
         csv_btn = make_button("Save CSV", COLOR_BTN_GREEN, 100)
         csv_btn.setToolTip("Save the report as a CSV file (you choose the location)")
         csv_btn.clicked.connect(self._save_csv)
@@ -1476,9 +1453,8 @@ class ActivityReportDialog(_ThemedDialog):
             return
         show_info(self, f"Saved:\n{path}", "CSV Saved")
 
-    def _open_html_report(self) -> None:
-        """Write the table, in its current sort, to an HTML file and open it in
-        the browser (which can print it)."""
+    def _print_report(self) -> None:
+        """Write the table, in its current sort, to a US Letter PDF and open it."""
         if self.table.rowCount() == 0:
             show_info(self, "No stations to report in this date range.", "Activity Report")
             return
@@ -1495,18 +1471,20 @@ class ActivityReportDialog(_ThemedDialog):
 <meta charset="utf-8">
 <title>{title}</title>
 <style>
-  body {{ font-family: Roboto, "Segoe UI", Arial, sans-serif; margin: 2rem; color: #222; }}
-  h1 {{ margin: 0 0 0.25rem 0; font-size: 1.6rem; }}
+  /* Page margins come from the PDF layout. */
+  body {{ font-family: Roboto, "Segoe UI", Arial, sans-serif; margin: 0; color: #222; }}
+  /* Title matches the RFI Watcher Report and Status Report PDFs. */
+  h1 {{ margin: 0 0 0.25rem 0; font-size: 28px; font-weight: bold; color: #9b2335; }}
   .meta {{ color: #555; margin-bottom: 1.5rem; font-size: 0.95rem; }}
-  .buttons {{ margin-bottom: 1.25rem; }}
-  .buttons button {{ padding: 0.45rem 1rem; font-size: 0.95rem; border: none; border-radius: 4px;
-                     cursor: pointer; background: #1976d2; color: white; }}
-  table {{ border-collapse: collapse; width: 100%; }}
-  th, td {{ border: 1px solid #ccc; padding: 0.5rem 0.75rem; text-align: left; }}
+  /* A compact grid: one line per station, Name takes the spare width. */
+  table {{ border-collapse: collapse; width: 100%; font-size: 13px; }}
+  th, td {{ border: 1px solid #ccc; padding: 3px 8px; text-align: left; white-space: nowrap; }}
   th {{ background: #f5f5f5; font-weight: 600; }}
+  th:nth-child(2) {{ width: 100%; }}
+  thead {{ display: table-header-group; }}
+  tr {{ page-break-inside: avoid; }}
   tr:nth-child(even) {{ background: #fafafa; }}
   .num {{ text-align: center; }}
-  @media print {{ .buttons {{ display: none; }} body {{ margin: 0.5in; }} }}
 </style>
 </head>
 <body>
@@ -1516,7 +1494,6 @@ class ActivityReportDialog(_ThemedDialog):
   Generated: {_utc_now().strftime("%Y-%m-%d %H:%M UTC")}<br>
   Stations: {len(body_rows)}
 </div>
-<div class="buttons"><button onclick="window.print()">Print</button></div>
 <table>
 <thead><tr>{"".join(f"<th>{esc(h)}</th>" for h in self.HEADERS)}</tr></thead>
 <tbody>
@@ -1526,18 +1503,8 @@ class ActivityReportDialog(_ThemedDialog):
 </body>
 </html>
 """
-        # One file, overwritten each time, so reports never pile up in the temp folder.
-        path = os.path.join(tempfile.gettempdir(), "rfi_activity_report.html")
-        try:
-            with open(path, "w", encoding="utf-8") as f:
-                f.write(page)
-        except OSError as e:
-            show_error(self, f"Could not create the HTML report:\n\n{e}", "HTML Report")
-            return
-        # A local file, so it opens even in Off-Grid mode (no open_external_url).
-        if not QtGui.QDesktopServices.openUrl(QUrl.fromLocalFile(path)):
-            show_error(self, "Could not open the report in a browser.\n\n"
-                       f"The file was saved at:\n{path}", "HTML Report")
+        from rfi_watcher_reports import print_html_as_pdf
+        print_html_as_pdf(self, page, "rfi_activity_report_", "Activity Report")
 
 
 # =============================================================================
@@ -2159,7 +2126,6 @@ class RFIWatchFloorWindow(QDialog):
         fonts[True] = tuple(QtGui.QFont(f) for f in fonts[False])     # note rows: italic
         for f in fonts[True]:
             f.setItalic(True)
-        text_brush = QtGui.QBrush(QtGui.QColor(ROW_TEXT_COLOR))
         qrz_callsigns = self._qrz_callsigns()
 
         self.table.setUpdatesEnabled(False)
@@ -2174,11 +2140,9 @@ class RFIWatchFloorWindow(QDialog):
                 continue
             if entry.get("note"):
                 values = ["", "Note", "", "", "", "", "", entry["note"]]
-                bg = NOTE_ROW_COLOR
                 is_note = True
             else:
                 values = self._row_values(entry)
-                bg = STATUS_ROW_COLORS.get(entry.get("status", ""))
                 is_note = False
                 self._entry_by_row[row] = entry
                 shown += 1
@@ -2187,9 +2151,13 @@ class RFIWatchFloorWindow(QDialog):
                 item.setFont(fonts[is_note][1 if col == _MESSAGE_COL else 0])
                 if col == _GID_COL:
                     item.setTextAlignment(Qt.AlignCenter)     # as in the Status Report
-                item.setForeground(text_brush)
-                if bg:
-                    item.setBackground(QtGui.QColor(bg))
+                # Rows show the theme's data colors from the grid stylesheet,
+                # except a Watcher Report's Message cell: light green with dark
+                # text, the same as CommStat's Messages table.
+                if (col == _MESSAGE_COL and not is_note
+                        and entry.get("rfi") == RFI_WATCHER_REPORT):
+                    item.setBackground(QtGui.QColor(_REPORT_CELL_BG))
+                    item.setForeground(QtGui.QColor(_REPORT_CELL_FG))
                 self.table.setItem(row, col, item)
             if row in self._entry_by_row:
                 _style_links(self.table, _FROM_COL, rows=[row])
@@ -2234,7 +2202,7 @@ class RFIWatchFloorWindow(QDialog):
             display_id = f"{m['rid'] or '?'} / {m['msg_id']}"
         return [
             m.get("status", ""),
-            "Report" if m["rfi"] != 1 and is_report(m["full"]) else ("Reply" if m["rfi"] == 2 else "RFI"),
+            "Report" if m["rfi"] == RFI_WATCHER_REPORT else ("Reply" if m["rfi"] == 2 else "RFI"),
             RFIWatchFloorWindow._display_datetime(m["datetime"]),
             m["from"], m["target"], m["gid"], display_id, snippet,
         ]
@@ -2528,6 +2496,7 @@ class RFIWatchFloorWindow(QDialog):
             f" font-family:{FONT_ROBOTO_STACK}; font-size:15px; }}"
         )
         edit.moveCursor(QtGui.QTextCursor.End)
+        attach_spell_check(edit)
         lay.addWidget(edit, 1)
 
         count = self._label("", bold=True, size=14)

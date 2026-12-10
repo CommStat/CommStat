@@ -71,7 +71,9 @@ holds colors only.</p>
 <p>The status colors (green, yellow, red, gray) mean the same thing in every
 theme. <b>Status colors</b> sets how bright they are: <b>Bright</b>,
 <b>Medium</b> or <b>Dark</b>. The darker choices are easier on the eyes in a
-dark theme. Status is also shown in words, never by color alone.</p>
+dark theme. Status is also shown in words, never by color alone. The color
+indicator in the first column of the StatRep and Messages tables always stays
+bright.</p>
 
 <h3 style="color:#555555;">Colors That Never Change</h3>
 <p>The action buttons (Save, Delete, Close and so on) are the same in every

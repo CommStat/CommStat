@@ -14,7 +14,7 @@ from typing import Dict
 # Application Identity
 # =============================================================================
 
-VERSION = "5.9.2a"
+VERSION = "6.0"
 
 # Identifies CommStat in outbound HTTP requests (User-Agent) and the QRZ XML "agent" field.
 USER_AGENT = f"CommStat/{VERSION}"
@@ -108,7 +108,7 @@ DEFAULT_COLORS: Dict[str, str] = {
     #'condition_green': '#28A745',          # Good / normal
     'condition_green': '#20AA20',          # Good / normal
     #'condition_yellow': '#FFFF77',         # Caution / degraded
-    'condition_yellow': '#FFDC78',         # Caution / degraded
+    'condition_yellow': '#FBEA1D',         # Caution / degraded  old color: #FFDC78
     #'condition_red': '#DC3534',            # Critical / emergency
     'condition_red': '#CC2020',            # Critical / emergency
     'condition_gray': '#6C757D',           # Unknown / no data
@@ -365,6 +365,17 @@ WATCH_FLOOR_NOTICE_GROUP = "WATCHER"
 WATCH_FLOOR_REPORT_TAGS = ("RFI WATCHER REPORT*", "RFI WATCH FLOOR REPORT*")
 
 
+def starts_with_tag(message: str, tag: str) -> bool:
+    """True when message is tag alone, or tag followed by more text after a
+    space or a new line (stored as "||"). Any case."""
+    text = (message or "").strip().upper()
+    tag = tag.upper()
+    if not text.startswith(tag):
+        return False
+    rest = text[len(tag):]
+    return not rest or rest[0].isspace() or rest.startswith("||")
+
+
 def is_watch_floor_message(message: str, target: str) -> bool:
     """True when a plain group message is RFI Watch Floor traffic: a check-in or
     check-out, a Watcher Notice to WATCHER, or a Watcher Report (any case)."""
@@ -372,7 +383,7 @@ def is_watch_floor_message(message: str, target: str) -> bool:
     if not text:
         return False
     for tag in WATCH_FLOOR_PRESENCE_TAGS:
-        if text == tag or text.startswith(tag + " "):
+        if starts_with_tag(text, tag):
             return True
     if any(tag in text for tag in WATCH_FLOOR_REPORT_TAGS):
         return True
