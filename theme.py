@@ -51,6 +51,8 @@ ROLES: List[Tuple[str, str, str, Tuple[str, ...]]] = [
     ("title_bar_foreground", "Table header text",        "Main window", ("title_bar_background",)),
     ("newsfeed_background",  "News ticker background",   "Main window", ()),
     ("newsfeed_foreground",  "News ticker text",         "Main window", ("newsfeed_background",)),
+    ("news_button_background", "News feed buttons background", "Main window", ()),
+    ("news_button_foreground", "News feed buttons text",   "Main window", ("news_button_background",)),
     ("time_background",      "Clock background",         "Main window", ()),
     ("time_foreground",      "Clock text",               "Main window", ("time_background",)),
     ("feed_background",      "Live feed background",     "Main window", ()),
@@ -84,6 +86,8 @@ ROLE_FALLBACKS = {
     "menu_check_background": "menu_background",
     "menu_section_background": "menu_background",
     "menu_section_foreground": "menu_foreground",
+    "news_button_background": "menu_background",
+    "news_button_foreground": "menu_foreground",
 }
 
 # Status colors (green / yellow / red / gray). They mean the same thing in

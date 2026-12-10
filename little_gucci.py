@@ -4491,8 +4491,8 @@ class MainWindow(QtWidgets.QMainWindow):
         self.header_layout.setContentsMargins(0, 0, 0, 0)
 
         fg_color = self.config.get_color('program_foreground')
-        menu_bg = self.config.get_color('menu_background')
-        menu_fg = self.config.get_color('menu_foreground')
+        news_btn_bg = self.config.get_color('news_button_background')   # feed selector + Last 20
+        news_btn_fg = self.config.get_color('news_button_foreground')
         font = QtGui.QFont("Roboto", -1, QtGui.QFont.Bold)
         font.setPixelSize(15)
 
@@ -4512,9 +4512,9 @@ class MainWindow(QtWidgets.QMainWindow):
         self.feed_combo.setFont(_combo_font)
         self.feed_combo.setStyleSheet(f"""
             QComboBox {{
-                background-color: {menu_bg};
-                color: {menu_fg};
-                border: 1px solid {menu_fg};
+                background-color: {news_btn_bg};
+                color: {news_btn_fg};
+                border: 1px solid {news_btn_fg};
                 padding: 2px 5px;
             }}
             QComboBox::drop-down {{
@@ -4528,13 +4528,13 @@ class MainWindow(QtWidgets.QMainWindow):
         combo_view.setFont(_combo_view_font)
         combo_view.setStyleSheet(f"""
             QListView {{
-                background-color: {menu_bg};
-                color: {menu_fg};
+                background-color: {news_btn_bg};
+                color: {news_btn_fg};
                 outline: none;
             }}
             QListView::item {{
-                background-color: {menu_bg};
-                color: {menu_fg};
+                background-color: {news_btn_bg};
+                color: {news_btn_fg};
                 padding: 4px;
             }}
         """)
@@ -4582,14 +4582,14 @@ class MainWindow(QtWidgets.QMainWindow):
         self.last20_button.setFont(_btn_font)
         self.last20_button.setStyleSheet(f"""
             QPushButton {{
-                background-color: {menu_bg};
-                color: {menu_fg};
-                border: 1px solid {menu_fg};
+                background-color: {news_btn_bg};
+                color: {news_btn_fg};
+                border: 1px solid {news_btn_fg};
                 padding: 2px 5px;
             }}
             QPushButton:hover {{
-                background-color: {menu_fg};
-                color: {menu_bg};
+                background-color: {news_btn_fg};
+                color: {news_btn_bg};
             }}
         """)
         self.last20_button.clicked.connect(self._on_last20_clicked)

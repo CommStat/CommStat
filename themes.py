@@ -93,6 +93,7 @@ _ROWS = [
     (1, "Menu Check Box",     "menu_check_background", "",                    "menu_check_background", "menu_foreground",     ""),
     (1, "Menu Section Title", "menu_section_background", "menu_section_foreground", "menu_section_background", "menu_section_foreground", ""),
     (1, "News Ticker",        "newsfeed_background",  "newsfeed_foreground",  "newsfeed_background",  "newsfeed_foreground",  ""),
+    (1, "News Feed Buttons",  "news_button_background", "news_button_foreground", "news_button_background", "news_button_foreground", ""),
     (1, "Clock",              "time_background",      "time_foreground",      "time_background",      "time_foreground",      ""),
     (1, "Table Header",       "title_bar_background", "title_bar_foreground", "title_bar_background", "title_bar_foreground", ""),
     (1, "Table Rows",         "data_background",      "data_foreground",      "data_background",      "data_foreground",      ""),
