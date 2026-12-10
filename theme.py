@@ -44,10 +44,15 @@ ROLES: List[Tuple[str, str, str, Tuple[str, ...]]] = [
     ("menu_foreground",      "Menu bar text",            "Main window", ("menu_background",)),
     ("dropdown_background",  "Menu dropdown background", "Main window", ()),
     ("dropdown_foreground",  "Menu dropdown text",       "Main window", ("dropdown_background",)),
+    ("menu_check_background",   "Menu check box fill",        "Main window", ()),
+    ("menu_section_background", "Menu section title background", "Main window", ()),
+    ("menu_section_foreground", "Menu section title text",    "Main window", ("menu_section_background",)),
     ("title_bar_background", "Table header background",  "Main window", ()),
     ("title_bar_foreground", "Table header text",        "Main window", ("title_bar_background",)),
     ("newsfeed_background",  "News ticker background",   "Main window", ()),
     ("newsfeed_foreground",  "News ticker text",         "Main window", ("newsfeed_background",)),
+    ("news_button_background", "News feed buttons background", "Main window", ()),
+    ("news_button_foreground", "News feed buttons text",   "Main window", ("news_button_background",)),
     ("time_background",      "Clock background",         "Main window", ()),
     ("time_foreground",      "Clock text",               "Main window", ("time_background",)),
     ("feed_background",      "Live feed background",     "Main window", ()),
@@ -78,6 +83,11 @@ ROLE_LABELS = {r[0]: r[1] for r in ROLES}
 ROLE_FALLBACKS = {
     "dropdown_background": "module_background",
     "dropdown_foreground": "module_foreground",
+    "menu_check_background": "menu_background",
+    "menu_section_background": "menu_background",
+    "menu_section_foreground": "menu_foreground",
+    "news_button_background": "menu_background",
+    "news_button_foreground": "menu_foreground",
 }
 
 # Status colors (green / yellow / red / gray). They mean the same thing in
@@ -309,3 +319,66 @@ def apply_saved(constants_globals: dict) -> None:
         default_colors.update(CLASSIC)
         ACTIVE_UUID, ACTIVE_NAME = CLASSIC_UUID, CLASSIC_NAME
         print(f"[theme] Could not load the selected theme ({e}); using Classic.")
+
+
+# ---------------------------------------------------------------------------
+# Qt style and palette (theme-work branch: force Fusion on every OS)
+# ---------------------------------------------------------------------------
+
+def apply_to_app(app, colors: Dict[str, str]) -> None:
+    """Call once, right after the QApplication is created, with DEFAULT_COLORS.
+
+    Uses Qt's Fusion style on every OS. Fusion is built into Qt and fully obeys
+    CommStat's stylesheets. Some desktop styles don't: on Linux the Kvantum or
+    qt5ct style can draw the menu bar half dark, the status bar dark gray, and
+    tint message boxes with a dark desktop color scheme, even in Classic.
+
+    Classic: Fusion's own light palette, so a desktop color scheme can't
+    darken message boxes, check boxes and other unstyled parts.
+    Other themes: a palette built from the theme's colors, so the parts no
+    stylesheet reaches (message boxes, file pickers, scroll bars, plain check
+    boxes) match the rest of CommStat. Never raises."""
+    try:
+        app.setStyle("Fusion")
+        if ACTIVE_UUID == CLASSIC_UUID:
+            app.setPalette(app.style().standardPalette())
+            return
+        from PyQt5 import QtGui
+
+        def qc(name: str, fallback: str = "#808080") -> "QtGui.QColor":
+            return QtGui.QColor(colors.get(name, fallback))
+
+        P = QtGui.QPalette
+        window = qc("module_background")
+        roles = {
+            P.Window:          window,
+            P.WindowText:      qc("module_foreground"),
+            P.Base:            qc("input_background"),
+            P.AlternateBase:   qc("data_background"),
+            P.Text:            qc("input_foreground"),
+            P.Button:          qc("input_background"),
+            P.ButtonText:      qc("module_foreground"),
+            P.BrightText:      QtGui.QColor("#FFFFFF"),
+            P.Highlight:       qc("selection_background"),
+            P.HighlightedText: qc("selection_foreground"),
+            P.ToolTipBase:     qc("tooltip_background"),
+            P.ToolTipText:     qc("tooltip_foreground"),
+            P.Link:            qc("link_foreground"),
+            P.LinkVisited:     qc("link_foreground"),
+            P.PlaceholderText: qc("muted_foreground"),
+            # 3-D edge shades worked out from the dialog background
+            P.Light:           window.lighter(150),
+            P.Midlight:        window.lighter(125),
+            P.Mid:             window.darker(130),
+            P.Dark:            window.darker(200),
+            P.Shadow:          QtGui.QColor("#000000"),
+        }
+        pal = QtGui.QPalette()
+        for role, value in roles.items():
+            pal.setColor(role, value)
+        disabled = qc("disabled_foreground")
+        for role in (P.WindowText, P.Text, P.ButtonText, P.HighlightedText):
+            pal.setColor(P.Disabled, role, disabled)
+        app.setPalette(pal)
+    except Exception as e:
+        print(f"[theme] Could not set the Fusion style ({e}).")
