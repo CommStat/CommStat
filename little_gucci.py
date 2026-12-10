@@ -92,23 +92,24 @@ from PyQt5.QtMultimedia import QSoundEffect
 from connector_manager import ConnectorManager
 from js8_tcp_client import TCPConnectionPool
 from config_utils import read_config, write_config
-import theme
 from html import escape as html_escape
 import functools
 from id_utils import parse_message_datetime
 from text_utils import base_callsign, title_case
+import theme
+from constants import RFI_WATCHER_REPORT
+from constants import COLOR_INPUT_BG, COLOR_SELECTION_BG, COLOR_SELECTION_FG, COLOR_GRID_LINE, COLOR_LINK, COLOR_TOOLTIP_BG, COLOR_TOOLTIP_FG, APP_TOOLTIP_QSS
 from constants import (
     COLOR_BTN_CLOSE, COLOR_BTN_CYAN, COLOR_BTN_GRAY, COLOR_BTN_GREEN, COLOR_BTN_HELP,
-    COLOR_BTN_RED, COMMSRVR_URL, CONFIG_FILE,
-    CONTACTS_RETENTION_HOURS, ConsoleColors, DATABASE_FILE,
+    COLOR_BTN_RED, COLOR_INPUT_BORDER, COLOR_INPUT_TEXT, COMMSRVR_URL, CONFIG_FILE,
+    CONTACTS_RETENTION_HOURS, ConsoleColors, DATABASE_FILE, DEFAULT_COLORS,
     DEFAULT_FILTER_START, DEFAULT_OBJECT_COLOR, DEFAULT_OBJECT_SHAPE, DEFAULT_RSS_FEEDS,
     DEV_RELOAD_DIALOGS, FONT_MONO, HEARTBEAT_DELAY_MS, HEARTBEAT_INTERVAL_MS, ICON_FILE,
     INTERNET_CHECK_INTERVAL, INTERNET_MONITOR_INTERVAL, MAP_HEIGHT, MAP_WIDTH, MAX_GROUP_NAME_LENGTH, NEWSFEED_PAUSE_MS,
-    NEWSFEED_SCROLL_DURATION_MS, NEWSFEED_TYPE_INTERVAL_MS, SCOPE_RADIUS, SCOPE_RADIUS_DEFAULT,
+    NEWSFEED_SCROLL_DURATION_MS, NEWSFEED_TYPE_INTERVAL_MS, watch_floor_rfi_flag, SCOPE_RADIUS, SCOPE_RADIUS_DEFAULT,
     SLIDESHOW_INTERVAL, SOUNDS_DIR, STATREP_HEADERS, USER_AGENT, VERSION,
     WATCHLIST_OBJECT_COLORS, WINDOW_SIZE, WINDOW_TITLE, scope_db_text_for_code,
 )
-from theme import color as _c
 from db_utils import db_connect
 from ssl_utils import create_verified_ssl_context
 import netguard
@@ -125,7 +126,7 @@ _PING = _COMMSRVR + "/heartbeat-808585.php"
 
 # Default hyperlink blue - used to style the StatRep table's clickable
 # From/TID columns like links (color + underline, always on, not just hover).
-_LINK_COLOR = _c("link")
+_LINK_COLOR = COLOR_LINK
 
 # Backoff interval after repeated commsrvr heartbeat failures.
 HEARTBEAT_BACKOFF_MS = 30 * 60 * 1000  # 30 minutes
@@ -193,15 +194,6 @@ SOLAR_IMAGE_DIALOGS = [
      '<a href="https://www.hamqsl.com/solar.html">View more at hamqsl.com</a>',
      "Loading solar conditions...", "Failed to load solar data"),
 ]
-
-def _native_windows_style() -> bool:
-    """True when menus are drawn by Qt's native Windows styles. They lay out menu
-    check boxes differently from Fusion and the macOS style (see _menubar_qss).
-    theme.apply_to_app() sets Fusion on every OS, so today this is False on
-    Windows too; it is checked by style, not by OS, so both layouts stay right."""
-    app = QtWidgets.QApplication.instance()
-    return bool(app) and app.style().objectName().lower() in ("windows", "windowsvista")
-
 
 # QMenuBar has no per-item spacing (QMenuBar::item padding applies to every item
 # alike), so a wider gap after "Exit" and "What's New" - separating the app
@@ -747,6 +739,10 @@ class TileSchemeHandler(QWebEngineUrlSchemeHandler):
 # Clickable Label for Slideshow
 # =============================================================================
 
+# Message table shows only the newest rows until "Show All" is clicked.
+MESSAGE_ROW_LIMIT = 200
+
+
 class ClickableLabel(QtWidgets.QLabel):
     """A QLabel that emits a clicked signal when clicked."""
     clicked = QtCore.pyqtSignal()
@@ -929,9 +925,10 @@ def _extract_youtube_id(url: str) -> Optional[str]:
 # than the 16:9 box and shifted up 95px within it so YouTube's edge-anchored
 # chrome (paused-state share / "More videos" / "Watch on YouTube" row at the
 # bottom, title bar at the top) sits outside the visible 16:9 area.
-# #sharedBy (top center, hover-only, same look as the YouTube button) shows
-# "Shared by {callsign} on {date}"; it ignores clicks so the tap overlay
-# still toggles play/pause underneath it.
+# #topCenter (top center, hover-only) stacks two banners in the same look as
+# the YouTube button: #videoTitle (the shared video's title, may wrap) above
+# #sharedBy ("Shared by {callsign} on {date}"); either is hidden when empty.
+# They ignore clicks so the tap overlay still toggles play/pause underneath.
 _VIDEO_PLAYER_HTML = """<!DOCTYPE html>
 <html><head><meta charset="utf-8">
 <style>
@@ -965,16 +962,19 @@ display:flex;opacity:0;pointer-events:none;transition:opacity .15s ease;}
 border-radius:4px;padding:4px 12px;font-family:Roboto, sans-serif;font-size:13px;cursor:pointer;
 margin-right:8px;}
 #youtube:hover{background:rgba(40,167,69,0.85);}
-#sharedBy{position:absolute;top:8px;left:50%;transform:translateX(-50%);z-index:10;
-opacity:0;pointer-events:none;transition:opacity .15s ease;white-space:nowrap;
-background:rgba(0,0,0,0.65);color:#fff;border:1px solid #999;
+#topCenter{position:absolute;top:8px;left:50%;transform:translateX(-50%);z-index:10;
+display:flex;flex-direction:column;align-items:center;gap:6px;max-width:calc(100% - 32px);
+opacity:0;pointer-events:none;transition:opacity .15s ease;}
+#videoTitle,#sharedBy{background:rgba(0,0,0,0.65);color:#fff;border:1px solid #999;
 border-radius:4px;padding:4px 12px;font-family:Roboto, sans-serif;font-size:13px;}
+#videoTitle{font-size:15px;font-weight:bold;text-align:center;}
+#sharedBy{white-space:nowrap;font-size:15px;}
 #delete{background:rgba(220,53,69,0.85);color:#fff;font-family:Roboto, sans-serif;
 font-size:13px;font-weight:bold;border:none;border-radius:4px;padding:4px 12px;cursor:pointer;}
 #delete:hover{background:rgba(200,35,51,0.9);}
 #delete:active{background:rgba(189,33,48,0.95);}
 body:hover #prev,body:hover #next,body:hover #bottomCenter{opacity:1;pointer-events:auto;}
-body:hover #sharedBy{opacity:1;}
+body:hover #topCenter{opacity:1;}
 </style></head>
 <body>
 <div id="player"></div>
@@ -982,7 +982,10 @@ body:hover #sharedBy{opacity:1;}
 <div id="tap"></div>
 <button id="prev" onclick="window.location='commstat://video-prev';">&#9664; Prev</button>
 <button id="next" onclick="window.location='commstat://video-next';">Next &#9654;</button>
+<div id="topCenter">
+<div id="videoTitle">__VIDEO_TITLE__</div>
 <div id="sharedBy">__SHARED_BY__</div>
+</div>
 <div id="bottomCenter">
 <button id="youtube" onclick="window.location='commstat://video-youtube/__VIDEO_ID__';">YouTube</button>
 <button id="delete" onclick="window.location='commstat://video-delete';">Delete</button>
@@ -1192,7 +1195,7 @@ class ConfigManager:
             config_path: Path to the configuration file
         """
         self.config_path = Path(config_path)
-        self.colors = theme.colors()
+        self.colors = DEFAULT_COLORS.copy()
         self.directed_config: Dict[str, str] = {}
         self.filter_settings: Dict[str, Any] = {}
         self._load()
@@ -1226,7 +1229,7 @@ class ConfigManager:
             'wildfire_refresh': 30,
             'shown_watchlists': '',
             'map_theme': 'dark',
-            'theme': theme.DEFAULT_MODE,   # light / dark / auto; read by theme.py at start-up
+            'theme_uuid': '',
             'carto_api_key': '',
         }
 
@@ -1298,8 +1301,7 @@ class ConfigManager:
         }
 
     def get_color(self, key: str) -> str:
-        """Get a color value by key. Every color comes from theme.py (the active light/dark set
-        plus the fixed colors that carry meaning)."""
+        """Get a color value by key. Every color comes from constants.DEFAULT_COLORS."""
         return self.colors.get(key, '#FFFFFF')
 
     def _save_setting(self, key: str, value) -> None:
@@ -1407,14 +1409,12 @@ class ConfigManager:
     def set_map_theme(self, value: str) -> None:
         self._save_setting('map_theme', value)
 
-    def get_ui_theme(self) -> str:
-        """The saved Theme choice (light / dark / auto / custom). theme.py reads it once
-        at start-up, so a change shows after CommStat restarts."""
-        value = str(self.directed_config.get('theme', theme.DEFAULT_MODE)).lower()
-        return value if value in theme.MODES else theme.DEFAULT_MODE
+    def get_theme_uuid(self) -> str:
+        """uuid of the selected color theme ("" = Classic). Read at startup by theme.py."""
+        return self.directed_config.get('theme_uuid', '')
 
-    def set_ui_theme(self, value: str) -> None:
-        self._save_setting('theme', value)
+    def set_theme_uuid(self, value: str) -> None:
+        self._save_setting('theme_uuid', value)
 
     def get_carto_api_key(self) -> str:
         return self.directed_config.get('carto_api_key', '')
@@ -2749,6 +2749,18 @@ class DatabaseManager:
                 return False
         return self._execute(op, False)
 
+    def get_rfi_module_enabled(self) -> bool:
+        """Whether the RFI Watch Floor tool is turned on
+        (controls.RFIModule = 1); defaults to False."""
+        def op(cursor, conn):
+            try:
+                cursor.execute("SELECT RFIModule FROM controls WHERE id = 1")
+                row = cursor.fetchone()
+                return bool(row and row[0] == 1)
+            except sqlite3.OperationalError:
+                return False
+        return self._execute(op, False)
+
     def get_notify_enabled(self) -> bool:
         """Get whether message notifications (new-message and
         delivery-confirmation popups) are enabled; defaults to True."""
@@ -2825,6 +2837,94 @@ class DatabaseManager:
         def op(cursor, conn):
             try:
                 cursor.execute("DELETE FROM map_filters WHERE name = ?", (name,))
+                conn.commit()
+                return cursor.rowcount > 0
+            except sqlite3.OperationalError:
+                return False
+        return self._execute(op, False)
+
+    # ── Color themes (themes table; see theme.py) ─────────────────────────────
+
+    def themes_available(self) -> bool:
+        """True when this database has the themes table."""
+        def op(cursor, conn):
+            try:
+                cursor.execute("SELECT 1 FROM themes LIMIT 1")
+                return True
+            except sqlite3.OperationalError:
+                return False
+        return self._execute(op, False)
+
+    def get_themes(self) -> List[Dict]:
+        """Every stored theme, built-in ones first, then by name. Each is a dict:
+        uuid, name, author, source, is_builtin, colors (validated). Classic is
+        always first, even when the table has no row for it."""
+        def op(cursor, conn):
+            try:
+                cursor.execute(
+                    "SELECT uuid, name, author, source, is_builtin, colors FROM themes"
+                    " ORDER BY is_builtin DESC, name COLLATE NOCASE"
+                )
+                rows = cursor.fetchall()
+            except sqlite3.OperationalError:
+                rows = []
+            themes = []
+            for theme_uuid, name, author, source, is_builtin, colors in rows:
+                try:
+                    colors = theme.validate(json.loads(colors))
+                except (ValueError, TypeError):
+                    colors = {}
+                themes.append({
+                    'uuid': theme_uuid, 'name': name or "", 'author': author or "",
+                    'source': source or "", 'is_builtin': bool(is_builtin), 'colors': colors,
+                })
+            classic = [t for t in themes if t['uuid'] == theme.CLASSIC_UUID]
+            others = [t for t in themes if t['uuid'] != theme.CLASSIC_UUID]
+            if not classic:
+                classic = [{'uuid': theme.CLASSIC_UUID, 'name': theme.CLASSIC_NAME, 'author': "",
+                            'source': "builtin", 'is_builtin': True, 'colors': {}}]
+            classic[0]['is_builtin'] = True
+            return classic + others
+        return self._execute(op, [])
+
+    def save_theme(self, theme_uuid: str, name: str, author: str,
+                   colors: Dict[str, str], source: str = "user") -> bool:
+        """Insert a user theme, or update it if the uuid exists. Built-in themes
+        are never changed; returns False for one."""
+        if theme_uuid == theme.CLASSIC_UUID:
+            return False
+        colors_json = json.dumps(theme.validate(colors), sort_keys=True)
+        def op(cursor, conn):
+            try:
+                cursor.execute("SELECT is_builtin FROM themes WHERE uuid = ?", (theme_uuid,))
+                row = cursor.fetchone()
+                if row and row[0]:
+                    return False
+                if row:
+                    cursor.execute(
+                        "UPDATE themes SET name = ?, author = ?, colors = ?,"
+                        " updated_at = datetime('now') WHERE uuid = ? AND is_builtin = 0",
+                        (name, author, colors_json, theme_uuid)
+                    )
+                else:
+                    cursor.execute(
+                        "INSERT INTO themes (uuid, name, author, source, is_builtin,"
+                        " format_version, colors, created_at, updated_at)"
+                        " VALUES (?, ?, ?, ?, 0, ?, ?, datetime('now'), datetime('now'))",
+                        (theme_uuid, name, author, source, theme.FORMAT_VERSION, colors_json)
+                    )
+                conn.commit()
+                return True
+            except sqlite3.OperationalError:
+                return False
+        return self._execute(op, False)
+
+    def delete_theme(self, theme_uuid: str) -> bool:
+        """Delete a user theme. Built-in themes are never deleted."""
+        def op(cursor, conn):
+            try:
+                cursor.execute(
+                    "DELETE FROM themes WHERE uuid = ? AND is_builtin = 0", (theme_uuid,))
                 conn.commit()
                 return cursor.rowcount > 0
             except sqlite3.OperationalError:
@@ -3339,6 +3439,9 @@ class MainWindow(QtWidgets.QMainWindow):
         watch_floor = getattr(self, '_rfi_watch_floor_window', None)
         if watch_floor is not None and watch_floor.isVisible():
             watch_floor.close()     # also saves its size and position
+        watcher_reports = getattr(self, '_rfi_watcher_reports_window', None)
+        if watcher_reports is not None and watcher_reports.isVisible():
+            watcher_reports.close()
 
         # Disconnect all TCP connections gracefully
         if hasattr(self, 'tcp_pool'):
@@ -3817,7 +3920,7 @@ class MainWindow(QtWidgets.QMainWindow):
         _fix_plain_menu_indent for menus with no checkable items at all,
         which get none of that automatic inset and need an explicit one).
 
-        Qt's native Windows styles have no such automatic inset: plain items honor the item
+        Windows has no such automatic inset: plain items honor the item
         padding directly, but QMenu::indicator is laid out from the item's
         left edge and ignores that padding, so checkboxes render flush
         against the frame while text sits 12px in. Giving the indicator a
@@ -3828,11 +3931,11 @@ class MainWindow(QtWidgets.QMainWindow):
         """
         menu_bg = self.config.get_color('menu_background')
         menu_fg = self.config.get_color('menu_foreground')
-        panel_bg = self.config.get_color('module_background')
-        panel_fg = self.config.get_color('module_foreground')
+        panel_bg = self.config.get_color('dropdown_background')
+        panel_fg = self.config.get_color('dropdown_foreground')
         # Extra declarations folded into the shared QMenu::indicator rule.
         indicator_rule = ""
-        if _native_windows_style():
+        if sys.platform == "win32":
             item_rule = """
             QMenu::item {
                 font-family: Roboto;
@@ -3895,13 +3998,13 @@ class MainWindow(QtWidgets.QMainWindow):
                 width: 12px;
                 height: 12px;
                 {indicator_rule}
-                background-color: {_c('input_background')};
-                border: 1px solid {_c('menu_indicator_border')};
+                background-color: white;
+                border: 1px solid #7f7f7f;
                 border-radius: 2px;
             }}
             QMenu::indicator:checked {{
-                background-color: {_c('menu_indicator_checked')};
-                border: 1px solid {_c('menu_indicator_checked')};
+                background-color: {menu_bg};
+                border: 1px solid {menu_bg};
             }}
             QMenu::indicator:exclusive {{
                 border-radius: 6px;
@@ -3913,10 +4016,10 @@ class MainWindow(QtWidgets.QMainWindow):
         get for free from macOS/Linux's automatic checkbox-gutter reservation
         (see _menubar_qss) — without this, menus like Transmit/Tools render
         flush against the left edge since Qt never reserves that gutter
-        unless the menu has at least one checkable action. No-op with the native Windows styles,
+        unless the menu has at least one checkable action. No-op on Windows,
         which never relied on that automatic reservation to begin with.
         """
-        if _native_windows_style():
+        if sys.platform == "win32":
             return
         if any(a.isCheckable() for a in menu.actions()):
             return
@@ -3949,6 +4052,7 @@ class MainWindow(QtWidgets.QMainWindow):
             ("qrz_enable",     "QRZ Settings",    self._on_qrz_enable),
             ("sound_settings", "Sound Settings",  self._on_sound_settings),
             ("manage_watchlists", "Manage Watchlists", self._on_manage_watchlists),
+            ("themes",            "Themes Manager",    self._on_themes),
         ]
 
         configuration_label = QtWidgets.QAction("Configuration", self)
@@ -3965,6 +4069,7 @@ class MainWindow(QtWidgets.QMainWindow):
             self.actions[name] = action
 
         self.groups_menu = self.menu
+        self._apply_themes_menu_visibility()
 
         # ALERTS, MESSAGES & VIDEOS section (moved here from the Filter menu)
         alerts_messages_label = QtWidgets.QAction("Alerts, Msgs && Videos", self)
@@ -3986,29 +4091,6 @@ class MainWindow(QtWidgets.QMainWindow):
         alerts_messages_help = QtWidgets.QAction("Help", self)
         alerts_messages_help.triggered.connect(self._on_alerts_messages_help)
         self.menu.addAction(alerts_messages_help)
-
-        # THEME section: Auto follows the operating system's light/dark setting;
-        # Custom uses the colors picked in "Custom colors...".
-        # Applied at start-up only (stylesheets are built when windows open).
-        theme_label = QtWidgets.QAction("Theme", self)
-        theme_label.setEnabled(False)  # Disabled as a section title
-        self.menu.addAction(theme_label)
-        self.ui_theme_group = QtWidgets.QActionGroup(self)
-        self.ui_theme_group.setExclusive(True)
-        saved_theme = self.config.get_ui_theme()
-        self.ui_theme_actions = {}
-        for value, text in (("auto", "Auto (follow system)"), ("light", "Light (Default)"),
-                            ("dark", "Dark"), ("custom", "Custom")):
-            action = QtWidgets.QAction(text, self)
-            action.setCheckable(True)
-            action.setChecked(saved_theme == value)
-            action.triggered.connect(lambda _checked, v=value: self._set_ui_theme(v))
-            self.ui_theme_group.addAction(action)
-            self.menu.addAction(action)
-            self.ui_theme_actions[value] = action
-        custom_colors_action = QtWidgets.QAction("Custom colors...", self)
-        custom_colors_action.triggered.connect(self._on_custom_colors)
-        self.menu.addAction(custom_colors_action)
 
         # Populate group checkboxes (will be called after menu setup)
         # Deferred to after db initialization in __init__
@@ -4278,9 +4360,13 @@ class MainWindow(QtWidgets.QMainWindow):
         create_action(self.tools_menu, "Video Manager", "video_manager", self._on_video_manager)
         create_action(self.tools_menu, "Maintenance", "maintenance", self._on_maintenance)
 
-        # Optional add-on: only listed when rfi_watch_floor.py sits next to this file.
-        if os.path.isfile(self._rfi_watch_floor_path()):
-            create_action(self.tools_menu, "RFI Watch Floor", "rfi_watch_floor", self._on_rfi_watch_floor)
+        # RFI Watch Floor: shown only when controls.RFIModule = 1. Always created
+        # and hidden/shown instead, so turning it on (Maintenance code RFI911)
+        # takes effect without a restart. RFI Watcher Reports is always shown.
+        create_action(self.tools_menu, "RFI Watch Floor", "rfi_watch_floor", self._on_rfi_watch_floor)
+        create_action(self.tools_menu, "RFI Watcher Reports", "rfi_watcher_reports",
+                      self._on_rfi_watcher_reports)
+        self._apply_rfi_menu_visibility()
 
         self._fix_plain_menu_indent(self.tools_menu)
 
@@ -4561,8 +4647,8 @@ class MainWindow(QtWidgets.QMainWindow):
                 color: {data_fg};
                 font-family: Roboto;
                 font-size: 13px;
-                gridline-color: {_c('grid_line')};
-                border: 1px solid {_c('grid_line')};
+                gridline-color: {COLOR_GRID_LINE};
+                border: 1px solid {COLOR_GRID_LINE};
             }}
             QTableWidget QHeaderView::section {{
                 background-color: {title_bg};
@@ -4573,13 +4659,13 @@ class MainWindow(QtWidgets.QMainWindow):
                 border: 1px solid {title_bg};
             }}
             QTableWidget::item:selected {{
-                background-color: {_c('selection_background')};
-                color: {_c('selection_foreground')};
+                background-color: {COLOR_SELECTION_BG};
+                color: {COLOR_SELECTION_FG};
             }}
             QToolTip {{
-                background-color: {_c('tooltip_background')};
-                color: {_c('tooltip_foreground')};
-                border: 1px solid {_c('tooltip_foreground')};
+                background-color: {COLOR_TOOLTIP_BG};
+                color: {COLOR_TOOLTIP_FG};
+                border: 1px solid {COLOR_TOOLTIP_FG};
             }}
         """)
         table.setShowGrid(True)
@@ -4832,11 +4918,11 @@ class MainWindow(QtWidgets.QMainWindow):
         # to be a palette role: Qt 5's stylesheet parser has no
         # placeholder-text-color property and warns "Unknown property" for it.
         _ph_palette = QtGui.QPalette()
-        _ph_palette.setColor(QtGui.QPalette.PlaceholderText, QtGui.QColor(_c("placeholder_foreground")))
+        _ph_palette.setColor(QtGui.QPalette.PlaceholderText, QtGui.QColor("#8A8A8A"))
         for edit in self._cf_inputs.values():
             edit.setStyleSheet(
-                f"QLineEdit {{ background-color: {_c('input_background')}; color: {_c('input_foreground')};"
-                f" border: 1px solid {_c('filter_input_border')}; border-radius: 3px;"
+                f"QLineEdit {{ background-color: {COLOR_INPUT_BG}; color: {COLOR_INPUT_TEXT};"
+                " border: 1px solid rgba(0,0,0,0.25); border-radius: 3px;"
                 " padding: 1px 5px; font-family: Roboto; font-size: 13px; }"
                 f"QLineEdit:focus {{ border: 1px solid {COLOR_BTN_GREEN}; }}"
             )
@@ -4847,14 +4933,12 @@ class MainWindow(QtWidgets.QMainWindow):
         # is a separate top-level widget, so QAbstractItemView must be styled
         # here or the list falls back to the platform palette.
         _combo_qss = (
-            f"QComboBox {{ background-color: {_c('input_background')}; color: {_c('input_foreground')};"
-            f" border: 1px solid {_c('filter_input_border')}; border-radius: 3px;"
+            f"QComboBox {{ background-color: {COLOR_INPUT_BG}; color: {COLOR_INPUT_TEXT};"
+            " border: 1px solid rgba(0,0,0,0.25); border-radius: 3px;"
             " padding: 1px 5px; font-family: Roboto; font-size: 13px; }"
             f"QComboBox:focus {{ border: 1px solid {COLOR_BTN_GREEN}; }}"
-            f"QComboBox QAbstractItemView {{ background-color: {_c('input_background')};"
-            f" color: {_c('input_foreground')};"
-            f" selection-background-color: {_c('selection_background')};"
-            f" selection-color: {_c('selection_foreground')};"
+            f"QComboBox QAbstractItemView {{ background-color: {COLOR_INPUT_BG}; color: {COLOR_INPUT_TEXT};"
+            f" selection-background-color: {COLOR_SELECTION_BG}; selection-color: {COLOR_SELECTION_FG};"
             " font-family: Roboto; font-size: 13px; }"
         )
         self._cf_saved_combo.setStyleSheet(_combo_qss)
@@ -5310,10 +5394,21 @@ class MainWindow(QtWidgets.QMainWindow):
             right_edge = x  # left edge of the FILTER link
             center = left_edge + (right_edge - left_edge) / 2
 
-            cx = center - count_label.width() / 2
+            # Counter and the Show All/Less link (when shown) are centered
+            # as one unit, ~4 spaces apart.
+            link = getattr(self, 'message_show_all_btn', None)
+            show_link = link is not None and not link.isHidden()
+            gap = 16
+            total_w = count_label.width() + (gap + link.width() if show_link else 0)
+
+            cx = max(0, int(center - total_w / 2))
             cy = max(0, (header_h - count_label.height()) // 2)
-            count_label.move(max(0, int(cx)), cy)
+            count_label.move(cx, cy)
             count_label.raise_()
+            if show_link:
+                link.move(cx + count_label.width() + gap,
+                          max(0, (header_h - link.height()) // 2))
+                link.raise_()
 
     def _reposition_statrep_filter_btn(self) -> None:
         """Pin the Filter toggle to the StatRep table's title bar, all the
@@ -5402,9 +5497,7 @@ class MainWindow(QtWidgets.QMainWindow):
 
     def _set_map_view_mode(self, mode: str) -> None:
         """Switch the map panel between region maps, Images, Alerts, and Contacts views."""
-        INACTIVE = (f"background-color: {_c('toggle_inactive_background')};"
-                    f" color: {_c('toggle_inactive_foreground')};"
-                    " border: none; border-radius: 4px; padding: 2px 10px;")
+        INACTIVE = "background-color: #DDDDDD; color: #000000; border: none; border-radius: 4px; padding: 2px 10px;"
         ACTIVE   = "background-color: #28a745; color: white; border: none; border-radius: 4px; padding: 2px 10px;"
 
         # Region presets: (center_lat, center_lng), zoom
@@ -5543,9 +5636,7 @@ class MainWindow(QtWidgets.QMainWindow):
         Pin counts come from self._region_pin_counts (filled by _load_map);
         selected region comes from self._current_view_mode.
         """
-        INACTIVE = (f"background-color: {_c('toggle_inactive_background')};"
-                    f" color: {_c('toggle_inactive_foreground')};"
-                    " border: none; border-radius: 4px; padding: 2px 10px;")
+        INACTIVE = "background-color: #DDDDDD; color: #000000; border: none; border-radius: 4px; padding: 2px 10px;"
         ACTIVE   = "background-color: #28a745; color: white;   border: none; border-radius: 4px; padding: 2px 10px;"
         HASPINS  = "background-color: #F07800; color: white;   border: none; border-radius: 4px; padding: 2px 10px;"
 
@@ -5574,9 +5665,7 @@ class MainWindow(QtWidgets.QMainWindow):
         btn = getattr(self, '_btn_videos', None)
         if not btn:
             return
-        INACTIVE = (f"background-color: {_c('toggle_inactive_background')};"
-                    f" color: {_c('toggle_inactive_foreground')};"
-                    " border: none; border-radius: 4px; padding: 2px 10px;")
+        INACTIVE = "background-color: #DDDDDD; color: #000000; border: none; border-radius: 4px; padding: 2px 10px;"
         ACTIVE   = "background-color: #28a745; color: white;   border: none; border-radius: 4px; padding: 2px 10px;"
         HASPINS  = "background-color: #F07800; color: white;   border: none; border-radius: 4px; padding: 2px 10px;"
 
@@ -6865,8 +6954,8 @@ class MainWindow(QtWidgets.QMainWindow):
             message=message,
             module_background=self.config.get_color('module_background'),
             module_foreground=self.config.get_color('module_foreground'),
-            program_background=self.config.get_color('program_background'),
-            program_foreground=self.config.get_color('program_foreground'),
+            program_background=self.config.get_color('menu_background'),
+            program_foreground=self.config.get_color('menu_foreground'),
             parent=self,
         )
         dlg.exec_()
@@ -6893,8 +6982,8 @@ class MainWindow(QtWidgets.QMainWindow):
                 module_background=self.config.get_color('module_background'),
                 module_foreground=self.config.get_color('module_foreground'),
                 data_background=self.config.get_color('data_background'),
-                program_background=self.config.get_color('program_background'),
-                program_foreground=self.config.get_color('program_foreground'),
+                program_background=self.config.get_color('menu_background'),
+                program_foreground=self.config.get_color('menu_foreground'),
                 msg_id=msg_id,
                 tcp_pool=self.tcp_pool,
                 connector_manager=self.connector_manager,
@@ -7214,7 +7303,7 @@ class MainWindow(QtWidgets.QMainWindow):
         header = _FilterHeader(
             self.message_table, label_h=30, strip_h=30,
             strip_bg=self.config.get_color('data_background'),
-            grid_color=_c("grid_line"),
+            grid_color=COLOR_GRID_LINE,
         )
         self.message_table.setHorizontalHeader(header)
 
@@ -7233,7 +7322,7 @@ class MainWindow(QtWidgets.QMainWindow):
         filter_font = QtGui.QFont("Kode Mono", -1)
         filter_font.setPixelSize(13)
         filter_style = (
-            f"QLineEdit {{ background-color: {_c('input_background')}; color: {_c('input_foreground')}; "
+            f"QLineEdit {{ background-color: {COLOR_INPUT_BG}; color: {COLOR_INPUT_TEXT}; "
             "border: none; padding: 1px 3px; }"
         )
         for col in range(self.message_table.columnCount()):
@@ -7286,6 +7375,19 @@ class MainWindow(QtWidgets.QMainWindow):
         )
         self.message_count_label.adjustSize()
 
+        # "Show All" / "Show Less" link right of the counter - only visible
+        # when there are more than MESSAGE_ROW_LIMIT messages.
+        self._message_show_all = False
+        self._message_total = 0
+        self.message_show_all_btn = ClickableLabel("Show All", self.message_table)
+        self.message_show_all_btn.setStyleSheet(
+            self._message_filter_label_style.format(color=title_fg)
+        )
+        self.message_show_all_btn.setCursor(Qt.PointingHandCursor)
+        self.message_show_all_btn.clicked.connect(self._toggle_message_show_all)
+        self.message_show_all_btn.adjustSize()
+        self.message_show_all_btn.hide()
+
         self.message_table.installEventFilter(self)
         # The vertical scrollbar's own show/hide (as rows load) doesn't fire
         # a table Resize event, so the button's sb_w-dependent x would go
@@ -7326,7 +7428,7 @@ class MainWindow(QtWidgets.QMainWindow):
         header = _FilterHeader(
             self.contacts_table, label_h=30, strip_h=30,
             strip_bg=self.config.get_color('data_background'),
-            grid_color=_c("grid_line"),
+            grid_color=COLOR_GRID_LINE,
         )
         self.contacts_table.setHorizontalHeader(header)
 
@@ -7349,7 +7451,7 @@ class MainWindow(QtWidgets.QMainWindow):
         filter_font = QtGui.QFont("Kode Mono", -1)
         filter_font.setPixelSize(13)
         filter_style = (
-            f"QLineEdit {{ background-color: {_c('input_background')}; color: {_c('input_foreground')}; "
+            f"QLineEdit {{ background-color: {COLOR_INPUT_BG}; color: {COLOR_INPUT_TEXT}; "
             "border: none; padding: 1px 3px; }"
         )
         self._contacts_filters: List[Optional[QtWidgets.QLineEdit]] = []
@@ -7358,13 +7460,13 @@ class MainWindow(QtWidgets.QMainWindow):
                 # Fav filters with a checkbox (checked = favorites only)
                 # instead of a text box; see _apply_contacts_filter.
                 fav_box = QtWidgets.QWidget()
-                fav_box.setStyleSheet(f"background-color: {_c('input_background')};")
+                fav_box.setStyleSheet(f"background-color: {COLOR_INPUT_BG};")
                 fav_layout = QtWidgets.QHBoxLayout(fav_box)
                 fav_layout.setContentsMargins(0, 0, 0, 0)
                 self.contacts_fav_filter = QtWidgets.QCheckBox()
                 self.contacts_fav_filter.setStyleSheet(
                     "QCheckBox { font-family: Roboto; font-size: 13px; "
-                    f"color: {_c('input_foreground')}; background-color: {_c('input_background')}; }}"
+                    f"color: {COLOR_INPUT_TEXT}; background-color: {COLOR_INPUT_BG}; }}"
                 )
                 self.contacts_fav_filter.setToolTip("Show favorites only")
                 self.contacts_fav_filter.toggled.connect(self._apply_contacts_filter)
@@ -7440,7 +7542,8 @@ class MainWindow(QtWidgets.QMainWindow):
                 elif col == _IMAGE_COL:
                     if raw:
                         item = QTableWidgetItem("View")
-                        item.setForeground(QColor(_c("detail_link")))
+                        item.setForeground(QColor(theme.readable_on(
+                            "#0078d7", self.config.get_color('data_background'))))
                         item.setData(Qt.UserRole, raw)
                     else:
                         item = QTableWidgetItem("—")
@@ -7471,7 +7574,8 @@ class MainWindow(QtWidgets.QMainWindow):
             # Far-right "Delete" action link.
             del_item = QTableWidgetItem("Delete")
             del_item.setFont(kode_font)
-            del_item.setForeground(QColor(_c("note_foreground")))
+            del_item.setForeground(QColor(theme.readable_on(
+                "#cc0000", self.config.get_color('data_background'))))
             del_item.setTextAlignment(Qt.AlignCenter)
             del_item.setFlags(Qt.ItemIsEnabled | Qt.ItemIsSelectable)
             self.contacts_table.setItem(table_row, _DELETE_COL, del_item)
@@ -7548,8 +7652,8 @@ class MainWindow(QtWidgets.QMainWindow):
                 dlg = QRZLookupDialog(
                     module_background=self.config.get_color('module_background'),
                     module_foreground=self.config.get_color('module_foreground'),
-                    program_background=self.config.get_color('program_background'),
-                    program_foreground=self.config.get_color('program_foreground'),
+                    program_background=self.config.get_color('menu_background'),
+                    program_foreground=self.config.get_color('menu_foreground'),
                     refresh_callback=self._load_message_data,
                     parent=self
                 )
@@ -7636,10 +7740,8 @@ class MainWindow(QtWidgets.QMainWindow):
             return
         menu = QtWidgets.QMenu(table)
         menu.setStyleSheet(
-            f"QMenu {{ background-color: {_c('tooltip_background')}; color: {_c('tooltip_foreground')};"
-            f" border: 1px solid {_c('tooltip_foreground')}; }}"
-            f"QMenu::item:selected {{ background-color: {_c('tooltip_selection')};"
-            f" color: {_c('tooltip_foreground')}; }}"
+            "QMenu { background-color: #FFFFE1; color: black; border: 1px solid black; }"
+            "QMenu::item:selected { background-color: #e6e600; color: black; }"
         )
         copy_action = menu.addAction("Copy")
         action = menu.exec_(table.viewport().mapToGlobal(pos))
@@ -7675,6 +7777,12 @@ class MainWindow(QtWidgets.QMainWindow):
 
         if self._hide_internet_statrep:
             data = [row for row in data if row[8] == 1]  # row[8] = source (1 = Radio)
+
+        # Newest MESSAGE_ROW_LIMIT only (data is datetime DESC) unless the
+        # user clicked "Show All"; the counter reports "shown of total".
+        self._message_total = len(data)
+        if not getattr(self, '_message_show_all', False):
+            data = data[:MESSAGE_ROW_LIMIT]
 
         self._populate_table(self.message_table, data)
 
@@ -7716,10 +7824,25 @@ class MainWindow(QtWidgets.QMainWindow):
             return
         table = self.message_table
         count = sum(1 for row in range(table.rowCount()) if not table.isRowHidden(row))
-        label = "1 Message" if count == 1 else f"{count} Messages"
+        total = getattr(self, '_message_total', count)
+        if count < total:
+            label = f"{count} of {total} Messages"
+        else:
+            label = "1 Message" if count == 1 else f"{count} Messages"
         self.message_count_label.setText(label)
         self.message_count_label.adjustSize()
+        if hasattr(self, 'message_show_all_btn'):
+            link = self.message_show_all_btn
+            link.setText("Show Less" if self._message_show_all else "Show All")
+            link.adjustSize()
+            link.setVisible(total > MESSAGE_ROW_LIMIT)
         self._reposition_message_filter_btn()
+
+    def _toggle_message_show_all(self) -> None:
+        """Switch the message table between the newest MESSAGE_ROW_LIMIT rows
+        and every record."""
+        self._message_show_all = not self._message_show_all
+        self._load_message_data()
 
     def _fetch_earthquake_events(self) -> list:
         """Fetch and cache USGS earthquake GeoJSON. Returns cached data on failure."""
@@ -8770,7 +8893,7 @@ window.commstatBouncePin = function(srid) {
             shared_by = f"Shared by {row[4] or 'unknown'}"
             if row[3]:
                 shared_by += f" on {row[3][:10]}"
-        self._play_video(video_id, shared_by)
+        self._play_video(video_id, shared_by, row[2] or "")
         self.db.mark_video_played(video_row_id)
         self._update_video_button_indicator()
         # Instagram POC kept for reference — embed loads but playback fails:
@@ -8805,14 +8928,18 @@ window.commstatBouncePin = function(srid) {
         self._update_video_button_indicator()
         self._play_video_at_index()
 
-    def _play_video(self, video_id: str, shared_by: str = "") -> None:
+    def _play_video(self, video_id: str, shared_by: str = "", title: str = "") -> None:
         """Play a YouTube video in the map pane; the map returns when it ends."""
         # Make sure the web view is the visible pane in the map stack
         if self.map_stack.currentWidget() is not self.map_widget:
             self._set_map_view_mode(getattr(self, '_last_map_region', 'us'))
 
+        title = title.strip()
         html = (_VIDEO_PLAYER_HTML.replace("__VIDEO_ID__", video_id)
+                .replace("__VIDEO_TITLE__", html_module.escape(title))
                 .replace("__SHARED_BY__", html_module.escape(shared_by)))
+        if not title:
+            html = html.replace('<div id="videoTitle">', '<div id="videoTitle" style="display:none">')
         if not shared_by:
             html = html.replace('<div id="sharedBy">', '<div id="sharedBy" style="display:none">')
         self.map_widget.setHtml(html, QUrl("http://localhost/"))
@@ -8990,9 +9117,12 @@ window.commstatBouncePin = function(srid) {
         from qrz_lookup import StatRepDetailDialog
         colors = {key: self.config.get_color(key) for key in (
             'module_background', 'module_foreground', 'title_bar_background', 'title_bar_foreground',
-            'data_background', 'program_background', 'program_foreground', 'condition_green',
+            'data_background', 'condition_green',
             'condition_yellow', 'condition_red', 'condition_gray', 'condition_purple', 'condition_magenta',
         )}
+        # The dialog's title strip takes the menu bar colors, like every module.
+        colors['program_background'] = self.config.get_color('menu_background')
+        colors['program_foreground'] = self.config.get_color('menu_foreground')
         dlg = StatRepDetailDialog(
             record_id, callsign, self._internet_available,
             commsrvr_url=_COMMSRVR,
@@ -9047,7 +9177,8 @@ window.commstatBouncePin = function(srid) {
 
     @_guard_slot
     def _on_message_click(self, item: QTableWidgetItem) -> None:
-        """From callsign (col 3) opens detail view; all other cells copy their text."""
+        """From callsign (col 3) opens detail view (RFI Watcher Reports for a
+        Watcher Report row); all other cells copy their text."""
         _FROM_COL = 3
         row = item.row()
 
@@ -9060,6 +9191,14 @@ window.commstatBouncePin = function(srid) {
                 message_text = (message_item.data(QtCore.Qt.UserRole) or message_item.text()) if message_item else ""
                 msg_id = msg_id_item.text().strip() if msg_id_item else ""
                 record_id = callsign_item.data(QtCore.Qt.UserRole)
+                # Watcher Reports (rfi = 4) open in RFI Watcher Reports with that
+                # report selected, instead of the message detail view.
+                if callsign_item.data(QtCore.Qt.UserRole + 1) == RFI_WATCHER_REPORT:
+                    self._on_rfi_watcher_reports()
+                    win = getattr(self, "_rfi_watcher_reports_window", None)
+                    if win is not None:
+                        win.select_report(record_id)
+                    return
                 from qrz_lookup import MessageDetailDialog
                 dlg = MessageDetailDialog(
                     record_id, callsign, message_text, self._internet_available,
@@ -9067,8 +9206,8 @@ window.commstatBouncePin = function(srid) {
                     module_background=self.config.get_color('module_background'),
                     module_foreground=self.config.get_color('module_foreground'),
                     data_background=self.config.get_color('data_background'),
-                    program_background=self.config.get_color('program_background'),
-                    program_foreground=self.config.get_color('program_foreground'),
+                    program_background=self.config.get_color('menu_background'),
+                    program_foreground=self.config.get_color('menu_foreground'),
                     msg_id=msg_id,
                     tcp_pool=self.tcp_pool,
                     connector_manager=self.connector_manager,
@@ -9235,11 +9374,11 @@ window.commstatBouncePin = function(srid) {
 
     def _help_theme_colors(self) -> dict:
         """Live theme colors for help popups, so they track a theme change
-        instead of being stuck on colors fixed at import."""
+        instead of being stuck on the DEFAULT_COLORS baked in at import."""
         return {
             'panel_bg': self.config.get_color('module_background'),
-            'prog_bg': self.config.get_color('program_background'),
-            'prog_fg': self.config.get_color('program_foreground'),
+            'prog_bg': self.config.get_color('menu_background'),
+            'prog_fg': self.config.get_color('menu_foreground'),
         }
 
     def _on_help(self) -> None:
@@ -9282,8 +9421,8 @@ window.commstatBouncePin = function(srid) {
         dlg = QRZLookupDialogCls(
             module_background=self.config.get_color('module_background'),
             module_foreground=self.config.get_color('module_foreground'),
-            program_background=self.config.get_color('program_background'),
-            program_foreground=self.config.get_color('program_foreground'),
+            program_background=self.config.get_color('menu_background'),
+            program_foreground=self.config.get_color('menu_foreground'),
             refresh_callback=self._load_message_data,
             parent=self,
             title=title,
@@ -9670,20 +9809,23 @@ window.commstatBouncePin = function(srid) {
         list_widget.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         list_widget.setStyleSheet(
             f"QListWidget {{ background-color:{data_bg}; alternate-background-color:{alt_bg};"
-            f" color:{data_fg}; border:1px solid {_c('input_border')};"
+            f" color:{data_fg}; border:1px solid {COLOR_INPUT_BORDER};"
             f" font-family:'Kode Mono'; font-size:13px; }}"
             "QListWidget::item { padding:4px 6px; }"
-            f"QListWidget::item:selected {{ background-color:{_c('selection_background')};"
-            f" color:{_c('selection_foreground')}; }}"
+            f"QListWidget::item:selected {{ background-color:{COLOR_SELECTION_BG}; color:{COLOR_SELECTION_FG}; }}"
         )
         for i, headline in enumerate(headlines[:20], 1):
             list_widget.addItem(f"{i}. {headline}")
         layout.addWidget(list_widget)
 
-        # Close button
-        close_btn = QtWidgets.QPushButton("Close")
+        # Close button: standard gray, lower right (as in every module)
+        from ui_helpers import make_button
+        close_row = QtWidgets.QHBoxLayout()
+        close_row.addStretch()
+        close_btn = make_button("Close", COLOR_BTN_CLOSE, 80)
         close_btn.clicked.connect(dialog.accept)
-        layout.addWidget(close_btn)
+        close_row.addWidget(close_btn)
+        layout.addLayout(close_row)
 
         dialog.exec_()
 
@@ -10046,8 +10188,8 @@ window.commstatBouncePin = function(srid) {
         dlg = QRZLookupDialog(
             module_background=self.config.get_color('module_background'),
             module_foreground=self.config.get_color('module_foreground'),
-            program_background=self.config.get_color('program_background'),
-            program_foreground=self.config.get_color('program_foreground'),
+            program_background=self.config.get_color('menu_background'),
+            program_foreground=self.config.get_color('menu_foreground'),
             refresh_callback=self._load_message_data,
             parent=self
         )
@@ -10064,48 +10206,6 @@ window.commstatBouncePin = function(srid) {
     def _on_toggle_save_all_videos(self, checked: bool) -> None:
         """Save all incoming YouTube video shares. Behavior TBD."""
         self.config.set_save_all_videos(checked)
-
-    def _set_ui_theme(self, value: str) -> None:
-        """Save the Theme choice; it takes effect the next time CommStat starts."""
-        if value == self.config.get_ui_theme():
-            return
-        self.config.set_ui_theme(value)
-        from ui_helpers import show_info
-        names = {"auto": "Auto (follow system)", "light": "Light", "dark": "Dark",
-                 "custom": "Custom"}
-        show_info(self, f"Theme set to {names.get(value, value)}.\n\n"
-                        "Restart CommStat to apply it.", "Theme")
-
-    def _on_custom_colors(self) -> None:
-        """Open the Custom colors window; saving it also sets the Theme to Custom."""
-        from theme_colors import CustomColorsDialog
-        dialog = CustomColorsDialog(self)
-        saved = dialog.exec_() == QtWidgets.QDialog.Accepted
-        restart = dialog.restart_requested
-        dialog.deleteLater()
-        if not saved:
-            return
-        self.config.set_ui_theme("custom")
-        self.ui_theme_actions["custom"].setChecked(True)
-        if restart:
-            self.restart_commstat()
-            return
-        from ui_helpers import show_info
-        show_info(self, "Custom colors saved and Theme set to Custom.\n\n"
-                        "Restart CommStat to apply them.", "Theme")
-
-    def restart_commstat(self) -> None:
-        """Close CommStat the normal way (as Exit does), then start it again.
-        main() starts the new copy only after this one has fully closed, so
-        the two never share the database or JS8Call connections."""
-        if not _restart_command():
-            from ui_helpers import show_error
-            show_error(self, "CommStat could not find its own program file to restart.\n"
-                             "Please close and start it again yourself.")
-            return
-        _restart["wanted"] = True
-        self.close()
-        QtWidgets.QApplication.quit()
 
     def _on_alerts_messages_help(self) -> None:
         """Explain the Save all Alerts / Videos checkboxes and how Status
@@ -10233,7 +10333,9 @@ window.commstatBouncePin = function(srid) {
             rfi_value = int(row_data[11]) if is_message_table and len(row_data) > 11 and row_data[11] else 0
         except (ValueError, TypeError):
             rfi_value = 0
-        row_is_rfi = rfi_value in (1, 2)
+        # Highlighted message rows: RFI (1) pink, RFI reply (2) gray, Watcher Report (4) light green.
+        rfi_row_color = {1: "#FFD1DC", 2: "#D9D9D9", RFI_WATCHER_REPORT: "#D1FFD1"}.get(rfi_value)
+        row_is_rfi = rfi_row_color is not None
 
         for col_num, value in enumerate(row_data[:table.columnCount()]):
             display_value = str(value) if value is not None else ""
@@ -10283,15 +10385,17 @@ window.commstatBouncePin = function(srid) {
                         table.setItem(row_num, col_num, item)
                         continue
 
-                    # Default SNR-based coloring
+                    # Default SNR-based coloring. Always the bright (Classic)
+                    # colors: a theme's Medium/Dark status level does not apply here.
                     db_value = int(value) if value is not None else 0
                     item.setToolTip(f"   RF SNR {db_value}")
+                    bright = theme.status_colors("bright")
                     if db_value >= -5:
-                        color = QColor(self.config.get_color('condition_green'))
+                        color = QColor(bright['condition_green'])
                     elif db_value >= -16:
-                        color = QColor(self.config.get_color('condition_yellow'))
+                        color = QColor(bright['condition_yellow'])
                     else:
-                        color = QColor(self.config.get_color('condition_red'))
+                        color = QColor(bright['condition_red'])
                     item.setBackground(color)
                 except (ValueError, TypeError):
                     pass
@@ -10338,7 +10442,7 @@ window.commstatBouncePin = function(srid) {
                 font.setBold(True)
                 item.setFont(font)
                 item.setForeground(QColor("#333333"))
-                item.setBackground(QColor("#FFD1DC") if rfi_value == 1 else QColor("#D9D9D9"))
+                item.setBackground(QColor(rfi_row_color))
             elif (is_statrep_table and col_num in (StatRepCol.GRID, StatRepCol.COMMENTS)) or (is_message_table and col_num == 7):
                 item.setFont(QtGui.QFont("Kode Mono", -1))
             elif (is_statrep_table and col_num in (StatRepCol.FREQ, StatRepCol.FROM_CALLSIGN, StatRepCol.GLOBAL_ID, StatRepCol.SR_ID)) or (is_message_table and col_num in (2, 3, 5, 6)):
@@ -10421,6 +10525,7 @@ window.commstatBouncePin = function(srid) {
             cs_item = table.item(row_num, 3)
             if cs_item:
                 cs_item.setData(QtCore.Qt.UserRole, row_data[10])
+                cs_item.setData(QtCore.Qt.UserRole + 1, rfi_value)
 
     def _get_normalization_settings(self) -> Tuple[bool, Optional[Dict[str, str]]]:
         """Get text normalization flag and abbreviations dict.
@@ -10494,10 +10599,14 @@ window.commstatBouncePin = function(srid) {
         dialog = Cls(self, callsign=self._current_callsign())
         dialog.exec_()
         dialog.release()  # frees the dialog, but only after its worker thread has finished
+        self._apply_rfi_menu_visibility()
+        self._apply_themes_menu_visibility()
 
-    @staticmethod
-    def _rfi_watch_floor_path() -> str:
-        return os.path.join(os.path.dirname(os.path.abspath(__file__)), "rfi_watch_floor.py")
+    def _apply_rfi_menu_visibility(self) -> None:
+        """Show/hide the Tools-menu RFI Watch Floor entry per controls.RFIModule."""
+        action = self.actions.get("rfi_watch_floor")
+        if action is not None:
+            action.setVisible(self.db.get_rfi_module_enabled())
 
     def _on_rfi_watch_floor(self) -> None:
         """Open the RFI Watch Floor as an in-process modeless window; reuse if already open."""
@@ -10513,8 +10622,8 @@ window.commstatBouncePin = function(srid) {
             refresh_callback=self._load_message_data,
             panel_bg=self.config.get_color('module_background'),
             panel_fg=self.config.get_color('module_foreground'),
-            prog_bg=self.config.get_color('program_background'),
-            prog_fg=self.config.get_color('program_foreground'),
+            prog_bg=self.config.get_color('menu_background'),
+            prog_fg=self.config.get_color('menu_foreground'),
             data_bg=self.config.get_color('data_background'),
             data_fg=self.config.get_color('data_foreground'),
             parent=self,
@@ -10526,6 +10635,34 @@ window.commstatBouncePin = function(srid) {
             ww, wh = win.width(), win.height()
             win.move(geo.x() + (geo.width() - ww) // 2, geo.y() + (geo.height() - wh) // 2)
         self._rfi_watch_floor_window = win
+        win.show()
+
+    def _on_rfi_watcher_reports(self) -> None:
+        """Open RFI Watcher Reports (optional add-on) as an in-process modeless
+        window; reuse it if already open."""
+        existing = getattr(self, "_rfi_watcher_reports_window", None)
+        if existing is not None and existing.isVisible():
+            existing.raise_()
+            existing.activateWindow()
+            return
+        if existing is not None:
+            existing.deleteLater()  # closed earlier; build a fresh one (picks up theme changes)
+        Cls = self._resolve_dialog_class("rfi_watcher_reports", "WatcherReportsWindow")
+        win = Cls(
+            panel_bg=self.config.get_color('module_background'),
+            panel_fg=self.config.get_color('module_foreground'),
+            prog_bg=self.config.get_color('menu_background'),
+            prog_fg=self.config.get_color('menu_foreground'),
+            data_bg=self.config.get_color('data_background'),
+            data_fg=self.config.get_color('data_foreground'),
+            title_bg=self.config.get_color('title_bar_background'),
+            title_fg=self.config.get_color('title_bar_foreground'),
+            parent=self,
+        )
+        geo = self.geometry()
+        win.move(geo.x() + (geo.width() - win.width()) // 2,
+                 geo.y() + (geo.height() - win.height()) // 2)
+        self._rfi_watcher_reports_window = win
         win.show()
 
     def _populate_filter_groups_menu(self) -> None:
@@ -11727,6 +11864,12 @@ window.commstatBouncePin = function(srid) {
                 # Skip messages not to our callsigns
                 return ("", None)
 
+        # RFI Watch Floor check-ins/outs and notices are plain group messages;
+        # flag them rfi=3 (Watcher Reports rfi=4) so "Delete RFI Messages"
+        # clears them too.
+        if rfi == 0:
+            rfi = watch_floor_rfi_flag(message_text, msg_target)
+
         # Build data dict for insertion
         data = {
             'datetime': utc,
@@ -12114,6 +12257,20 @@ window.commstatBouncePin = function(srid) {
             self._sound_player.play(msg_type)
         self._pending_sound_type = None
 
+    def _apply_themes_menu_visibility(self) -> None:
+        """Show the Settings-menu Themes entry only when the database has the
+        themes table (older databases get it from a server update)."""
+        action = self.actions.get("themes")
+        if action is not None:
+            action.setVisible(self.db.themes_available())
+
+    def _on_themes(self) -> None:
+        """Open the Themes dialog (choose, create, import and export color themes)."""
+        Cls = self._resolve_dialog_class("themes", "ThemesDialog")
+        dlg = Cls(self.db, self.config, parent=self)
+        dlg.exec_()
+        dlg.deleteLater()
+
     def _on_sound_settings(self) -> None:
         """Open Sound Settings dialog (per-event sound file + enable)."""
         Cls = self._resolve_dialog_class("sound_settings", "SoundSettingsDialog")
@@ -12165,7 +12322,7 @@ window.commstatBouncePin = function(srid) {
         layout.setSpacing(10)
 
         layout.addWidget(make_title_strip(
-            title, self.config.get_color('program_background'), self.config.get_color('program_foreground')
+            title, self.config.get_color('menu_background'), self.config.get_color('menu_foreground')
         ))
 
         # Image label (shows loading text, then image or error)
@@ -12241,30 +12398,6 @@ window.commstatBouncePin = function(srid) {
 # Application Entry Point
 # =============================================================================
 
-_restart = {"wanted": False}   # set by MainWindow.restart_commstat()
-
-
-def _restart_command():
-    """(python, [this script, original arguments ...], folder) to start CommStat
-    again exactly as it was started, or None if the script can't be found."""
-    script = os.path.abspath(__file__)
-    if not (sys.executable and os.path.exists(script)):
-        return None
-    return sys.executable, [script] + sys.argv[1:], os.getcwd()
-
-
-def _start_new_copy() -> None:
-    """Start a new CommStat, independent of this process (which is about to
-    end). The environment, including COMMSTAT_THEME, is passed on unchanged."""
-    command = _restart_command()
-    if command is None:
-        return
-    python, args, folder = command
-    started = QtCore.QProcess.startDetached(python, args, folder)
-    ok = started[0] if isinstance(started, tuple) else started
-    print("Restarting CommStat..." if ok else "[restart] Could not start CommStat again.")
-
-
 def main() -> None:
     """Application entry point."""
     # Replace commstat.py with commstat-copy.py if the copy exists
@@ -12291,7 +12424,7 @@ def main() -> None:
     QtWidgets.QApplication.setAttribute(Qt.AA_EnableHighDpiScaling, True)
     QtWidgets.QApplication.setAttribute(Qt.AA_UseHighDpiPixmaps, True)
     app = QtWidgets.QApplication(sys.argv)
-    theme.apply_to_app(app)   # Fusion style; light or dark palette
+    theme.apply_to_app(app, DEFAULT_COLORS)   # Fusion style on every OS (theme-work)
 
     # Install tile scheme handler on the default profile
     _tile_handler = TileSchemeHandler("tilesPNG2")
@@ -12304,10 +12437,7 @@ def main() -> None:
     _web_settings.setAttribute(QWebEngineSettings.FullScreenSupportEnabled, True)
 
     # Set tooltip colors to match Windows (tan background, black text)
-    app.setStyleSheet(
-        f"QToolTip {{ background-color: {_c('tooltip_background')}; color: {_c('tooltip_foreground')};"
-        f" border: 1px solid {_c('tooltip_foreground')}; }}"
-    )
+    app.setStyleSheet(APP_TOOLTIP_QSS)
 
     # Load bundled fonts
     from PyQt5.QtGui import QFontDatabase
@@ -12346,10 +12476,7 @@ def main() -> None:
     window = MainWindow(config, db)
     window.show()
 
-    exit_code = app.exec_()
-    if _restart["wanted"]:
-        _start_new_copy()
-    sys.exit(exit_code)
+    sys.exit(app.exec_())
 
 
 if __name__ == "__main__":

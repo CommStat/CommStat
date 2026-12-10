@@ -21,11 +21,11 @@ from PyQt5.QtWidgets import (
     QHeaderView, QMessageBox, QAbstractItemView, QWidget,
 )
 
+from constants import COLOR_NOTE_TEXT
 from constants import (
-    WATCHLIST_OBJECT_COLORS, WATCHLIST_OBJECT_SHAPES,
+    DEFAULT_COLORS, WATCHLIST_OBJECT_COLORS, WATCHLIST_OBJECT_SHAPES,
     DEFAULT_OBJECT_COLOR, DEFAULT_OBJECT_SHAPE, COLOR_BTN_HELP,
 )
-from theme import color as _c
 from ui_helpers import (
     make_button, make_input, make_combobox, confirm, apply_standard_dialog_chrome,
     make_title_strip, wrap_fixed, DIALOG_TABLE_QSS, UpperCaseLineEdit,
@@ -34,8 +34,8 @@ from help import show_watchlist_pins_help
 
 # ── Constants ──────────────────────────────────────────────────────────────────
 
-_PANEL_BG = _c("module_background")
-_PANEL_FG = _c("module_foreground")
+_PANEL_BG = DEFAULT_COLORS.get("module_background",    "#DDDDDD")
+_PANEL_FG = DEFAULT_COLORS.get("module_foreground",    "#000000")
 
 _COL_ADD     = "#28a745"
 _COL_EDIT    = "#007bff"
@@ -122,7 +122,7 @@ class WatchlistsDialog(QDialog):
 
         # ── Note ──────────────────────────────────────────────────────────────
         note = QLabel(
-            f"<b><span style='color:{_c('note_foreground_deep')}'>Note:</span></b>"
+            f"<b><span style='color:{COLOR_NOTE_TEXT}'>Note:</span></b>"
             f" <span style='color:{_PANEL_FG}'>Watchlist members appear as objects"
             f" on the map — turn them on under Map &rarr; Watchlist Overlay</span>"
         )

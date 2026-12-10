@@ -19,9 +19,10 @@ from PyQt5.QtWidgets import (
 from PyQt5.QtCore import Qt, QRegExp, pyqtSignal
 from PyQt5.QtGui import QFont, QRegExpValidator, QIcon, QColor
 
+from constants import COLOR_INPUT_BG
 from constants import (
-    COLOR_BTN_GREEN, COLOR_BTN_RED, COLOR_BTN_CLOSE, )
-from theme import color as _c
+    COLOR_BTN_GREEN, COLOR_BTN_RED, COLOR_BTN_CLOSE, COLOR_INPUT_TEXT, COLOR_INPUT_BORDER,
+)
 from ui_helpers import (
     make_button, make_input, make_combobox, make_title_strip, apply_standard_dialog_chrome,
 )
@@ -679,7 +680,7 @@ def populate_combo(combo, section, group_order=None, hide_reserved_items=None):
         font = QFont()
         font.setBold(True)
         item.setFont(font)
-        item.setForeground(QColor(_c("list_group_heading")))
+        item.setForeground(QColor("#00008B"))
         for code in codes:
             combo.addItem(" " + f"{code}-{entries[code].get('name', 'Unknown')}")
             used.add(code)
@@ -1025,7 +1026,7 @@ class BrevityApp(QMainWindow):
         self.setStyleSheet(f"""
             QMainWindow {{ background-color: {self.panel_bg}; color: {self.panel_fg}; }}
             QLabel {{ color: {self.panel_fg}; font-family: Roboto; font-weight: bold; font-size: 13px; }}
-            QTextEdit {{ background-color: {_c('input_background')}; color: {_c('input_foreground')}; border: 1px solid {_c('input_border')}; font-family: 'Kode Mono'; font-size: 12pt; }}
+            QTextEdit {{ background-color: {COLOR_INPUT_BG}; color: {COLOR_INPUT_TEXT}; border: 1px solid {COLOR_INPUT_BORDER}; font-family: 'Kode Mono'; font-size: 12pt; }}
         """)
         central = QWidget()
         self.setCentralWidget(central)

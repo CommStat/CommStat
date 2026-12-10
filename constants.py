@@ -14,7 +14,7 @@ from typing import Dict
 # Application Identity
 # =============================================================================
 
-VERSION = "5.9.2"
+VERSION = "6.0"
 
 # Identifies CommStat in outbound HTTP requests (User-Agent) and the QRZ XML "agent" field.
 USER_AGENT = f"CommStat/{VERSION}"
@@ -31,7 +31,7 @@ TELEGRAM_INVITE_URL = "https://t.me/+3k3n7O8a1yI1N2E5"
 # lets edits to files like maintenance.py show up without restarting
 # CommStat. Leave False for normal/shipped runs.
 DEV_RELOAD_DIALOGS = False
-WINDOW_TITLE = f"CommStat (version {VERSION}) by N0DDK & N1MAG"
+WINDOW_TITLE = f"CommStat  {VERSION}"
 WINDOW_SIZE = (1360, 768)
 CONFIG_FILE = "config.ini"
 ICON_FILE = "radiation-32.png"
@@ -68,18 +68,10 @@ FONT_MONO_STACK   = "'Kode Mono'"
 # UI Colors
 # =============================================================================
 
-# These are the LIGHT theme's values. theme.py builds its light color set from
-# them; code that draws something should ask theme.color("<job name>") instead
-# of using these names directly, so the color follows the light/dark setting.
-# The COLOR_BTN_* action-button colors are fixed and may be used directly.
+# Input / form field colors (COLOR_INPUT_TEXT, COLOR_INPUT_BORDER, COLOR_DISABLED_BG,
+# COLOR_DISABLED_TEXT) follow the theme; they are defined at the end of this file.
 
-# Input / form fields
-COLOR_INPUT_TEXT    = "#333333"
-COLOR_INPUT_BORDER  = "#cccccc"
-COLOR_DISABLED_BG   = "#e9ecef"
-COLOR_DISABLED_TEXT = "#999999"
-
-# Semantic button colors
+# Semantic button colors: the same in every theme
 COLOR_BTN_RED   = "#dc3545"
 COLOR_BTN_GREEN = "#28a745"
 COLOR_BTN_BLUE  = "#007bff"
@@ -89,8 +81,12 @@ COLOR_BTN_HELP  = "#e83e8c"  # Help buttons app-wide
 COLOR_BTN_CLOSE = "#555555"  # Close/dismiss buttons app-wide
 
 # =============================================================================
-# Default Color Scheme - the light theme's values (read through theme.py)
+# Default Color Scheme: the Classic theme
 # =============================================================================
+# These are the Classic values. The selected theme (theme.py) replaces the
+# themeable ones at the end of this file, before any other module reads them.
+# The condition_* colors carry meaning in every theme; a theme only picks how
+# bright green/yellow/red/gray are (theme.STATUS_LEVELS). These are "bright".
 
 DEFAULT_COLORS: Dict[str, str] = {
     # Main window
@@ -98,6 +94,8 @@ DEFAULT_COLORS: Dict[str, str] = {
     'program_foreground': '#FFFFFF',
     'menu_background': '#3050CC',          # Blue
     'menu_foreground': '#FFFFFF',
+    'dropdown_background': '#E4E4E4',      # Menu dropdowns
+    'dropdown_foreground': '#242424',
     'title_bar_background': '#F07800',     # Orange
     'title_bar_foreground': '#FFFFFF',
     # News feed marquee
@@ -110,7 +108,7 @@ DEFAULT_COLORS: Dict[str, str] = {
     #'condition_green': '#28A745',          # Good / normal
     'condition_green': '#20AA20',          # Good / normal
     #'condition_yellow': '#FFFF77',         # Caution / degraded
-    'condition_yellow': '#FFDC78',         # Caution / degraded
+    'condition_yellow': '#FBEA1D',         # Caution / degraded  old color: #FFDC78
     #'condition_red': '#DC3534',            # Critical / emergency
     'condition_red': '#CC2020',            # Critical / emergency
     'condition_gray': '#6C757D',           # Unknown / no data
@@ -125,6 +123,22 @@ DEFAULT_COLORS: Dict[str, str] = {
     # Module / dialog background
     'module_background': '#E4E4E4',
     'module_foreground': '#242424',
+    'note_foreground': '#AA0000',          # "Note:" labels in dialogs
+    'muted_foreground': '#555555',         # Secondary text, help headings
+    # Inputs (text boxes, dropdowns, message boxes)
+    'input_background': '#FFFFFF',
+    'input_foreground': '#333333',
+    'input_border': '#cccccc',
+    'disabled_background': '#e9ecef',
+    'disabled_foreground': '#999999',
+    # Tables
+    'grid_line': '#D2D0CF',
+    'link_foreground': '#0000CC',          # Clickable callsigns and links
+    'selection_background': '#cce5ff',
+    'selection_foreground': '#000000',
+    # Tooltips
+    'tooltip_background': '#FFFFE1',
+    'tooltip_foreground': '#000000',
 }
 
 # =============================================================================
@@ -332,3 +346,93 @@ DEFAULT_RSS_FEEDS: Dict[str, str] = {
     "NPR News":   "https://feeds.npr.org/1001/rss.xml",
     "Reuters":    "https://news.google.com/rss/search?q=when:24h+site:reuters.com&hl=en-US&gl=US&ceid=US:en",
 }
+
+# =============================================================================
+# RFI Watch Floor message tags (messages.rfi = 3, Watcher Reports = 4)
+# =============================================================================
+# The Watch Floor's Check In / Check Out / Watcher Notice / Watcher Report go out
+# as plain group messages. Watcher Reports are saved with rfi = 4, the rest with
+# rfi = 3, so Data Manager's "Delete RFI Messages" (rfi > 0) clears them along
+# with RFIs (1) and replies (2).
+# Matching follows the rules rfi_watch_floor.py uses to read them back.
+
+RFI_SYSTEM_MESSAGE = 3
+RFI_WATCHER_REPORT = 4
+
+WATCH_FLOOR_PRESENCE_TAGS = ("WF CHECKING IN*", "WF CHECKING OUT*", "WF CHECKIN", "CHECKING OUT*")
+WATCH_FLOOR_NOTICE_TAG = "NOTICE*"
+WATCH_FLOOR_NOTICE_GROUP = "WATCHER"
+WATCH_FLOOR_REPORT_TAGS = ("RFI WATCHER REPORT*", "RFI WATCH FLOOR REPORT*")
+
+
+def starts_with_tag(message: str, tag: str) -> bool:
+    """True when message is tag alone, or tag followed by more text after a
+    space or a new line (stored as "||"). Any case."""
+    text = (message or "").strip().upper()
+    tag = tag.upper()
+    if not text.startswith(tag):
+        return False
+    rest = text[len(tag):]
+    return not rest or rest[0].isspace() or rest.startswith("||")
+
+
+def is_watch_floor_message(message: str, target: str) -> bool:
+    """True when a plain group message is RFI Watch Floor traffic: a check-in or
+    check-out, a Watcher Notice to WATCHER, or a Watcher Report (any case)."""
+    text = (message or "").strip().upper()
+    if not text:
+        return False
+    for tag in WATCH_FLOOR_PRESENCE_TAGS:
+        if starts_with_tag(text, tag):
+            return True
+    if any(tag in text for tag in WATCH_FLOOR_REPORT_TAGS):
+        return True
+    group = (target or "").strip().lstrip("@").upper()
+    return group == WATCH_FLOOR_NOTICE_GROUP and WATCH_FLOOR_NOTICE_TAG in text
+
+
+def watch_floor_rfi_flag(message: str, target: str) -> int:
+    """messages.rfi value for a plain group message: RFI_WATCHER_REPORT (4) for
+    a Watcher Report, RFI_SYSTEM_MESSAGE (3) for other Watch Floor traffic,
+    0 for anything else."""
+    text = (message or "").upper()
+    if any(tag in text for tag in WATCH_FLOOR_REPORT_TAGS):
+        return RFI_WATCHER_REPORT
+    return RFI_SYSTEM_MESSAGE if is_watch_floor_message(message, target) else 0
+
+
+# =============================================================================
+# Active theme
+# =============================================================================
+# Must stay at the end of this file: it replaces the Classic colors above with
+# the selected theme's, and the names below are then read from the result.
+
+import theme as _theme
+
+_theme.apply_saved(globals())
+
+COLOR_INPUT_BG      = DEFAULT_COLORS['input_background']
+COLOR_INPUT_TEXT    = DEFAULT_COLORS['input_foreground']
+COLOR_INPUT_BORDER  = DEFAULT_COLORS['input_border']
+COLOR_DISABLED_BG   = DEFAULT_COLORS['disabled_background']
+COLOR_DISABLED_TEXT = DEFAULT_COLORS['disabled_foreground']
+COLOR_SELECTION_BG  = DEFAULT_COLORS['selection_background']
+COLOR_SELECTION_FG  = DEFAULT_COLORS['selection_foreground']
+COLOR_GRID_LINE     = DEFAULT_COLORS['grid_line']
+COLOR_LINK          = DEFAULT_COLORS['link_foreground']
+COLOR_MUTED_TEXT    = DEFAULT_COLORS['muted_foreground']
+COLOR_NOTE_TEXT     = DEFAULT_COLORS['note_foreground']
+COLOR_TOOLTIP_BG    = DEFAULT_COLORS['tooltip_background']
+COLOR_TOOLTIP_FG    = DEFAULT_COLORS['tooltip_foreground']
+
+# Character counters under message boxes: dialog text softened one sixth of the
+# way toward the dialog background (#444444 in Classic), so it stays readable
+# on any theme's dialog background.
+COLOR_COUNTER_TEXT = _theme.mix(
+    DEFAULT_COLORS['module_foreground'], DEFAULT_COLORS['module_background'], 1 / 6)
+
+# Application-wide tooltip style.
+APP_TOOLTIP_QSS = (
+    f"QToolTip {{ background-color: {COLOR_TOOLTIP_BG}; color: {COLOR_TOOLTIP_FG};"
+    f" border: 1px solid {COLOR_TOOLTIP_FG}; }}"
+)

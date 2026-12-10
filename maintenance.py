@@ -38,11 +38,11 @@ from PyQt5 import QtGui
 from PyQt5.QtCore import Qt, QThread, QTimer, QUrl, pyqtSignal
 from PyQt5.QtWidgets import QDialog, QVBoxLayout, QHBoxLayout, QLabel, QFrame, QScrollArea, QWidget
 
+from constants import COLOR_NOTE_TEXT
 from constants import (
-    COLOR_BTN_GREEN, COLOR_BTN_CLOSE, COMMSRVR_URL,
+    DEFAULT_COLORS, COLOR_BTN_GREEN, COLOR_BTN_CLOSE, COMMSRVR_URL,
     COLOR_BTN_BLUE,
 )
-from theme import color as _c, recolor_html
 from db_utils import db_connect
 from ui_helpers import (
     apply_standard_dialog_chrome, make_button, make_input, make_title_strip, connect_single,
@@ -52,11 +52,12 @@ from ssl_utils import create_verified_ssl_context
 
 # ── Constants ──────────────────────────────────────────────────────────────────
 
-_PANEL_BG = _c("module_background")
-_PANEL_FG = _c("module_foreground")
+_PANEL_BG = DEFAULT_COLORS.get("module_background", "#DDDDDD")
+_PANEL_FG = DEFAULT_COLORS.get("module_foreground", "#000000")
 _BOX_BG = QtGui.QColor(_PANEL_BG).lighter(110).name()
 
 _MAINTENANCE_URL = COMMSRVR_URL + "/maintenance-808585.php"
+_RFI_ENABLE_CODE = "RFI911"   # handled locally, never sent to the server
 
 _WIN_W = 720
 _WIN_H = 400
@@ -86,7 +87,7 @@ _PRESET_CODES = [
      "For users without a <b>QRZ subscription</b>, you can run this code "
      "twice a year. The <b>CommStat</b> server’s QRZ data will be updated "
      "in January and July.<br><br>"
-     "<b><span style='color:#CC0000;'>Note:</span></b> This update may take "
+     f"<b><span style='color:{COLOR_NOTE_TEXT};'>Note:</span></b> This update may take "
      "up to 10 minutes to complete, depending on the number of records "
      "being updated."),
     ("AC1984", "Download Latest Version of CommStat",
@@ -94,7 +95,7 @@ _PRESET_CODES = [
      "<a href='https://commstat.app/downloads.php'>https://commstat.app/downloads.php</a>."
      "<br><br>"
      "If you missed this version, use this code to retrieve it again.<br><br>"
-     "<b><span style='color:#CC0000;'>Note:</span></b> The download trigger "
+     f"<b><span style='color:{COLOR_NOTE_TEXT};'>Note:</span></b> The download trigger "
      "may take up to three minutes to complete."),
     ("DY4088", "Remove All 1-click Watchlists",
      "Removes every <b>1-click Watchlist</b> you have installed, along with "
@@ -104,7 +105,7 @@ _PRESET_CODES = [
      "Watchlist, and the watchlists that were missing addresses now have "
      "them. To get the updated data, run this code, then reinstall the "
      "watchlists you want from <b>Manage Watchlists</b> → <b>Presets</b>.<br><br>"
-     "<b><span style='color:#CC0000;'>Note:</span></b> This update runs "
+     f"<b><span style='color:{COLOR_NOTE_TEXT};'>Note:</span></b> This update runs "
      "instantly — there is no waiting period."),
 ]
 
@@ -314,7 +315,7 @@ class MaintenanceDialog(QDialog):
         """Builds a bordered "code + title + description" box for the Available Codes section."""
         box = QFrame()
         box.setStyleSheet(
-            f"QFrame {{ background-color:{_BOX_BG}; border:1px solid {_c('panel_border')}; border-radius:4px; }}"
+            f"QFrame {{ background-color:{_BOX_BG}; border:1px solid #999999; border-radius:4px; }}"
         )
 
         row = QVBoxLayout(box)
@@ -330,7 +331,7 @@ class MaintenanceDialog(QDialog):
         )
         row.addWidget(lbl_code)
 
-        lbl_description = QLabel(recolor_html(description))   # note colors follow the theme
+        lbl_description = QLabel(description)
         lbl_description.setWordWrap(True)
         lbl_description.linkActivated.connect(
             lambda url: open_external_url(self, QUrl(url), panel_bg=_PANEL_BG)
@@ -350,6 +351,11 @@ class MaintenanceDialog(QDialog):
             self.lbl_status.setText("Enter a code.")
             return
 
+        # Local-only code: turns on the RFI tools without contacting the server.
+        if code.upper() == _RFI_ENABLE_CODE:
+            self._enable_rfi_module()
+            return
+
         self.code_edit.setEnabled(False)
         self.btn_run.setEnabled(False)
         self.lbl_status.setText("Checking…")
@@ -357,6 +363,23 @@ class MaintenanceDialog(QDialog):
         self._worker = _MaintenanceWorker(code, self._callsign)
         self._worker.result_ready.connect(self._on_worker_result)
         self._worker.start()
+
+    def _enable_rfi_module(self) -> None:
+        """Set controls.RFIModule = 1 (handles the local RFI911 code)."""
+        try:
+            with db_connect() as conn:
+                conn.execute("UPDATE controls SET RFIModule = 1 WHERE id = 1")
+                conn.commit()
+        except sqlite3.Error as e:
+            show_help_dialog(self, "Maintenance", f"Update failed: {e}", width=360, height=220)
+            return
+        show_help_dialog(
+            self, "Maintenance",
+            "The RFI tools have been enabled.<br><br>"
+            "<b>RFI Watch Floor</b> is now in the Tools menu.",
+            width=360, height=220,
+        )
+        self.accept()
 
     def release(self) -> None:
         """Free this dialog after exec_() returns (call instead of deleteLater()).

@@ -30,37 +30,18 @@ map.html
 .DS_Store
 Thumbs.db
 
-# Logs and temp files
+# Logs
 *.log
-output.txt
-copyDIRECTED.TXT
 
 # Claude Code (private)
 CLAUDE.md
 .claude/
 
-# Demo mode files (generated for demonstrations)
-demo_mode.py
-
 # Local slideshow images (not distributed)
 my_images/
 
-# Documentation (internal development notes)
-BACKBONE_DATA_MESSAGES.md
-F304_F301_GRID_LOOKUP.md
-MESSAGES_DATE_FIELD_FIX.md
-MESSAGE_CLEANUP_FIX.md
-MESSAGE_PROCESSING_SIMPLIFICATION.md
-STATREP_FIELD_RENAME_SUMMARY.md
-STATREP_REFACTOR_SUMMARY.md
-TCP_PROCESSING_REVIEW.md
-TCP_REFACTORING_COMPLETE.md
-TEST_RESULTS.md
-TIME_BASED_ID_IMPLEMENTATION.md
-rfi_watch_floor.py
-rfi_watch_floor-original.py
-rfi_watch_floor_demo.py
-rfi_watch_floor_issues.md
-rfi_watch_floor1dot7.py
-rfi_schedule.py
-rfi_tx.txt
+# Spell checker personal word list
+spell_words.txt
+
+# Built-in theme rows (run by hand, delivered by db_update)
+themes_builtin.sql

@@ -19,17 +19,17 @@ from PyQt5.QtWidgets import (
     QHeaderView, QMessageBox, QAbstractItemView, QWidget,
 )
 
-from theme import color as _c
+from constants import DEFAULT_COLORS, COLOR_BTN_HELP
 from ui_helpers import (
     make_button, make_input, make_combobox, make_checkbox_cell,
     confirm, apply_standard_dialog_chrome, make_title_strip, wrap_fixed,
-    DIALOG_TABLE_QSS,
+    DIALOG_TABLE_QSS, show_help_dialog,
 )
 
 # ── Constants ──────────────────────────────────────────────────────────────────
 
-_PANEL_BG = _c("module_background")
-_PANEL_FG = _c("module_foreground")
+_PANEL_BG = DEFAULT_COLORS.get("module_background",    "#DDDDDD")
+_PANEL_FG = DEFAULT_COLORS.get("module_foreground",    "#000000")
 
 _COL_ADD    = "#28a745"
 _COL_EDIT   = "#007bff"
@@ -37,6 +37,7 @@ _COL_DELETE = "#dc3545"
 _COL_CLOSE  = "#555555"
 _COL_SAVE   = "#28a745"
 _COL_CANCEL = "#555555"
+_COL_HELP   = COLOR_BTN_HELP
 
 _WIN_W      = 680
 _WIN_H      = 340
@@ -49,6 +50,32 @@ _NOTIFY_DESCRIPTION = (
     "delivered. Turn this off to "
     "stop both popups — messages still arrive, still send, and still appear in "
     "Messages; only the pop-up alerts are suppressed."
+)
+
+_HELP_HTML = (
+    '<div style="font-family: Roboto; font-size: 13px;">'
+    "<p>User Settings hold this station's identity and a few app-wide preferences. "
+    "Only one entry is allowed &mdash; use <b>Add</b> to create it, <b>Edit</b> "
+    "(or double-click the row) to change it, and <b>Delete</b> to clear it.</p>"
+    "<h3>Callsign</h3>"
+    "<p>Your station callsign. Required. It is used when sending over the Internet, "
+    "when no JS8Call connector supplies a callsign, and to identify messages "
+    "addressed to you.</p>"
+    "<h3>Grid Square</h3>"
+    "<p>Your Maidenhead grid locator (e.g. EM83cv). Used to place your station on "
+    "the map and included in reports you send, such as StatReps and Alerts.</p>"
+    "<h3>State</h3>"
+    "<p>Your two-letter state or province code (e.g. TX). Pre-fills the state in "
+    "StatReps and is included in reports you send.</p>"
+    "<h3>Notifications</h3>"
+    "<p>Controls two popups: one when a message arrives addressed to your callsign, "
+    "and one when the CommStat server confirms a message you sent was delivered. "
+    "Turn this off to stop both popups &mdash; messages still arrive, still send, "
+    "and still appear in Messages; only the pop-up alerts are suppressed.</p>"
+    "<h3>Default Map</h3>"
+    "<p>The map region CommStat shows at startup: United States, European Union, "
+    "Middle East, or SE Asia.</p>"
+    "</div>"
 )
 
 _REGIONS = [
@@ -130,7 +157,7 @@ class UserSettingsDialog(QDialog):
         desc_lbl.setWordWrap(True)
         desc_lbl.setAlignment(Qt.AlignCenter)
         desc_lbl.setStyleSheet(
-            f"QLabel {{ font-family:Roboto; font-size:13px; color:{_c('module_foreground_strong')}; }}"
+            f"QLabel {{ font-family:Roboto; font-size:13px; color:{_PANEL_FG}; }}"
         )
         body.addWidget(desc_lbl)
 
@@ -143,6 +170,7 @@ class UserSettingsDialog(QDialog):
         self.btn_delete = make_button("Delete", _COL_DELETE, 80)
         self.btn_save   = make_button("Save",   _COL_SAVE,   80)
         self.btn_cancel = make_button("Cancel", _COL_CANCEL, 80)
+        self.btn_help   = make_button("Help",   _COL_HELP,   80)
         self.btn_close  = make_button("Close",  _COL_CLOSE,  80)
 
         self.btn_edit.setEnabled(False)
@@ -156,8 +184,10 @@ class UserSettingsDialog(QDialog):
         self.btn_delete.clicked.connect(self._on_delete)
         self.btn_save.clicked.connect(lambda: self._exit_edit_mode(save=True))
         self.btn_cancel.clicked.connect(lambda: self._exit_edit_mode(save=False))
+        self.btn_help.clicked.connect(self._on_help)
         self.btn_close.clicked.connect(self.accept)
 
+        btn_row.addWidget(self.btn_help)
         btn_row.addWidget(self.btn_add)
         btn_row.addWidget(self.btn_edit)
         btn_row.addWidget(self.btn_delete)
@@ -299,7 +329,7 @@ class UserSettingsDialog(QDialog):
             self.db.set_notify_enabled(notify_enabled)
             self.db.set_default_map(region)
 
-        for col in range(5):
+        for col in range(len(_TABLE_COLS)):
             self.table.removeCellWidget(row, col)
 
         self._iw_callsign = self._iw_grid = self._iw_state = self._iw_notify = self._iw_region = None
@@ -338,3 +368,6 @@ class UserSettingsDialog(QDialog):
         self.db.set_notify_enabled(True)
         self.db.set_default_map(_DEFAULT_REGION)
         self._load()
+
+    def _on_help(self) -> None:
+        show_help_dialog(self, "User Settings Help", _HELP_HTML, width=560)

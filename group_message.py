@@ -19,14 +19,17 @@ from PyQt5.QtWidgets import (
     QLabel, QPlainTextEdit,
 )
 
+from constants import COLOR_COUNTER_TEXT
+from constants import COLOR_INPUT_BG
 from constants import (
     SPEED_OPTIONS, INTERNET_RIG,
     COMMSRVR_URL,
+    DEFAULT_COLORS, COLOR_INPUT_TEXT, COLOR_INPUT_BORDER,
     COLOR_BTN_CYAN, COLOR_BTN_BLUE, COLOR_BTN_RED, COLOR_BTN_HELP,
-    RIG_FETCH_DELAY_MS,
+    RIG_FETCH_DELAY_MS, watch_floor_rfi_flag,
 )
-from theme import color as _c
 from db_utils import db_connect
+from spell_check import attach_spell_check
 from id_utils import generate_time_based_id
 from transmit_base import RigDialogMixin
 from ui_helpers import (show_error, show_info, get_internet_user_settings, make_title_strip,
@@ -51,13 +54,13 @@ NEWLINE_PLACEHOLDER  = "||"
 _COMMSRVR = COMMSRVR_URL
 
 
-_PANEL_BG = _c("module_background")
-_PANEL_FG = _c("module_foreground")
-_DATA_BG  = _c("data_background")
-_DATA_FG  = _c("data_foreground")
+_PANEL_BG = DEFAULT_COLORS.get("module_background",    "#DDDDDD")
+_PANEL_FG = DEFAULT_COLORS.get("module_foreground",    "#000000")
+_DATA_BG  = DEFAULT_COLORS.get("data_background",      "#F8F6F4")
+_DATA_FG  = DEFAULT_COLORS.get("data_foreground",      "#000000")
 
 _COL_CANCEL = "#555555"
-_COL_COUNTER = _c("secondary_foreground")  # muted but legible counter text (COLOR_DISABLED_TEXT is too light here)
+_COL_COUNTER = COLOR_COUNTER_TEXT  # muted but legible counter text; follows the theme
 
 _WIN_W          = 700  # matches the Incident dialog
 _WIN_H          = 430
@@ -128,8 +131,8 @@ class GroupMessageDialog(RigDialogMixin, QDialog):
         self.setStyleSheet(
             f"QDialog {{ background-color:{_PANEL_BG}; }}"
             f"QLabel {{ color:{_PANEL_FG}; font-family:Roboto; font-size:13px; }}"
-            f"QPlainTextEdit {{ background-color:{_c('input_background')}; color:{_c('input_foreground')};"
-            f" border:1px solid {_c('input_border')}; border-radius:4px; padding:4px;"
+            f"QPlainTextEdit {{ background-color:{COLOR_INPUT_BG}; color:{COLOR_INPUT_TEXT};"
+            f" border:1px solid {COLOR_INPUT_BORDER}; border-radius:4px; padding:4px;"
             f" font-family:'Kode Mono'; font-size:13px; }}"
         )
 
@@ -237,6 +240,7 @@ class GroupMessageDialog(RigDialogMixin, QDialog):
         body.addLayout(msg_row)
 
         self.message_edit = QPlainTextEdit()
+        attach_spell_check(self.message_edit)
         self.message_edit.setMinimumHeight(160)
         self.message_edit.setPlaceholderText(f"{MAX_MESSAGE_LENGTH} characters max, multiple lines allowed")
         self.message_edit.textChanged.connect(self._enforce_message_limit)
@@ -451,14 +455,17 @@ class GroupMessageDialog(RigDialogMixin, QDialog):
             saved_data: Snapshot from _capture_save_data().
             global_id: The global ID returned by the commsrvr server (0 if unknown).
         """
+        # RFI Watch Floor check-ins/outs and notices are saved as rfi=3, Watcher
+        # Reports as rfi=4, so "Delete RFI Messages" clears them too.
+        rfi = watch_floor_rfi_flag(saved_data['message'], saved_data['target'])
         with db_connect() as conn:
             conn.execute(
                 "INSERT OR REPLACE INTO messages "
-                "(global_id, datetime, date, freq, db, source, msg_id, from_callsign, target, message) "
-                "VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                "(global_id, datetime, date, freq, db, source, msg_id, from_callsign, target, message, rfi) "
+                "VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (global_id, saved_data['datetime_str'], saved_data['date_only'], saved_data['frequency'], 30,
                  saved_data['source'], saved_data['msg_id'], saved_data['callsign'],
-                 saved_data['target'], saved_data['message'])
+                 saved_data['target'], saved_data['message'], rfi)
             )
             conn.commit()
 

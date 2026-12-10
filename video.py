@@ -23,8 +23,7 @@ from PyQt5.QtWidgets import (
     QLabel, QLineEdit,
 )
 
-from constants import COLOR_BTN_BLUE, COLOR_BTN_CYAN, COMMSRVR_URL
-from theme import color as _c
+from constants import DEFAULT_COLORS, COLOR_BTN_BLUE, COLOR_BTN_CYAN, COMMSRVR_URL
 from db_utils import db_connect
 from commsrvr_client import submit_to_commsrvr
 from ssl_utils import create_verified_ssl_context
@@ -46,8 +45,8 @@ MAX_URL_LENGTH   = 200
 
 _COMMSRVR = COMMSRVR_URL
 
-_PANEL_BG = _c("module_background")
-_PANEL_FG = _c("module_foreground")
+_PANEL_BG = DEFAULT_COLORS.get("module_background",    "#DDDDDD")
+_PANEL_FG = DEFAULT_COLORS.get("module_foreground",    "#000000")
 
 _COL_CANCEL = "#555555"
 

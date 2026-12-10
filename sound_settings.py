@@ -21,16 +21,15 @@ from PyQt5.QtWidgets import (
     QHeaderView, QAbstractItemView, QComboBox,
 )
 
-from constants import SOUNDS_DIR
-from theme import color as _c
+from constants import DEFAULT_COLORS, SOUNDS_DIR
 from ui_helpers import (
     make_button, make_button_cell, make_combobox, make_checkbox_cell, apply_standard_dialog_chrome,
     make_title_strip, DIALOG_TABLE_QSS,
 )
 
 
-_PANEL_BG = _c("module_background")
-_PANEL_FG = _c("module_foreground")
+_PANEL_BG = DEFAULT_COLORS.get("module_background",    "#DDDDDD")
+_PANEL_FG = DEFAULT_COLORS.get("module_foreground",    "#000000")
 
 _COL_PLAY  = "#17a2b8"
 _COL_CLOSE = "#555555"

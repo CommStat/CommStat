@@ -29,8 +29,8 @@ from typing import Callable, Dict, Optional, Tuple
 
 import folium
 import maidenhead as mh
-from PyQt5.QtCore import QBuffer, QByteArray, QObject, QSize, Qt, QThread, QTimer, QUrl, pyqtSignal
-from PyQt5.QtGui import QColor, QCursor, QFont, QFontMetrics, QImage, QMovie, QPainter, QPixmap
+from PyQt5.QtCore import QBuffer, QByteArray, QMarginsF, QObject, QSize, QStandardPaths, Qt, QThread, QTimer, QUrl, pyqtSignal
+from PyQt5.QtGui import QColor, QCursor, QFont, QFontMetrics, QImage, QMovie, QPageLayout, QPageSize, QPainter, QPixmap
 from PyQt5.QtWebEngineWidgets import QWebEngineSettings, QWebEngineView
 from PyQt5.QtWidgets import (
     QDialog, QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit,
@@ -41,13 +41,16 @@ from PyQt5.QtWidgets import (
 from id_utils import generate_time_based_id
 from text_utils import base_callsign, title_case
 from qrz_client import QRZClient, get_qrz_cached, load_qrz_config, subscription_status
+from constants import COLOR_GRID_LINE, COLOR_DISABLED_BG
+from constants import COLOR_INPUT_BG
 from constants import (
     COMMSRVR_URL, DATAFEED_URL,
+    DEFAULT_COLORS, COLOR_INPUT_TEXT, COLOR_INPUT_BORDER,
     COLOR_BTN_RED, COLOR_BTN_GRAY, COLOR_BTN_BLUE, COLOR_BTN_CYAN, COLOR_BTN_GREEN, COLOR_BTN_HELP,
     USER_AGENT,
 )
-from theme import color as _c
 from db_utils import db_connect
+from spell_check import attach_spell_check
 # Single source of truth for mouse-wheel zoom dampening — see little_gucci.py
 from little_gucci import MAP_WHEEL_PX_PER_ZOOM, _LINK_COLOR
 from ssl_utils import create_verified_ssl_context
@@ -60,15 +63,15 @@ from ui_helpers import (
 _COMMSRVR_URL  = COMMSRVR_URL
 _DATAFEED_URL  = DATAFEED_URL
 
-_PROG_BG    = _c("program_background")
-_PROG_FG    = _c("program_foreground")
-_PANEL_BG   = _c("module_background")
-_PANEL_FG   = _c("module_foreground")
-_DATA_BG    = _c("data_background")
+_PROG_BG    = DEFAULT_COLORS.get("menu_background", "#000000")
+_PROG_FG    = DEFAULT_COLORS.get("menu_foreground", "#FFFFFF")
+_PANEL_BG   = DEFAULT_COLORS.get("module_background",  "#DDDDDD")
+_PANEL_FG   = DEFAULT_COLORS.get("module_foreground",  "#000000")
+_DATA_BG    = DEFAULT_COLORS.get("data_background",    "#F8F6F4")
 _COL_CANCEL = "#555555"
 _COL_PURPLE = "#6f42c1"
 _COL_NAV    = "#e07b39"
-_GRID_LINE  = _c("grid_line")   # status-grid and report borders
+_GRID_LINE  = COLOR_GRID_LINE   # status-grid and report borders
 
 # StatRep status field order: (display label, statrep column name)
 STATUS_FIELDS = [
@@ -198,7 +201,7 @@ def _hsep() -> QFrame:
     """Return a styled horizontal separator line."""
     sep = QFrame()
     sep.setFrameShape(QFrame.HLine)
-    sep.setStyleSheet(f"color:{_c('dialog_grid_line')};")
+    sep.setStyleSheet(f"color:{COLOR_INPUT_BORDER};")
     return sep
 
 
@@ -523,8 +526,8 @@ class _WrappingMemoEdit(QPlainTextEdit):
         font.setPixelSize(13)  # match the stylesheet so the metrics below are right
         self.setFont(font)
         self.setStyleSheet(
-            f"QPlainTextEdit {{ background-color:{_c('input_background')}; color:{_c('input_foreground')};"
-            f" border:1px solid {_c('input_border')}; border-radius:4px; padding:2px 6px;"
+            f"QPlainTextEdit {{ background-color:{COLOR_INPUT_BG}; color:{COLOR_INPUT_TEXT};"
+            f" border:1px solid {COLOR_INPUT_BORDER}; border-radius:4px; padding:2px 6px;"
             f" font-family:'Kode Mono'; font-size:13px; }}"
             f"QPlainTextEdit:focus {{ border:1px solid {COLOR_BTN_BLUE}; }}"
         )
@@ -745,8 +748,8 @@ class _QRZInfoSection(QWidget):
         memo_input.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
         memo_input.setTabChangesFocus(True)
         memo_input.setStyleSheet(
-            f"QPlainTextEdit {{ background-color:{_c('input_background')}; color:{_c('input_foreground')};"
-            f" border:1px solid {_c('input_border')}; border-radius:4px; padding:4px 8px;"
+            f"QPlainTextEdit {{ background-color:{COLOR_INPUT_BG}; color:{COLOR_INPUT_TEXT};"
+            f" border:1px solid {COLOR_INPUT_BORDER}; border-radius:4px; padding:4px 8px;"
             f" font-family:'Kode Mono'; font-size:13px; }}"
         )
         memo_input.setPlaceholderText("Add a status report note…")
@@ -1128,8 +1131,8 @@ class QRZLookupDialog(QDialog):
         self.setStyleSheet(
             f"QDialog {{ background-color:{self._module_bg}; }}"
             f"QLabel {{ color:{self._module_fg}; background-color: transparent; font-size: 13px; }}"
-            f"QLineEdit {{ background-color:{_c('input_background')}; color:{_c('input_foreground')};"
-            f" border:1px solid {_c('input_border')}; border-radius:4px; padding:4px 8px;"
+            f"QLineEdit {{ background-color:{COLOR_INPUT_BG}; color:{COLOR_INPUT_TEXT};"
+            f" border:1px solid {COLOR_INPUT_BORDER}; border-radius:4px; padding:4px 8px;"
             f" font-family:'Kode Mono'; font-size:13px; }}"
         )
         main = QVBoxLayout(self)
@@ -1150,7 +1153,7 @@ class QRZLookupDialog(QDialog):
         self.cs_edit = self.cs_combo.lineEdit()
         # The dialog-wide QLineEdit rule would draw a second box inside the combo.
         self.cs_edit.setStyleSheet(
-            f"QLineEdit {{ background-color:transparent; color:{_c('input_foreground')}; border:none;"
+            f"QLineEdit {{ background-color:transparent; color:{COLOR_INPUT_TEXT}; border:none;"
             f" padding:0px; font-family:'Kode Mono'; font-size:13px; }}"
         )
         self.cs_edit.setPlaceholderText("Enter callsign…")
@@ -1188,11 +1191,12 @@ class QRZLookupDialog(QDialog):
         self.resize(902, 580 + memo_extra)
 
         self.msg_edit = QPlainTextEdit()
+        attach_spell_check(self.msg_edit)
         self.msg_edit.setFont(_mono_font())
         self.msg_edit.setPlaceholderText("Enter message, multiple lines allowed")
         self.msg_edit.setStyleSheet(
-            f"background-color:{_c('input_background')}; color:{_c('input_foreground')};"
-            f" border:1px solid {_c('input_border')}; border-radius:4px; padding:4px 8px;"
+            f"background-color:{COLOR_INPUT_BG}; color:{COLOR_INPUT_TEXT};"
+            f" border:1px solid {COLOR_INPUT_BORDER}; border-radius:4px; padding:4px 8px;"
             f" font-family:'Kode Mono'; font-size:13px;"
         )
         from PyQt5.QtGui import QFontMetrics
@@ -1730,8 +1734,8 @@ class StatRepDetailDialog(_DetailDialogBase):
         self.comments.setFixedHeight(220)
         self.comments.setMinimumWidth(480)
         self.comments.setStyleSheet(
-            f"background-color:{self._data_bg}; color:{_c('input_foreground')};"
-            f" border:1px solid {_c('input_border')}; border-radius:4px;"
+            f"background-color:{self._data_bg}; color:{COLOR_INPUT_TEXT};"
+            f" border:1px solid {COLOR_INPUT_BORDER}; border-radius:4px;"
             f" font-family:'Kode Mono'; font-size:13px;"
         )
         self.comments.setOpenLinks(False)
@@ -2078,11 +2082,21 @@ class StatRepDetailDialog(_DetailDialogBase):
 
     def _build_print_html(self) -> str:
         """Build a self-contained HTML document mirroring the on-screen detail view."""
+        # The printed report always uses the bright status colors, whatever
+        # brightness the active theme picked for the screen.
+        import theme
+        bright = theme.status_colors("bright")
+        print_colors = {val: color for val, (color, _t) in self._status_colors.items()}
+        for val, key in (("1", "condition_green"), ("2", "condition_yellow"),
+                         ("3", "condition_red"), ("4", "condition_gray")):
+            if bright.get(key):
+                print_colors[val] = bright[key]
+
         status_cells_hdr = []
         status_cells_val = []
         for label_text, key in STATUS_FIELDS:
             val = str(self._row_data.get(key) or "")
-            color, _tip = self._status_colors.get(val, ("rgb(255,255,255)", "No status"))
+            color = print_colors.get(val, "rgb(255,255,255)")
             status_cells_hdr.append(
                 f'<td style="background-color:{self._title_bg};color:{self._title_fg};'
                 f'font-weight:bold;text-align:center;padding:4px 2px;'
@@ -2102,22 +2116,27 @@ class StatRepDetailDialog(_DetailDialogBase):
 
         # lbl_addr1/lbl_addr2/lbl_moddate hold plain untrusted text; the other labels are
         # rich text whose values were escaped when they were set.
-        qrz_lines = [
+        # Two columns, same split as the on-screen view.
+        qrz_left = [
             self.qrz_info.lbl_call.text(),
             self.qrz_info.lbl_name.text(),
             _esc(self.qrz_info.lbl_addr1.text()),
             _esc(self.qrz_info.lbl_addr2.text()),
             self.qrz_info.lbl_county.text(),
             self.qrz_info.lbl_country.text(),
+            self.qrz_info.lbl_map.text(),
+        ]
+        qrz_right = [
+            "" if self.qrz_info.lbl_last_seen.isHidden() else self.qrz_info.lbl_last_seen.text(),
             self.qrz_info.lbl_license.text(),
             self.qrz_info.lbl_grid.text(),
             self.qrz_info.lbl_lat.text(),
             self.qrz_info.lbl_lon.text(),
         ]
-        qrz_block = "<br>".join(t for t in qrz_lines if t)
-
-        moddate = _esc(self.qrz_info.lbl_moddate.text())
-        moddate_html = f'<div style="font-size:11px;color:#555;">{moddate}</div>' if moddate else ""
+        qrz_left_block = "<br>".join(t for t in qrz_left if t)
+        qrz_right_block = "<br>".join(t for t in qrz_right if t)
+        plain_name = _html_mod.unescape(_re.sub(r"<[^>]+>", "", self.qrz_info.lbl_name.text()))
+        qrz_hdr = _esc(self.qrz_info._hdr_text(self.callsign, plain_name))
 
         photo_html = ""
         try:
@@ -2131,16 +2150,21 @@ class StatRepDetailDialog(_DetailDialogBase):
         except Exception:
             photo_html = ""
 
-        sr_meta_pairs = [
-            (self.qrz_info.lbl_sr_posted.text(),    self.qrz_info.lbl_sr_source.text()),
-            (self.qrz_info.lbl_sr_group.text(),     self.qrz_info.lbl_sr_delivered.text()),
-            (self.qrz_info.lbl_sr_global_id.text(), self.qrz_info.lbl_sr_grid.text()),
-            (self.qrz_info.lbl_sr_sr_id.text(),     self.qrz_info.lbl_sr_freq.text()),
+        # Three columns, same order as the on-screen view.
+        sr_meta_grid = [
+            ('<span style="font-family:Roboto;font-weight:bold;font-size:13px;">'
+             'Status Report Details</span>',
+             self.qrz_info.lbl_sr_freq.text(),      self.qrz_info.lbl_sr_grid.text()),
+            (self.qrz_info.lbl_sr_posted.text(),
+             self.qrz_info.lbl_sr_sr_id.text(),     self.qrz_info.lbl_sr_source.text()),
+            (self.qrz_info.lbl_sr_group.text(),
+             self.qrz_info.lbl_sr_global_id.text(), self.qrz_info.lbl_sr_delivered.text()),
         ]
         sr_meta_rows = "".join(
-            f'<tr><td style="padding:2px 16px 2px 0;width:50%;">{left}</td>'
-            f'<td style="padding:2px 0;width:50%;">{right}</td></tr>'
-            for left, right in sr_meta_pairs
+            "<tr>" + "".join(
+                f'<td style="padding:2px 12px 2px 0;width:33%;">{cell}</td>' for cell in row
+            ) + "</tr>"
+            for row in sr_meta_grid
         )
         sr_meta_html = (
             f'<table style="border-collapse:collapse;width:100%;">{sr_meta_rows}</table>'
@@ -2167,7 +2191,7 @@ class StatRepDetailDialog(_DetailDialogBase):
 
         raw_comments = _remarks_with_summary(self._row_data.get("comments") or "")
         if raw_comments:
-            comments_html = _text_to_html(raw_comments, self._data_bg)
+            comments_html = _text_to_html(raw_comments, "transparent", "#000000")
             comments_html = (
                 comments_html.replace("<html>", "").replace("</html>", "")
                              .replace("<body", "<div").replace("</body>", "</div>")
@@ -2179,20 +2203,13 @@ class StatRepDetailDialog(_DetailDialogBase):
         note_text = self.statrep_memo_edit.toPlainText().strip()
         if note_text:
             note_html = (
-                '<div class="section-title">Status Report Note</div>'
-                f'<pre style="white-space:pre-wrap;font-family:\'Kode Mono\',monospace;'
-                f'font-size:12px;margin:0;color:#0000CC;">{_esc(note_text)}</pre>'
+                f'<pre class="note-box" style="white-space:pre-wrap;">{_esc(note_text)}</pre>'
             )
 
         contact_note_html = ""
         contact_text = self.contact_memo_edit.text().strip()
         if contact_text:
-            contact_note_html = (
-                '<div class="section-title">Contact Note</div>'
-                f'<div style="font-family:\'Kode Mono\',monospace;font-size:12px;'
-                f'color:#0000CC;">'
-                f'{_esc(contact_text)}</div>'
-            )
+            contact_note_html = f'<div class="note-box">{_esc(contact_text)}</div>'
 
         generated = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
         title_dt = _esc(self._sr_datetime or "")
@@ -2230,56 +2247,62 @@ class StatRepDetailDialog(_DetailDialogBase):
 <html><head><meta charset="utf-8"><title>StatRep — {cs_html}</title>
 <style>
   {font_face_css}
+  /* Page margins come from the PDF layout (same as the RFI reports). */
   body {{ background:#ffffff; color:#000000;
           font-family: Roboto, Arial; font-size:13px;
-          margin:24px; }}
-  h1 {{ font-family: 'Roboto Slab', Roboto; font-weight:700;
-        font-size:22px; margin:0 0 4px 0; color:{self._program_bg}; }}
-  .subhead {{ font-size:13px; color:#555; margin-bottom:14px; }}
+          margin:0; }}
+  /* Title matches the RFI Watcher Report and Activity Report PDFs. */
+  h1 {{ font-family: Roboto, "Segoe UI", Arial, sans-serif; font-weight:700;
+        font-size:28px; margin:0 0 0.25rem 0; color:#9b2335; }}
+  .subhead {{ font-size:0.95rem; color:#555; margin-bottom:1.5rem; }}
   .section-title {{ font-family: 'Roboto Slab', Roboto; font-weight:700;
                     font-size:17px; margin:14px 0 6px 0;
                     border-bottom:1px solid #aaa; padding-bottom:2px; }}
   .qrz-row {{ display:flex; gap:16px; }}
+  .qrz-hdr {{ background-color:{self._program_bg}; color:{self._program_fg};
+              font-family:'Roboto Slab', Roboto; font-weight:700; font-size:15px;
+              text-align:center; padding:5px 8px; margin-bottom:8px; }}
   .qrz-text {{ flex:1; font-family:'Kode Mono'; font-size:12px;
                line-height:1.5; color:#0000CC; }}
   .qrz-text span {{ color:#000000; }}
-  .qrz-photo {{ flex:0 0 auto; text-align:right; }}
+  /* Top of the photo lines up with the top of the first text line. */
+  .qrz-photo {{ flex:0 0 auto; text-align:right; padding-top:3px; line-height:0; }}
+  .note-box {{ font-family:'Kode Mono'; font-size:12px; color:#000000;
+               border:1px solid #ccc; border-radius:4px; padding:6px 8px;
+               margin:10px 0 0 0; }}
   .sr-meta {{ font-family:'Kode Mono'; font-size:12px; line-height:1.5;
-              color:#0000CC; }}
+              color:#0000CC; margin-top:18px; }}
   .sr-meta span {{ color:#000000; }}
   .map-box {{ text-align:center; page-break-inside:avoid; }}
-  .status-box {{ page-break-inside:avoid; }}
+  .status-box {{ page-break-inside:avoid; margin-top:12px; }}
   .comments-box {{ font-family:'Kode Mono'; font-size:12px;
-                   border:1px solid #ccc; padding:8px; color:#0000CC;
-                   background-color:{self._data_bg}; }}
+                   border:1px solid #ccc; padding:8px; color:#000000; }}
   .comments-box a {{ color:#0078d7; }}
   .footer {{ font-size:10px; color:#888; margin-top:20px;
              border-top:1px solid #ddd; padding-top:6px; }}
 </style></head>
 <body>
-  <h1>Status Report — {cs_html}</h1>
+  <h1>Status Report</h1>
   <div class="subhead">{title_dt}</div>
 
-  <div class="section-title">QRZ Lookup</div>
+  <div class="qrz-hdr">{qrz_hdr}</div>
   <div class="qrz-row">
-    <div class="qrz-text">{qrz_block}</div>
-    <div class="qrz-photo">{photo_html}{moddate_html}</div>
+    <div class="qrz-text">{qrz_left_block}</div>
+    <div class="qrz-text">{qrz_right_block}</div>
+    <div class="qrz-photo">{photo_html}</div>
   </div>
+  {contact_note_html}
 
-  <div class="section-title">Status Indicators</div>
-  <div class="status-box">{status_table}</div>
-
-  <div class="section-title">Status Report Details</div>
   <div class="sr-meta">{sr_meta_html}</div>
+  {note_html}
+
+  <div class="status-box">{status_table}</div>
 
   <div class="section-title">Location</div>
   <div class="map-box">{map_html}</div>
 
   <div class="section-title">Comments</div>
   <div class="comments-box">{comments_html}</div>
-
-  {note_html}
-  {contact_note_html}
 
   <div class="footer">Generated by CommStat — {generated}</div>
 </body></html>"""
@@ -2312,8 +2335,13 @@ class StatRepDetailDialog(_DetailDialogBase):
         safe_sr  = (str(self._row_data.get("sr_id") or "")).replace("/", "_").replace(" ", "_")
         ts       = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%d-%H%M%S")
         fname    = f"statrep_{safe_cs}_{safe_sr}_{ts}.pdf" if safe_sr else f"statrep_{safe_cs}_{ts}.pdf"
-        pdf_path = os.path.join(tempfile.gettempdir(), fname)
-        self._remove_old_pdfs(tempfile.gettempdir())
+        # Downloads folder (same as the RFI Watcher Report PDFs) and kept
+        # there; only the temp-folder fallback is cleaned up automatically.
+        folder = QStandardPaths.writableLocation(QStandardPaths.DownloadLocation)
+        if not (folder and os.path.isdir(folder) and os.access(folder, os.W_OK)):
+            folder = tempfile.gettempdir()
+            self._remove_old_pdfs(folder)
+        pdf_path = os.path.join(folder, fname)
 
         view = QWebEngineView()
         # The report is plain HTML; nothing in it needs scripts, so never run any.
@@ -2325,7 +2353,13 @@ class StatRepDetailDialog(_DetailDialogBase):
                 print("[StatRepDetailDialog] PDF error: HTML failed to load")
                 self._cleanup_print_view()
                 return
-            view.page().printToPdf(pdf_path)
+            # US Letter (8.5 x 11 in); Qt's default is A4. Half-inch margins
+            # (36 pt), same as the RFI reports.
+            view.page().printToPdf(
+                pdf_path,
+                QPageLayout(QPageSize(QPageSize.Letter), QPageLayout.Portrait,
+                            QMarginsF(36, 36, 36, 36)),
+            )
 
         def _on_pdf_done(file_path: str, success: bool) -> None:
             if success and file_path:
@@ -2638,7 +2672,7 @@ def _split_url(match_text: str) -> Tuple[str, str]:
     return url, match_text[len(url):]
 
 
-def _text_to_html(text: str, bg: str) -> str:
+def _text_to_html(text: str, bg: str, fg: str = COLOR_INPUT_TEXT) -> str:
     """Convert plain text to HTML, turning URLs into clickable links and highlighting brevity codes.
 
     URLs are found in the original text (before escaping) so a quote or an HTML
@@ -2646,7 +2680,7 @@ def _text_to_html(text: str, bg: str) -> str:
     a sentence ("see https://x.com/a.") stays outside the link."""
     def _plain(segment: str) -> str:
         return _BREVITY_RE.sub(
-            r'<span style="background-color:#FFD700;color:#000000;font-weight:bold;">\1</span>',
+            r'<span style="background-color:#FFD700;font-weight:bold;">\1</span>',
             _html_mod.escape(segment),
         )
 
@@ -2656,13 +2690,13 @@ def _text_to_html(text: str, bg: str) -> str:
         url, tail = _split_url(m.group(1))
         parts.append(_plain(text[pos:m.start()]))
         shown = _html_mod.escape(url)
-        parts.append(f'<a href="{_html_mod.escape(url, quote=True)}" style="color:{_c("detail_link")};">{shown}</a>')
+        parts.append(f'<a href="{_html_mod.escape(url, quote=True)}" style="color:#0078d7;">{shown}</a>')
         parts.append(_plain(tail))
         pos = m.end()
     parts.append(_plain(text[pos:]))
     lines = "".join(parts).replace("\n", "<br>")
     return (
-        f'<html><body style="background-color:{bg};color:{_c("data_foreground")};'
+        f'<html><body style="background-color:{bg};color:{fg};'
         f'font-family:\'Kode Mono\';font-size:13px;">{lines}</body></html>'
     )
 
@@ -2769,8 +2803,8 @@ class MessageDetailDialog(_DetailDialogBase):
         self.msg_text.setFixedHeight(220)
         self.msg_text.setMinimumWidth(480)
         self.msg_text.setStyleSheet(
-            f"background-color:{self._data_bg}; color:{_c('input_foreground')};"
-            f" border:1px solid {_c('input_border')}; border-radius:4px;"
+            f"background-color:{self._data_bg}; color:{COLOR_INPUT_TEXT};"
+            f" border:1px solid {COLOR_INPUT_BORDER}; border-radius:4px;"
             f" font-family:'Kode Mono'; font-size:13px;"
         )
         self.msg_text.setOpenLinks(False)
@@ -3274,8 +3308,8 @@ class DeliveryConfirmationDialog(QDialog):
         self.setStyleSheet(
             f"QDialog {{ background-color:{self._module_bg}; }}"
             f"QLabel {{ color:{self._module_fg}; background-color: transparent; font-size: 13px; }}"
-            f"QPlainTextEdit {{ background-color:{_c('input_disabled_background')}; color:{_c('input_foreground')};"
-            f" border:1px solid {_c('input_border')}; border-radius:4px; padding:4px 8px;"
+            f"QPlainTextEdit {{ background-color:{COLOR_DISABLED_BG}; color:{COLOR_INPUT_TEXT};"
+            f" border:1px solid {COLOR_INPUT_BORDER}; border-radius:4px; padding:4px 8px;"
             f" font-family:'Kode Mono'; font-size:13px; }}"
         )
 
