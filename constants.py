@@ -96,6 +96,9 @@ DEFAULT_COLORS: Dict[str, str] = {
     'menu_foreground': '#FFFFFF',
     'dropdown_background': '#E4E4E4',      # Menu dropdowns
     'dropdown_foreground': '#242424',
+    'menu_check_background': '#3050CC',    # Ticked boxes in menus
+    'menu_section_background': '#3050CC',  # Section titles inside menus
+    'menu_section_foreground': '#FFFFFF',
     'title_bar_background': '#F07800',     # Orange
     'title_bar_foreground': '#FFFFFF',
     # News feed marquee

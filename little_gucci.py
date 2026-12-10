@@ -3933,6 +3933,9 @@ class MainWindow(QtWidgets.QMainWindow):
         menu_fg = self.config.get_color('menu_foreground')
         panel_bg = self.config.get_color('dropdown_background')
         panel_fg = self.config.get_color('dropdown_foreground')
+        check_bg = self.config.get_color('menu_check_background')
+        section_bg = self.config.get_color('menu_section_background')
+        section_fg = self.config.get_color('menu_section_foreground')
         # Extra declarations folded into the shared QMenu::indicator rule.
         indicator_rule = ""
         if sys.platform == "win32":
@@ -3985,8 +3988,8 @@ class MainWindow(QtWidgets.QMainWindow):
                 color: {menu_fg};
             }}
             QMenu::item:disabled {{
-                background-color: {menu_bg};
-                color: {menu_fg};
+                background-color: {section_bg};
+                color: {section_fg};
                 font-weight: bold;
             }}
             QMenu::separator {{
@@ -4003,8 +4006,8 @@ class MainWindow(QtWidgets.QMainWindow):
                 border-radius: 2px;
             }}
             QMenu::indicator:checked {{
-                background-color: {menu_bg};
-                border: 1px solid {menu_bg};
+                background-color: {check_bg};
+                border: 1px solid {check_bg};
             }}
             QMenu::indicator:exclusive {{
                 border-radius: 6px;

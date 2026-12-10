@@ -90,6 +90,8 @@ _ROWS = [
     (1, "Main Program",       "program_background",   "program_foreground",   "program_background",   "program_foreground",   ""),
     (1, "Menu Bar",           "menu_background",      "menu_foreground",      "menu_background",      "menu_foreground",      ""),
     (1, "Menu Dropdown",      "dropdown_background",  "dropdown_foreground",  "dropdown_background",  "dropdown_foreground",  ""),
+    (1, "Menu Check Box",     "menu_check_background", "",                    "menu_check_background", "menu_foreground",     ""),
+    (1, "Menu Section Title", "menu_section_background", "menu_section_foreground", "menu_section_background", "menu_section_foreground", ""),
     (1, "News Ticker",        "newsfeed_background",  "newsfeed_foreground",  "newsfeed_background",  "newsfeed_foreground",  ""),
     (1, "Clock",              "time_background",      "time_foreground",      "time_background",      "time_foreground",      ""),
     (1, "Table Header",       "title_bar_background", "title_bar_foreground", "title_bar_background", "title_bar_foreground", ""),
