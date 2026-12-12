@@ -12491,6 +12491,7 @@ def main() -> None:
 
     # Create and show main window
     window = MainWindow(config, db)
+    theme.apply_title_bar(window)   # Windows: title bar color for dark/medium themes
     window.show()
 
     sys.exit(app.exec_())

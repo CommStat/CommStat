@@ -396,3 +396,40 @@ def apply_to_app(app, colors: Dict[str, str]) -> None:
         app.setPalette(pal)
     except Exception as e:     # a style must never stop CommStat from starting
         print(f"[theme] Could not set the Fusion style ({e}).")
+
+
+# ── Title bar (Windows) ───────────────────────────────────────────────────────
+
+# Title bar color per status level. No entry = leave the bar alone.
+TITLE_BAR_COLORS = {"dark": "#000000", "medium": "#000000"}
+TITLE_BAR_TEXT = "#FFFFFF"
+
+
+def apply_title_bar(window) -> None:
+    """Windows only: color the title bar for the active theme's status level.
+    Black bar, white text: Windows 11 by exact color, Windows 10 by its built-in dark bar
+    (also black). Call before window.show().
+    Never raises."""
+    color = TITLE_BAR_COLORS.get(ACTIVE_STATUS_LEVEL)
+    if sys.platform != "win32" or not color:
+        return
+    try:
+        import ctypes
+        set_attr = ctypes.windll.dwmapi.DwmSetWindowAttribute
+        hwnd = int(window.winId())
+
+        def put(attr: int, value: int) -> bool:
+            v = ctypes.c_int(value)
+            return set_attr(hwnd, attr, ctypes.byref(v), ctypes.sizeof(v)) == 0
+
+        def colorref(hex_color: str) -> int:      # Windows wants 0x00BBGGRR
+            r, g, b = _rgb(hex_color)
+            return (b << 16) | (g << 8) | r
+
+        # Built-in dark bar: 20 on Win10 2004+ / Win11, 19 on Win10 1809-1909
+        put(20, 1) or put(19, 1)
+        # Exact colors: Windows 11 only; these calls fail harmlessly on Windows 10
+        put(35, colorref(color))            # DWMWA_CAPTION_COLOR
+        put(36, colorref(TITLE_BAR_TEXT))   # DWMWA_TEXT_COLOR
+    except Exception as e:     # a title bar must never stop CommStat from starting
+        print(f"[theme] Could not set the title bar color ({e}).")
