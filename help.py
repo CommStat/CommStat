@@ -16,7 +16,7 @@ from PyQt5 import QtWidgets
 from PyQt5.QtCore import Qt, QUrl
 
 import theme
-from constants import DEFAULT_COLORS, COLOR_BTN_CLOSE, COLOR_LINK, TELEGRAM_INVITE_URL
+from constants import DEFAULT_COLORS, COLOR_BTN_CLOSE, COLOR_LINK, COLOR_GRID_LINE, TELEGRAM_INVITE_URL
 from ui_helpers import (
     make_button, make_title_strip, apply_standard_dialog_chrome, show_help_dialog, open_external_url,
 )
@@ -28,18 +28,19 @@ _PANEL_BG = DEFAULT_COLORS.get("module_background",  "#FFFFFF")
 _PANEL_FG = DEFAULT_COLORS.get("module_foreground",  "#000000")
 
 
-# ── Menu bar ▸ Help ────────────────────────────────────────────────────────────
-# Deliberately NOT built on show_help_dialog: this is a two-line link card, not
-# a help document, and a scrolling body frame would look wrong at 370x170.
+# ── Menu bar ▸ About ───────────────────────────────────────────────────────────
+# Deliberately NOT built on show_help_dialog: this is a short credits and link
+# card, not a help document, and a scrolling body frame would look wrong here.
 
 class HelpDialog(QtWidgets.QDialog):
-    """Menu-bar Help: a small card with the Telegram community link.
+    """Menu-bar About: who develops CommStat, credits, then the Telegram
+    community link (the help).
 
     The colors default to DEFAULT_COLORS; the main window passes the live theme."""
 
     def __init__(self, parent=None, panel_bg=None, panel_fg=None, prog_bg=None, prog_fg=None):
         super().__init__(parent)
-        apply_standard_dialog_chrome(self, "Help", 370, 170)
+        apply_standard_dialog_chrome(self, "About", 680, 450)
         self._panel_bg = panel_bg or _PANEL_BG
         self._panel_fg = panel_fg or _PANEL_FG
         self._prog_bg = prog_bg or _PROG_BG
@@ -53,12 +54,50 @@ class HelpDialog(QtWidgets.QDialog):
 
         self.setStyleSheet(f"QDialog {{ background-color: {self._panel_bg}; }}")
 
-        layout.addWidget(make_title_strip("Help", self._prog_bg, self._prog_fg))
+        layout.addWidget(make_title_strip("About CommStat", self._prog_bg, self._prog_fg))
 
         body_style = (
             "font-family: Roboto; font-size: 13px; font-weight: normal;"
             f"color: {self._panel_fg}; background: transparent;"
         )
+
+        heading_style = body_style.replace("font-weight: normal;", "font-weight: bold;")
+
+        def text(content: str, style: str = body_style) -> QtWidgets.QLabel:
+            lbl = QtWidgets.QLabel(content)
+            lbl.setTextFormat(Qt.RichText)
+            lbl.setStyleSheet(style)
+            lbl.setAlignment(Qt.AlignCenter)
+            lbl.setWordWrap(True)
+            # A wrapped label in a fixed-size dialog can be squeezed a line
+            # short; hold it at the height its text needs at this width.
+            lbl.ensurePolished()     # so the stylesheet font is the one measured
+            lbl.setMinimumHeight(lbl.heightForWidth(self.width() - 30))
+            return lbl
+
+        layout.addWidget(text(
+            "CommStat is under active development by <b>N0DDK</b> and <b>N1MAG</b>."))
+        layout.addWidget(text("A big thank you to Rich, KD9DSS", heading_style))
+        layout.addWidget(text(
+            "Rich has been an integral part of CommStat since the release of "
+            "version 1. His creativity, insight, design contributions, and "
+            "countless hours of discussion have played a significant role in "
+            "shaping the direction and evolution of the program. Many of the "
+            "features and design elements you see in CommStat today began as "
+            "ideas shared during our conversations with him."))
+        layout.addWidget(text(
+            "His unwavering support, dedication, and passion for making CommStat "
+            "better have left a lasting mark on the project. CommStat would not "
+            "be the program it is today without his contributions."))
+        layout.addWidget(text(
+            "Thank you, Rich, for being such an important part of the CommStat journey."))
+
+        rule = QtWidgets.QFrame()
+        rule.setFixedHeight(1)
+        rule.setStyleSheet(f"background-color: {COLOR_GRID_LINE}; border: none;")
+        layout.addWidget(rule)
+
+        layout.addWidget(text("Help", heading_style))
 
         msg = QtWidgets.QLabel("Click this link to join the Telegram community.")
         msg.setStyleSheet(body_style)

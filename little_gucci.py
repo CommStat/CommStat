@@ -97,7 +97,7 @@ import functools
 from id_utils import parse_message_datetime
 from text_utils import base_callsign, title_case
 import theme
-from constants import RFI_WATCHER_REPORT
+from constants import RFI_SYSTEM_MESSAGE, RFI_WATCHER_REPORT
 from constants import COLOR_INPUT_BG, COLOR_SELECTION_BG, COLOR_SELECTION_FG, COLOR_GRID_LINE, COLOR_LINK, COLOR_TOOLTIP_BG, COLOR_TOOLTIP_FG, APP_TOOLTIP_QSS
 from constants import (
     COLOR_BTN_CLOSE, COLOR_BTN_CYAN, COLOR_BTN_GRAY, COLOR_BTN_GREEN, COLOR_BTN_HELP,
@@ -925,10 +925,12 @@ def _extract_youtube_id(url: str) -> Optional[str]:
 # than the 16:9 box and shifted up 95px within it so YouTube's edge-anchored
 # chrome (paused-state share / "More videos" / "Watch on YouTube" row at the
 # bottom, title bar at the top) sits outside the visible 16:9 area.
-# #topCenter (top center, hover-only) stacks two banners in the same look as
-# the YouTube button: #videoTitle (the shared video's title, may wrap) above
-# #sharedBy ("Shared by {callsign} on {date}"); either is hidden when empty.
-# They ignore clicks so the tap overlay still toggles play/pause underneath.
+# #topCenter (top center, hover-only) is one banner in the same look as the
+# YouTube button, 580px wide (narrower only when the pane is): #videoTitle
+# (the shared video's title) above #sharedBy ("Shared by {callsign} on
+# {date}"), both centered and free to wrap. Either line is hidden when empty,
+# and the whole banner when both are. It ignores clicks so the tap overlay
+# still toggles play/pause underneath.
 _VIDEO_PLAYER_HTML = """<!DOCTYPE html>
 <html><head><meta charset="utf-8">
 <style>
@@ -963,12 +965,12 @@ border-radius:4px;padding:4px 12px;font-family:Roboto, sans-serif;font-size:13px
 margin-right:8px;}
 #youtube:hover{background:rgba(40,167,69,0.85);}
 #topCenter{position:absolute;top:8px;left:50%;transform:translateX(-50%);z-index:10;
-display:flex;flex-direction:column;align-items:center;gap:6px;max-width:calc(100% - 32px);
+box-sizing:border-box;width:580px;max-width:calc(100% - 32px);
+background:rgba(0,0,0,0.65);color:#fff;border:1px solid #999;border-radius:4px;
+padding:4px 12px;font-family:Roboto, sans-serif;font-size:15px;text-align:center;
 opacity:0;pointer-events:none;transition:opacity .15s ease;}
-#videoTitle,#sharedBy{background:rgba(0,0,0,0.65);color:#fff;border:1px solid #999;
-border-radius:4px;padding:4px 12px;font-family:Roboto, sans-serif;font-size:13px;}
-#videoTitle{font-size:15px;font-weight:bold;text-align:center;}
-#sharedBy{white-space:nowrap;font-size:15px;}
+#videoTitle{font-weight:bold;}
+#videoTitle,#sharedBy{overflow-wrap:break-word;}
 #delete{background:rgba(220,53,69,0.85);color:#fff;font-family:Roboto, sans-serif;
 font-size:13px;font-weight:bold;border:none;border-radius:4px;padding:4px 12px;cursor:pointer;}
 #delete:hover{background:rgba(200,35,51,0.9);}
@@ -4415,7 +4417,7 @@ class MainWindow(QtWidgets.QMainWindow):
 
         self._fix_plain_menu_indent(self.websites_menu)
 
-        create_action(self.menubar, "Help", "help", self._on_help)
+        create_action(self.menubar, "About", "help", self._on_help)
         # close() rather than qApp.quit() so Exit runs the same closeEvent path
         # as the title-bar X: timers stopped, TCP pool disconnected, position
         # saved while the window is still alive.
@@ -7376,9 +7378,11 @@ class MainWindow(QtWidgets.QMainWindow):
         self.message_count_label.adjustSize()
 
         # "Show All" / "Show Less" link right of the counter - only visible
-        # when there are more than MESSAGE_ROW_LIMIT messages.
+        # when there are more than MESSAGE_ROW_LIMIT messages or hidden Watch
+        # Floor check-ins / check-outs / notices.
         self._message_show_all = False
         self._message_total = 0
+        self._message_hidden_system = 0
         self.message_show_all_btn = ClickableLabel("Show All", self.message_table)
         self.message_show_all_btn.setStyleSheet(
             self._message_filter_label_style.format(color=title_fg)
@@ -7778,11 +7782,16 @@ class MainWindow(QtWidgets.QMainWindow):
         if self._hide_internet_statrep:
             data = [row for row in data if row[8] == 1]  # row[8] = source (1 = Radio)
 
-        # Newest MESSAGE_ROW_LIMIT only (data is datetime DESC) unless the
-        # user clicked "Show All"; the counter reports "shown of total".
+        # Unless the user clicked "Show All": Watch Floor check-ins, check-outs
+        # and notices (rfi = 3) are left out, and only the newest
+        # MESSAGE_ROW_LIMIT rows are shown (data is datetime DESC). The counter
+        # reports "shown of total".
         self._message_total = len(data)
+        self._message_hidden_system = 0
         if not getattr(self, '_message_show_all', False):
-            data = data[:MESSAGE_ROW_LIMIT]
+            visible = [row for row in data if str(row[11] or 0) != str(RFI_SYSTEM_MESSAGE)]
+            self._message_hidden_system = len(data) - len(visible)
+            data = visible[:MESSAGE_ROW_LIMIT]
 
         self._populate_table(self.message_table, data)
 
@@ -7835,12 +7844,15 @@ class MainWindow(QtWidgets.QMainWindow):
             link = self.message_show_all_btn
             link.setText("Show Less" if self._message_show_all else "Show All")
             link.adjustSize()
-            link.setVisible(total > MESSAGE_ROW_LIMIT)
+            # Shown when "Show All" would reveal something, and to go back.
+            link.setVisible(self._message_show_all or total > MESSAGE_ROW_LIMIT
+                            or getattr(self, '_message_hidden_system', 0) > 0)
         self._reposition_message_filter_btn()
 
     def _toggle_message_show_all(self) -> None:
-        """Switch the message table between the newest MESSAGE_ROW_LIMIT rows
-        and every record."""
+        """Switch the message table between the default view (newest
+        MESSAGE_ROW_LIMIT rows, no Watch Floor check-ins / check-outs /
+        notices) and every record."""
         self._message_show_all = not self._message_show_all
         self._load_message_data()
 
@@ -8942,6 +8954,8 @@ window.commstatBouncePin = function(srid) {
             html = html.replace('<div id="videoTitle">', '<div id="videoTitle" style="display:none">')
         if not shared_by:
             html = html.replace('<div id="sharedBy">', '<div id="sharedBy" style="display:none">')
+        if not title and not shared_by:
+            html = html.replace('<div id="topCenter">', '<div id="topCenter" style="display:none">')
         self.map_widget.setHtml(html, QUrl("http://localhost/"))
 
     def _play_instagram(self, reel_url: str) -> None:
@@ -10333,8 +10347,11 @@ window.commstatBouncePin = function(srid) {
             rfi_value = int(row_data[11]) if is_message_table and len(row_data) > 11 and row_data[11] else 0
         except (ValueError, TypeError):
             rfi_value = 0
-        # Highlighted message rows: RFI (1) pink, RFI reply (2) gray, Watcher Report (4) light green.
-        rfi_row_color = {1: "#FFD1DC", 2: "#D9D9D9", RFI_WATCHER_REPORT: "#D1FFD1"}.get(rfi_value)
+        # Highlighted message rows: RFI (1) pink, RFI reply (2) gray, Watcher Report (4) green,
+        # at the theme's status level (bright / medium / dark).
+        rfi_colors = theme.rfi_row_colors()
+        rfi_row_color = {1: rfi_colors["rfi"], 2: rfi_colors["reply"],
+                         RFI_WATCHER_REPORT: rfi_colors["report"]}.get(rfi_value)
         row_is_rfi = rfi_row_color is not None
 
         for col_num, value in enumerate(row_data[:table.columnCount()]):
@@ -10441,7 +10458,7 @@ window.commstatBouncePin = function(srid) {
                 font = QtGui.QFont("Kode Mono", -1)
                 font.setBold(True)
                 item.setFont(font)
-                item.setForeground(QColor("#333333"))
+                item.setForeground(QColor(rfi_colors["text"]))
                 item.setBackground(QColor(rfi_row_color))
             elif (is_statrep_table and col_num in (StatRepCol.GRID, StatRepCol.COMMENTS)) or (is_message_table and col_num == 7):
                 item.setFont(QtGui.QFont("Kode Mono", -1))
@@ -12424,6 +12441,7 @@ def main() -> None:
     QtWidgets.QApplication.setAttribute(Qt.AA_EnableHighDpiScaling, True)
     QtWidgets.QApplication.setAttribute(Qt.AA_UseHighDpiPixmaps, True)
     app = QtWidgets.QApplication(sys.argv)
+    theme.apply_to_app(app, DEFAULT_COLORS)   # Linux: Fusion style + theme palette
 
     # Install tile scheme handler on the default profile
     _tile_handler = TileSchemeHandler("tilesPNG2")

@@ -7,6 +7,8 @@ CommStat UI and application constants.
 Import the names you need explicitly: from constants import NAME, ...
 """
 
+# for theme ideas - https://colorhunt.co/
+
 import base64
 from typing import Dict
 

@@ -22,6 +22,7 @@ import configparser
 import json
 import re
 import sqlite3
+import sys
 import uuid as _uuid
 from typing import Dict, List, Tuple
 
@@ -95,6 +96,15 @@ STATUS_LEVELS: Dict[str, Dict[str, str]] = {
 }
 STATUS_LEVEL_LABELS = [("Bright", "bright"), ("Medium", "medium"), ("Dark", "dark")]
 
+# Highlighted message rows (Messages table, RFI Watch Floor): RFI pink, RFI
+# reply gray, Watcher Report green. They follow the theme's status level too.
+# "text" is the text color that reads on all three backgrounds of that level.
+RFI_ROW_LEVELS: Dict[str, Dict[str, str]] = {
+    "bright": {"rfi": "#FFD1DC", "reply": "#D9D9D9", "report": "#D1FFD1", "text": "#333333"},
+    "medium": {"rfi": "#D9A0AE", "reply": "#ABABAB", "report": "#9FCF9F", "text": "#222222"},
+    "dark":   {"rfi": "#7A3346", "reply": "#555555", "report": "#2F6B3A", "text": "#F2F2F2"},
+}
+
 MIN_TEXT_CONTRAST = 4.5
 
 _HEX_RE = re.compile(r"^#[0-9A-Fa-f]{6}$")
@@ -103,6 +113,7 @@ _HEX_RE = re.compile(r"^#[0-9A-Fa-f]{6}$")
 CLASSIC: Dict[str, str] = {}     # every DEFAULT_COLORS entry before a theme was applied
 ACTIVE_UUID = CLASSIC_UUID       # the theme actually in effect for this run
 ACTIVE_NAME = CLASSIC_NAME
+ACTIVE_STATUS_LEVEL = "bright"   # the active theme's status level
 
 
 # ── Color helpers ─────────────────────────────────────────────────────────────
@@ -171,6 +182,15 @@ def status_colors(level) -> Dict[str, str]:
     out = {k: CLASSIC[k] for k in STATUS_KEYS if k in CLASSIC}
     out.update(STATUS_LEVELS.get(level, {}))
     return out
+
+
+def rfi_row_colors(level=None) -> Dict[str, str]:
+    """The highlighted-row colors ("rfi", "reply", "report" backgrounds and
+    their "text" color) at *level*; None means the active theme's level, an
+    unknown level means bright."""
+    if level is None:
+        level = ACTIVE_STATUS_LEVEL
+    return dict(RFI_ROW_LEVELS.get(level, RFI_ROW_LEVELS["bright"]))
 
 
 def with_fallbacks(colors: Dict[str, str]) -> Dict[str, str]:
@@ -287,10 +307,11 @@ def _read_theme(db_path: str, theme_uuid: str):
 
 def apply_saved(constants_globals: dict) -> None:
     """Lay the selected theme over DEFAULT_COLORS. Called once, by constants.py."""
-    global ACTIVE_UUID, ACTIVE_NAME
+    global ACTIVE_UUID, ACTIVE_NAME, ACTIVE_STATUS_LEVEL
     default_colors = constants_globals["DEFAULT_COLORS"]
     CLASSIC.clear()
     CLASSIC.update(default_colors)
+    ACTIVE_STATUS_LEVEL = "bright"
     try:
         selected = _selected_uuid(constants_globals.get("CONFIG_FILE", "config.ini"))
         if not selected or selected == CLASSIC_UUID:
@@ -304,8 +325,74 @@ def apply_saved(constants_globals: dict) -> None:
         default_colors.update(colors)
         default_colors.update(status_colors(level))
         ACTIVE_UUID, ACTIVE_NAME = selected, name or "Theme"
+        ACTIVE_STATUS_LEVEL = level
     except Exception as e:     # a theme must never stop CommStat from starting
         default_colors.clear()
         default_colors.update(CLASSIC)
         ACTIVE_UUID, ACTIVE_NAME = CLASSIC_UUID, CLASSIC_NAME
+        ACTIVE_STATUS_LEVEL = "bright"
         print(f"[theme] Could not load the selected theme ({e}); using Classic.")
+
+
+# ── Qt style and palette (Linux) ──────────────────────────────────────────────
+
+def apply_to_app(app, colors: Dict[str, str]) -> None:
+    """Call once, right after the QApplication is created, with DEFAULT_COLORS.
+
+    Linux only; does nothing on Windows and macOS, whose native styles obey
+    CommStat's stylesheets. On Linux the desktop can hand every Qt program its
+    own style and colors (qt5ct, Kvantum), and some of those ignore parts of
+    the stylesheets: the menu bar is drawn half dark with its names cut off,
+    and message boxes take the desktop's dark colors even in Classic. Fusion
+    is built into Qt and obeys the stylesheets.
+
+    Classic: Fusion's own light palette.
+    Other themes: a palette built from the theme's colors, so the parts no
+    stylesheet reaches (message boxes, file pickers, scroll bars, plain check
+    boxes) match the rest of CommStat. Never raises."""
+    if not sys.platform.startswith("linux"):
+        return
+    try:
+        app.setStyle("Fusion")
+        if ACTIVE_UUID == CLASSIC_UUID:
+            app.setPalette(app.style().standardPalette())
+            return
+        from PyQt5 import QtGui
+
+        def qc(name: str) -> "QtGui.QColor":
+            return QtGui.QColor(colors.get(name, "#808080"))
+
+        P = QtGui.QPalette
+        window = qc("module_background")
+        roles = {
+            P.Window:          window,
+            P.WindowText:      qc("module_foreground"),
+            P.Base:            qc("input_background"),
+            P.AlternateBase:   qc("data_background"),
+            P.Text:            qc("input_foreground"),
+            P.Button:          qc("input_background"),
+            P.ButtonText:      qc("input_foreground"),
+            P.BrightText:      QtGui.QColor("#FFFFFF"),
+            P.Highlight:       qc("selection_background"),
+            P.HighlightedText: qc("selection_foreground"),
+            P.ToolTipBase:     qc("tooltip_background"),
+            P.ToolTipText:     qc("tooltip_foreground"),
+            P.Link:            qc("link_foreground"),
+            P.LinkVisited:     qc("link_foreground"),
+            P.PlaceholderText: qc("muted_foreground"),
+            # 3-D edge shades worked out from the dialog background
+            P.Light:           window.lighter(150),
+            P.Midlight:        window.lighter(125),
+            P.Mid:             window.darker(130),
+            P.Dark:            window.darker(200),
+            P.Shadow:          QtGui.QColor("#000000"),
+        }
+        pal = QtGui.QPalette()
+        for role, value in roles.items():
+            pal.setColor(role, value)
+        disabled = qc("disabled_foreground")
+        for role in (P.WindowText, P.Text, P.ButtonText, P.HighlightedText):
+            pal.setColor(P.Disabled, role, disabled)
+        app.setPalette(pal)
+    except Exception as e:     # a style must never stop CommStat from starting
+        print(f"[theme] Could not set the Fusion style ({e}).")

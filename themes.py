@@ -37,7 +37,7 @@ from ui_helpers import (
 _PANEL_BG = DEFAULT_COLORS.get("module_background", "#E4E4E4")
 _PANEL_FG = DEFAULT_COLORS.get("module_foreground", "#242424")
 
-_WIN_W, _WIN_H = 1000, 700
+_WIN_W, _WIN_H = 1000, 740
 _MAX_THEME_FILE_BYTES = 64 * 1024
 _FILE_FILTER = f"CommStat theme (*{theme.THEME_FILE_EXTENSION});;All files (*)"
 
@@ -71,7 +71,8 @@ holds colors only.</p>
 <p>The status colors (green, yellow, red, gray) mean the same thing in every
 theme. <b>Status colors</b> sets how bright they are: <b>Bright</b>,
 <b>Medium</b> or <b>Dark</b>. The darker choices are easier on the eyes in a
-dark theme. Status is also shown in words, never by color alone. The color
+dark theme. The highlighted RFI, RFI reply and Watcher Report rows follow the
+same setting. Status is also shown in words, never by color alone. The color
 indicator in the first column of the StatRep and Messages tables always stays
 bright.</p>
 
@@ -176,6 +177,15 @@ class _Preview(QFrame):
             self._chips.append((chip, key))
             chips.addWidget(chip)
         grid.addLayout(chips, 1, 2)
+        rfi_chips = QHBoxLayout()
+        rfi_chips.setSpacing(4)
+        self._rfi_chips = []                    # (label, RFI row color key); drawn in set_colors
+        for text, key in (("RFI row", "rfi"), ("RFI reply row", "reply"), ("Watcher Report row", "report")):
+            chip = QLabel(text)
+            chip.setAlignment(Qt.AlignCenter)
+            self._rfi_chips.append((chip, key))
+            rfi_chips.addWidget(chip, 1)
+        grid.addLayout(rfi_chips, 2, 0, 1, 3)
         grid.setColumnStretch(0, 1)
         grid.setColumnStretch(1, 1)
         outer.addWidget(panel)
@@ -197,6 +207,13 @@ class _Preview(QFrame):
                 f"QLabel {{ background-color:{color}; color:{_text_on(color)};"
                 f" font-family:{FONT_ROBOTO_STACK}; font-size:13px; font-weight:bold;"
                 f" padding:3px 8px; border-radius:3px; }}"
+            )
+        rfi = theme.rfi_row_colors(c.get(theme.STATUS_LEVEL_KEY) or "bright")
+        for chip, key in self._rfi_chips:
+            chip.setStyleSheet(
+                f"QLabel {{ background-color:{rfi[key]}; color:{rfi['text']};"
+                f" font-family:{FONT_MONO_STACK}; font-size:13px; font-weight:bold;"
+                f" padding:3px 8px; }}"
             )
         base = f"font-family:{FONT_ROBOTO_STACK}; font-size:13px;"
         row = f"padding:4px 8px; border:1px solid {c['grid_line']}; border-top:none;"
@@ -243,7 +260,10 @@ class ThemesDialog(QDialog):
         self._hex_labels: Dict[str, QLabel] = {}
         self._samples: List[tuple] = []            # (label, bg role, text role, border role)
 
-        apply_standard_dialog_chrome(self, "Themes", _WIN_W, _WIN_H)
+        # Opens at _WIN_W x _WIN_H; can be dragged larger, never smaller.
+        apply_standard_dialog_chrome(self, "Themes")
+        self.setMinimumSize(_WIN_W, _WIN_H)
+        self.resize(_WIN_W, _WIN_H)
         self._setup_ui()
         self._load(select_uuid=self._selected_uuid())
 
@@ -314,7 +334,9 @@ class ThemesDialog(QDialog):
         right.addWidget(self.preview)
 
         self.hint_lbl = QLabel("")
-        self.hint_lbl.setWordWrap(True)
+        # Not word-wrapped on purpose: a wrapped label makes the whole dialog's
+        # layout height-for-width, and the window then jumps to that layout's
+        # preferred height while it is being moved. Both hints fit on one line.
         self.hint_lbl.setTextFormat(Qt.RichText)
         self.hint_lbl.setStyleSheet(label_qss)
         hint_row = QHBoxLayout()
@@ -325,7 +347,7 @@ class ThemesDialog(QDialog):
         hint_row.addWidget(status_lbl)
         self.status_combo = make_combobox(theme.STATUS_LEVEL_LABELS)
         self.status_combo.setFixedWidth(110)
-        self.status_combo.setToolTip("How bright the green, yellow, red and gray status colors are")
+        self.status_combo.setToolTip("How bright the green, yellow, red and gray status colors and the RFI row colors are")
         self.status_combo.currentIndexChanged.connect(self._on_status_level)
         hint_row.addWidget(self.status_combo)
         right.addLayout(hint_row)

@@ -191,9 +191,13 @@ COLUMNS = ["Status", "Type", "Date Time", "From", "Target", "GID", "RFI / Reply"
 _FROM_COL = COLUMNS.index("From")
 _MESSAGE_COL = COLUMNS.index("Message")
 _GID_COL = COLUMNS.index("GID")
-# A Watcher Report's Message cell (same colors as CommStat's Messages table).
-_REPORT_CELL_BG = "#D1FFD1"
-_REPORT_CELL_FG = "#333333"
+# Message cell colors by messages.rfi, the same as CommStat's Messages table:
+# RFI pink, reply gray, Watcher Report green, at the theme's status level.
+_RFI_ROW_COLORS = theme.rfi_row_colors()
+_MESSAGE_CELL_BG = {1: _RFI_ROW_COLORS["rfi"], 2: _RFI_ROW_COLORS["reply"],
+                    RFI_WATCHER_REPORT: _RFI_ROW_COLORS["report"]}
+_MESSAGE_CELL_FG = _RFI_ROW_COLORS["text"]
+_SEPARATOR_ROW_H = 8         # the empty row between reports and RFI groups
 COLUMN_WIDTHS = [95, 65, 130, 95, 95, 70, 120]   # Message stretches
 # Date Time column, same as CommStat's Status Report / message tables ("Nov-24  21:10").
 DATETIME_DISPLAY_FMT = "%b-%d  %H:%M"
@@ -539,8 +543,10 @@ def build_view(rows: List[dict], matches: Dict[int, Tuple[Optional[int], bool]],
         standalone = []             # reports have no status
 
     def item_key(it):
+        # Newest first inside a group, as in CommStat's Messages table: replies
+        # by newest GID (one with no GID yet on top), then the RFI itself.
         n = gid_number(it["gid"])
-        return (0 if it["rfi"] == 1 else 1, 0 if n is None else 1, n or 0)
+        return (1 if it["rfi"] == 1 else 0, 0 if n is None else 1, -(n or 0))
 
     def group_key(rid_items):
         # Groups whose RFI is missing (or has no GID) first, then newest GID first.
@@ -1812,6 +1818,8 @@ class RFIWatchFloorWindow(QDialog):
         # header colors.
         self._apply_main_grid_style(self.table)
         self.table.verticalHeader().setVisible(False)
+        # Qt's default minimum row height would undo the thin separator rows.
+        self.table.verticalHeader().setMinimumSectionSize(_SEPARATOR_ROW_H)
         self.table.setEditTriggers(QAbstractItemView.NoEditTriggers)
         self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
         self.table.setSelectionMode(QAbstractItemView.SingleSelection)
@@ -2131,13 +2139,25 @@ class RFIWatchFloorWindow(QDialog):
         self.table.setUpdatesEnabled(False)
         self.table.blockSignals(True)
         self.table.clearContents()
+        self.table.clearSpans()         # separator rows span every column
         self.table.setRowCount(len(entries))
         self._entry_by_row = {}
         shown = 0
+        # Rows are reused across refreshes, so every row gets its height set:
+        # a thin strip for separators, the normal height for the rest.
+        row_h = self.table.verticalHeader().defaultSectionSize()
         for row, entry in enumerate(entries):
             if entry.get("separator"):
-                self.table.setRowHeight(row, 8)
+                self.table.setRowHeight(row, _SEPARATOR_ROW_H)
+                # One unselectable cell across the row, in the module
+                # background color, so the strip reads as a gap.
+                gap = QTableWidgetItem("")
+                gap.setFlags(Qt.NoItemFlags)
+                gap.setBackground(QtGui.QColor(self.panel_bg))
+                self.table.setItem(row, 0, gap)
+                self.table.setSpan(row, 0, 1, self.table.columnCount())
                 continue
+            self.table.setRowHeight(row, row_h)
             if entry.get("note"):
                 values = ["", "Note", "", "", "", "", "", entry["note"]]
                 is_note = True
@@ -2152,12 +2172,12 @@ class RFIWatchFloorWindow(QDialog):
                 if col == _GID_COL:
                     item.setTextAlignment(Qt.AlignCenter)     # as in the Status Report
                 # Rows show the theme's data colors from the grid stylesheet,
-                # except a Watcher Report's Message cell: light green with dark
-                # text, the same as CommStat's Messages table.
-                if (col == _MESSAGE_COL and not is_note
-                        and entry.get("rfi") == RFI_WATCHER_REPORT):
-                    item.setBackground(QtGui.QColor(_REPORT_CELL_BG))
-                    item.setForeground(QtGui.QColor(_REPORT_CELL_FG))
+                # except the Message cell, colored by type (RFI, reply, report)
+                # the same as CommStat's Messages table.
+                cell_bg = _MESSAGE_CELL_BG.get(entry.get("rfi"))
+                if col == _MESSAGE_COL and not is_note and cell_bg:
+                    item.setBackground(QtGui.QColor(cell_bg))
+                    item.setForeground(QtGui.QColor(_MESSAGE_CELL_FG))
                 self.table.setItem(row, col, item)
             if row in self._entry_by_row:
                 _style_links(self.table, _FROM_COL, rows=[row])
