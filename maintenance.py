@@ -17,13 +17,14 @@ replies with "0" (invalid code) and otherwise one of two payload shapes:
     e.g. the CARTO map tile API key. Only keys with an existing `set_<key>`
     method on ConfigManager are ever applied; anything else is silently
     ignored, so the server can't push arbitrary config.
-  - A `MODULE::url1;url2;...` payload (hidden codes, not listed in
-    _PRESET_CODES): each URL is an https file on the CommStat server. All of
+  - A `MODULE::url1;url2;...` payload: each URL is an https file on the CommStat server. All of
     them are downloaded, then staged into updates/update.zip — the same file a
     heartbeat program_update drops — so commstat.py installs them on the next
     launch, and the user is asked to close CommStat just like a program update.
     Each file lands in the install folder under its URL's file name. Nothing is
     staged unless every download succeeds.
+
+The dialog lists no codes: the current list lives on the CommStat website.
 """
 
 import os
@@ -34,15 +35,11 @@ import urllib.parse
 import urllib.request
 import zipfile
 
-from PyQt5 import QtGui
 from PyQt5.QtCore import Qt, QThread, QTimer, QUrl, pyqtSignal
-from PyQt5.QtWidgets import QDialog, QVBoxLayout, QHBoxLayout, QLabel, QFrame, QScrollArea, QWidget
+from PyQt5.QtWidgets import QDialog, QVBoxLayout, QHBoxLayout, QLabel
 
-from constants import COLOR_NOTE_TEXT
-from constants import (
-    DEFAULT_COLORS, COLOR_BTN_GREEN, COLOR_BTN_CLOSE, COMMSRVR_URL,
-    COLOR_BTN_BLUE,
-)
+import theme
+from constants import DEFAULT_COLORS, COLOR_BTN_GREEN, COLOR_BTN_CLOSE, COLOR_LINK, COMMSRVR_URL
 from db_utils import db_connect
 from ui_helpers import (
     apply_standard_dialog_chrome, make_button, make_input, make_title_strip, connect_single,
@@ -54,13 +51,13 @@ from ssl_utils import create_verified_ssl_context
 
 _PANEL_BG = DEFAULT_COLORS.get("module_background", "#DDDDDD")
 _PANEL_FG = DEFAULT_COLORS.get("module_foreground", "#000000")
-_BOX_BG = QtGui.QColor(_PANEL_BG).lighter(110).name()
 
 _MAINTENANCE_URL = COMMSRVR_URL + "/maintenance-808585.php"
 _RFI_ENABLE_CODE = "RFI911"   # handled locally, never sent to the server
 
-_WIN_W = 720
-_WIN_H = 400
+_WIN_W = 560
+_WIN_H = 295
+_WEBSITE_URL = "https://commstat.app/maintenance.php"
 
 # Module updates (MODULE:: payload) — staged where commstat.py looks on launch.
 _INSTALL_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -70,44 +67,6 @@ _MODULE_HOST = urllib.parse.urlsplit(COMMSRVR_URL).hostname
 _SAFE_FILENAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 # User data a module update must never replace (mirrors commstat.PROTECTED_FILES).
 _PROTECTED_FILES = {"traffic.db3", "config.ini"}
-
-_PRESET_CODES = [
-    ("GY9875", "Install Dark Map API Key",
-     "Fetches the map tile API key from the <b>CommStat</b> server and saves "
-     "it locally, so the Dark Map basemap renders without the "
-     "\"API key required\" watermark.<br><br>"
-     "Safe to run more than once — re-running it just refreshes the saved key."),
-    ("AA3815", "Refresh QRZ Contacts",
-     "If you <b>DO NOT</b> have a <b>QRZ subscription</b>, running this code "
-     "will trigger an update from the <b>CommStat</b> server and refresh all "
-     "of your QRZ contacts in the local database.<br><br>"
-     "If you have a <b>QRZ subscription</b>, <b>do not</b> run this code. "
-     "Your <b>QRZ subscription</b> keeps your contact information updated "
-     "automatically.<br><br>"
-     "For users without a <b>QRZ subscription</b>, you can run this code "
-     "twice a year. The <b>CommStat</b> server’s QRZ data will be updated "
-     "in January and July.<br><br>"
-     f"<b><span style='color:{COLOR_NOTE_TEXT};'>Note:</span></b> This update may take "
-     "up to 10 minutes to complete, depending on the number of records "
-     "being updated."),
-    ("AC1984", "Download Latest Version of CommStat",
-     "You can check the latest version of <b>CommStat</b> here: "
-     "<a href='https://commstat.app/downloads.php'>https://commstat.app/downloads.php</a>."
-     "<br><br>"
-     "If you missed this version, use this code to retrieve it again.<br><br>"
-     f"<b><span style='color:{COLOR_NOTE_TEXT};'>Note:</span></b> The download trigger "
-     "may take up to three minutes to complete."),
-    ("DY4088", "Remove All 1-click Watchlists",
-     "Removes every <b>1-click Watchlist</b> you have installed, along with "
-     "its members and contacts (the 1-click data spans three tables in the "
-     "local database). Watchlists you created yourself are not affected.<br><br>"
-     "On <b>November 18, 2026</b>, photos were added to every 1-click "
-     "Watchlist, and the watchlists that were missing addresses now have "
-     "them. To get the updated data, run this code, then reinstall the "
-     "watchlists you want from <b>Manage Watchlists</b> → <b>Presets</b>.<br><br>"
-     f"<b><span style='color:{COLOR_NOTE_TEXT};'>Note:</span></b> This update runs "
-     "instantly — there is no waiting period."),
-]
 
 
 def _module_file_name(url: str) -> str:
@@ -276,74 +235,48 @@ class MaintenanceDialog(QDialog):
         self.btn_run = make_button("Run", COLOR_BTN_GREEN, 80)
         connect_single(self.btn_run, self._on_run)
         input_row.addWidget(self.btn_run)
-        input_row.addStretch()
 
-        btn_close = make_button("Close", COLOR_BTN_CLOSE, 80)
-        btn_close.clicked.connect(self.close)
-        input_row.addWidget(btn_close)
-        layout.addLayout(input_row)
-
+        # Status ("Checking…", "Enter a code.") sits beside Run, not on a row of its own.
         self.lbl_status = QLabel("")
         self.lbl_status.setStyleSheet(
             f"QLabel {{ font-family:Roboto; font-size:13px; color:{_PANEL_FG}; }}"
         )
-        layout.addWidget(self.lbl_status)
+        input_row.addWidget(self.lbl_status)
+        input_row.addStretch()
+        layout.addLayout(input_row)
 
-        lbl_presets_heading = QLabel("Available Codes")
-        lbl_presets_heading.setStyleSheet(
-            f"QLabel {{ font-family:Roboto; font-size:13px; font-weight:bold; color:{_PANEL_FG}; }}"
+        link_color = theme.readable_on(COLOR_LINK, _PANEL_BG, theme.MIN_TEXT_CONTRAST)
+        lbl_about = QLabel(
+            "Maintenance codes allow you to perform maintenance operations,<br>"
+            "refresh data, and apply updates to CommStat.<br><br>"
+            "For a complete and up-to-date list of available maintenance codes,<br>"
+            "including instructions and descriptions,<br>"
+            "visit the "
+            f"<a href='{_WEBSITE_URL}' style='color:{link_color};'>CommStat website</a>."
         )
-        layout.addWidget(lbl_presets_heading)
-
-        presets_container = QWidget()
-        presets_container.setStyleSheet(f"QWidget {{ background-color:{_PANEL_BG}; }}")
-        presets_layout = QVBoxLayout(presets_container)
-        presets_layout.setContentsMargins(0, 0, 0, 0)
-        presets_layout.setSpacing(8)
-        for code, title, description in _PRESET_CODES:
-            presets_layout.addWidget(self._build_preset_code_box(code, title, description))
-        presets_layout.addStretch()
-
-        presets_scroll = QScrollArea()
-        presets_scroll.setWidgetResizable(True)
-        presets_scroll.setFrameShape(QFrame.NoFrame)
-        presets_scroll.setWidget(presets_container)
-        presets_scroll.setStyleSheet(f"QScrollArea {{ background-color:{_PANEL_BG}; border:none; }}")
-        layout.addWidget(presets_scroll, 1)
-
-    def _build_preset_code_box(self, code: str, title: str, description: str) -> QFrame:
-        """Builds a bordered "code + title + description" box for the Available Codes section."""
-        box = QFrame()
-        box.setStyleSheet(
-            f"QFrame {{ background-color:{_BOX_BG}; border:1px solid #999999; border-radius:4px; }}"
-        )
-
-        row = QVBoxLayout(box)
-        row.setContentsMargins(8, 8, 8, 8)
-        row.setSpacing(4)
-
-        lbl_code = QLabel(
-            f"<span style='font-family:Roboto;'>{code}</span> "
-            f"<span style='font-family:Roboto;'>— {title}</span>"
-        )
-        lbl_code.setStyleSheet(
-            f"QLabel {{ font-size:13px; font-weight:bold; border:none; color:{_PANEL_FG}; }}"
-        )
-        row.addWidget(lbl_code)
-
-        lbl_description = QLabel(description)
-        lbl_description.setWordWrap(True)
-        lbl_description.linkActivated.connect(
+        lbl_about.setTextFormat(Qt.RichText)
+        lbl_about.setWordWrap(True)
+        lbl_about.setAlignment(Qt.AlignCenter)
+        lbl_about.setTextInteractionFlags(Qt.TextBrowserInteraction)
+        lbl_about.linkActivated.connect(
             lambda url: open_external_url(self, QUrl(url), panel_bg=_PANEL_BG)
         )
-        lbl_description.setTextInteractionFlags(Qt.TextBrowserInteraction)
-        lbl_description.setStyleSheet(
-            f"QLabel {{ font-family:Roboto; font-size:13px; color:{_PANEL_FG}; border:none; }}"
-            f"QLabel a {{ color:{COLOR_BTN_BLUE}; }}"
+        lbl_about.setStyleSheet(
+            f"QLabel {{ font-family:Roboto; font-size:13px; color:{_PANEL_FG}; }}"
         )
-        row.addWidget(lbl_description)
+        # Hold the wrapped text at the height it needs in this fixed-size dialog.
+        lbl_about.ensurePolished()
+        lbl_about.setMinimumHeight(lbl_about.heightForWidth(_WIN_W - 30))
+        layout.addWidget(lbl_about)
 
-        return box
+        layout.addStretch()
+
+        close_row = QHBoxLayout()
+        close_row.addStretch()
+        btn_close = make_button("Close", COLOR_BTN_CLOSE, 80)
+        btn_close.clicked.connect(self.close)
+        close_row.addWidget(btn_close)
+        layout.addLayout(close_row)
 
     def _on_run(self) -> None:
         code = self.code_edit.text().strip()
