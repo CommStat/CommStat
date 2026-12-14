@@ -1,4 +1,5 @@
 # Copyright (c) 2025, 2026 Manuel Ochoa
+# Portions copyright (c) 2026 David Kane W6MZT, co-authored by Claude Opus 5.5 (Anthropic)
 # This file is part of CommStat.
 # Licensed under the GNU General Public License v3.0.
 
@@ -98,6 +99,11 @@ DEFAULT_COLORS: Dict[str, str] = {
     'menu_foreground': '#FFFFFF',
     'dropdown_background': '#E4E4E4',      # Menu dropdowns
     'dropdown_foreground': '#242424',
+    'menu_check_background': '#3050CC',    # Ticked boxes in menus
+    'menu_section_background': '#3050CC',  # Section titles inside menus
+    'menu_section_foreground': '#FFFFFF',
+    'news_button_background': '#3050CC',   # News feed selector and Last 20 button
+    'news_button_foreground': '#FFFFFF',
     'title_bar_background': '#F07800',     # Orange
     'title_bar_foreground': '#FFFFFF',
     # News feed marquee

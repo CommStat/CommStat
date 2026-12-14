@@ -1,4 +1,5 @@
 # Copyright (c) 2026 Manuel Ochoa
+# Portions copyright (c) 2026 David Kane W6MZT, co-authored by Claude Opus 5.5 (Anthropic)
 # This file is part of CommStat.
 # Licensed under the GNU General Public License v3.0.
 """
@@ -45,10 +46,15 @@ ROLES: List[Tuple[str, str, str, Tuple[str, ...]]] = [
     ("menu_foreground",      "Menu bar text",            "Main window", ("menu_background",)),
     ("dropdown_background",  "Menu dropdown background", "Main window", ()),
     ("dropdown_foreground",  "Menu dropdown text",       "Main window", ("dropdown_background",)),
+    ("menu_check_background",   "Menu check box fill",        "Main window", ()),
+    ("menu_section_background", "Menu section title background", "Main window", ()),
+    ("menu_section_foreground", "Menu section title text",    "Main window", ("menu_section_background",)),
     ("title_bar_background", "Table header background",  "Main window", ()),
     ("title_bar_foreground", "Table header text",        "Main window", ("title_bar_background",)),
     ("newsfeed_background",  "News ticker background",   "Main window", ()),
     ("newsfeed_foreground",  "News ticker text",         "Main window", ("newsfeed_background",)),
+    ("news_button_background", "News feed buttons background", "Main window", ()),
+    ("news_button_foreground", "News feed buttons text",   "Main window", ("news_button_background",)),
     ("time_background",      "Clock background",         "Main window", ()),
     ("time_foreground",      "Clock text",               "Main window", ("time_background",)),
     ("feed_background",      "Live feed background",     "Main window", ()),
@@ -79,6 +85,11 @@ ROLE_LABELS = {r[0]: r[1] for r in ROLES}
 ROLE_FALLBACKS = {
     "dropdown_background": "module_background",
     "dropdown_foreground": "module_foreground",
+    "menu_check_background": "menu_background",
+    "menu_section_background": "menu_background",
+    "menu_section_foreground": "menu_foreground",
+    "news_button_background": "menu_background",
+    "news_button_foreground": "menu_foreground",
 }
 
 # Status colors (green / yellow / red / gray). They mean the same thing in
