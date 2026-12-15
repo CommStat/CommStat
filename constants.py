@@ -16,7 +16,7 @@ from typing import Dict
 # Application Identity
 # =============================================================================
 
-VERSION = "6.0"
+VERSION = "6.1"
 
 # Identifies CommStat in outbound HTTP requests (User-Agent) and the QRZ XML "agent" field.
 USER_AGENT = f"CommStat/{VERSION}"

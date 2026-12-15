@@ -79,18 +79,19 @@ class HelpDialog(QtWidgets.QDialog):
             "CommStat is under active development by <b>N0DDK</b> and <b>N1MAG</b>."))
         layout.addWidget(text("A big thank you to Rich, KD9DSS", heading_style))
         layout.addWidget(text(
-            "Rich has been an integral part of CommStat since the release of "
-            "version 1. His creativity, insight, design contributions, and "
-            "countless hours of discussion have played a significant role in "
-            "shaping the direction and evolution of the program. Many of the "
-            "features and design elements you see in CommStat today began as "
-            "ideas shared during our conversations with him."))
+            "Rich has been an integral part of CommStat since its initial release. "
+            "His ideas, insight, and design contributions have played a significant "
+            "role in shaping the application and its continued evolution. Many of "
+            "the features you see in CommStat today originated from our ongoing "
+            "discussions with him."))
         layout.addWidget(text(
-            "His unwavering support, dedication, and passion for making CommStat "
-            "better have left a lasting mark on the project. CommStat would not "
-            "be the program it is today without his contributions."))
+            "Beyond his contributions to design and functionality, Rich has also "
+            "actively contributed code to the project, most recently developing the "
+            "RFI Watch Floor and the RFI Watcher Reports."))
         layout.addWidget(text(
-            "Thank you, Rich, for being such an important part of the CommStat journey."))
+            "His dedication, creativity, and commitment to improving CommStat have "
+            "been invaluable. CommStat would not be where it is today without his "
+            "contributions. Thank you, Rich!"))
 
         rule = QtWidgets.QFrame()
         rule.setFixedHeight(1)

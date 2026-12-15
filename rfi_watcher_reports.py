@@ -4,7 +4,7 @@
 # Licensed under the GNU General Public License v3.0.
 # AI Assistance: Grok (xAI), Claude (Anthropic)
 
-WINDOW_TITLE = "RFI Watcher Reports V1.0 by KD9DSS"
+WINDOW_TITLE = "RFI Watcher Reports by KD9DSS"
 
 """
 RFI Watcher Reports for CommStat.

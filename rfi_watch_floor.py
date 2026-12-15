@@ -12,7 +12,7 @@
 # 2.2f removed Export CSV from HTML report; removed Schedule button from main window
 # 2.2g fixed 7-hour On Watch warning so it does not appear after a Check Out
 
-WINDOW_TITLE = "RFI Watch Floor (version 2.2h) by KD9DSS"
+WINDOW_TITLE = "RFI Watch Floor by KD9DSS"
 
 """
 RFI Watch Floor for CommStat.
