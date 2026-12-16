@@ -12442,6 +12442,7 @@ def main() -> None:
     QtWidgets.QApplication.setAttribute(Qt.AA_UseHighDpiPixmaps, True)
     app = QtWidgets.QApplication(sys.argv)
     theme.apply_to_app(app, DEFAULT_COLORS)   # Linux: Fusion style + theme palette
+    theme.watch_title_bars(app)               # Windows: title bars for dark/medium themes
 
     # Install tile scheme handler on the default profile
     _tile_handler = TileSchemeHandler("tilesPNG2")
@@ -12491,7 +12492,7 @@ def main() -> None:
 
     # Create and show main window
     window = MainWindow(config, db)
-    theme.apply_title_bar(window)   # Windows: title bar color for dark/medium themes
+    theme.apply_title_bar(window)   # before show(), so the bar never appears white
     window.show()
 
     sys.exit(app.exec_())

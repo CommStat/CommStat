@@ -405,31 +405,74 @@ TITLE_BAR_COLORS = {"dark": "#000000", "medium": "#000000"}
 TITLE_BAR_TEXT = "#FFFFFF"
 
 
+def _color_title_bar(hwnd: int) -> None:
+    """Black bar, white text: Windows 11 by exact color, Windows 10 by its
+    built-in dark bar (also black)."""
+    import ctypes
+    from ctypes import wintypes
+    set_attr = ctypes.windll.dwmapi.DwmSetWindowAttribute
+
+    def put(attr: int, value: int) -> bool:
+        v = ctypes.c_int(value)
+        return set_attr(wintypes.HWND(hwnd), attr, ctypes.byref(v), ctypes.sizeof(v)) == 0
+
+    def colorref(hex_color: str) -> int:      # Windows wants 0x00BBGGRR
+        r, g, b = _rgb(hex_color)
+        return (b << 16) | (g << 8) | r
+
+    # Built-in dark bar: 20 on Win10 2004+ / Win11, 19 on Win10 1809-1909
+    put(20, 1) or put(19, 1)
+    # Exact colors: Windows 11 only; these calls fail harmlessly on Windows 10
+    put(35, colorref(TITLE_BAR_COLORS[ACTIVE_STATUS_LEVEL]))    # DWMWA_CAPTION_COLOR
+    put(36, colorref(TITLE_BAR_TEXT))                           # DWMWA_TEXT_COLOR
+
+
+def _title_bars_wanted() -> bool:
+    return sys.platform == "win32" and ACTIVE_STATUS_LEVEL in TITLE_BAR_COLORS
+
+
 def apply_title_bar(window) -> None:
-    """Windows only: color the title bar for the active theme's status level.
-    Black bar, white text: Windows 11 by exact color, Windows 10 by its built-in dark bar
-    (also black). Call before window.show().
-    Never raises."""
-    color = TITLE_BAR_COLORS.get(ACTIVE_STATUS_LEVEL)
-    if sys.platform != "win32" or not color:
+    """Windows only: color one window's title bar for the active theme's status
+    level. Call before window.show(), so it never appears white. Never raises."""
+    if not _title_bars_wanted():
         return
     try:
-        import ctypes
-        set_attr = ctypes.windll.dwmapi.DwmSetWindowAttribute
-        hwnd = int(window.winId())
-
-        def put(attr: int, value: int) -> bool:
-            v = ctypes.c_int(value)
-            return set_attr(hwnd, attr, ctypes.byref(v), ctypes.sizeof(v)) == 0
-
-        def colorref(hex_color: str) -> int:      # Windows wants 0x00BBGGRR
-            r, g, b = _rgb(hex_color)
-            return (b << 16) | (g << 8) | r
-
-        # Built-in dark bar: 20 on Win10 2004+ / Win11, 19 on Win10 1809-1909
-        put(20, 1) or put(19, 1)
-        # Exact colors: Windows 11 only; these calls fail harmlessly on Windows 10
-        put(35, colorref(color))            # DWMWA_CAPTION_COLOR
-        put(36, colorref(TITLE_BAR_TEXT))   # DWMWA_TEXT_COLOR
+        _color_title_bar(int(window.winId()))
     except Exception as e:     # a title bar must never stop CommStat from starting
         print(f"[theme] Could not set the title bar color ({e}).")
+
+
+def _refresh_title_bars(_focus_window=None) -> None:
+    """Color the title bar of every open window and keep its text white.
+
+    Windows grays the title of a window that is not active and has no setting
+    for that color, so each bar is redrawn in its active look."""
+    try:
+        import ctypes
+        from ctypes import wintypes
+        from PyQt5.QtCore import Qt
+        from PyQt5.QtGui import QGuiApplication
+        WM_NCACTIVATE = 0x0086
+        for window in QGuiApplication.topLevelWindows():
+            # Windows and dialogs only: not menus, dropdown lists or tooltips.
+            if (window.isVisible() and window.type() in (Qt.Window, Qt.Dialog)
+                    and not window.flags() & Qt.FramelessWindowHint):
+                hwnd = int(window.winId())
+                looks = (1,)
+                if window.property("titleBarHwnd") != hwnd:
+                    _color_title_bar(hwnd)
+                    window.setProperty("titleBarHwnd", hwnd)
+                    looks = (0, 1)      # a new color only shows once the look changes
+                for active in looks:
+                    ctypes.windll.user32.DefWindowProcW(
+                        wintypes.HWND(hwnd), WM_NCACTIVATE, wintypes.WPARAM(active), wintypes.LPARAM(0))
+    except Exception as e:
+        print(f"[theme] Could not update the title bars ({e}).")
+
+
+def watch_title_bars(app) -> None:
+    """Windows only: apply the title bar colors to every window CommStat opens,
+    message boxes included. Focus changes whenever a window opens or stops being
+    the active one, so that is when the bars are updated. Call once at startup."""
+    if _title_bars_wanted():
+        app.focusWindowChanged.connect(_refresh_title_bars)

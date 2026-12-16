@@ -11,6 +11,8 @@
 # 2.2e added Save CSV button (Qt file dialog); moved HTML Report and Save CSV to top row, far right
 # 2.2f removed Export CSV from HTML report; removed Schedule button from main window
 # 2.2g fixed 7-hour On Watch warning so it does not appear after a Check Out
+# 2.2h Added watch floor coverage, Reports button, Coverage History with export
+# 2.2i Added frequency to Check In; Check In / Check Out send {IN} / {OUT}; new Help
 
 WINDOW_TITLE = "RFI Watch Floor by KD9DSS"
 
@@ -26,7 +28,7 @@ under the RFI it answers, and gives every RFI a status:
     Closed      a reply says the RFI is closed / complete
 
 The right-hand Presence panel (from Rich's V1.7) shows who is on the Watch
-Floor ("WF CHECKING IN*" / "WF CHECKING OUT*" messages to the WATCHER group) and the
+Floor ("{IN}" / "{OUT}" messages to the WATCHER group) and the
 Watcher Notices ("Notice*" messages to WATCHER).
 
 The database is opened read-only; this window never writes to it. Everything
@@ -40,7 +42,7 @@ import os
 import re
 import sqlite3
 from collections import defaultdict
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Callable, Dict, List, Optional, Tuple
 
@@ -48,7 +50,7 @@ from PyQt5 import QtGui
 from PyQt5.QtCore import Qt, QByteArray, QDate, QPoint, QTimer
 from PyQt5.QtWidgets import (
     QApplication, QBoxLayout, QCalendarWidget, QDialog, QFrame, QGridLayout, QHBoxLayout,
-    QHeaderView, QLabel, QLineEdit, QMenu, QSplitter, QTableWidget, QTableWidgetItem, QTextBrowser,
+    QHeaderView, QLabel, QLineEdit, QListWidget, QMenu, QSplitter, QTableWidget, QTableWidgetItem, QTextBrowser,
     QTextEdit, QVBoxLayout, QWidget, QAbstractItemView, QFileDialog,
 )
 
@@ -62,12 +64,12 @@ from constants import (
     CONFIG_FILE, DATABASE_FILE, DEFAULT_COLORS, FONT_MONO, FONT_ROBOTO, FONT_ROBOTO_STACK,
     COLOR_BTN_BLUE, COLOR_BTN_GREEN, COLOR_BTN_GRAY, COLOR_BTN_RED, COLOR_BTN_HELP,
     COLOR_BTN_CLOSE, COLOR_INPUT_TEXT, COLOR_INPUT_BORDER, COMMSRVR_URL, INTERNET_RIG,
-    starts_with_tag,
+    WATCH_CHECKIN_TAG, WATCH_CHECKOUT_TAG, WATCH_FLOOR_GROUP, watch_presence,
 )
 from ui_helpers import (
     make_button, make_input, UpperCaseLineEdit, make_title_strip, make_combobox,
     apply_standard_dialog_chrome, dialog_table_qss, show_error, show_info,
-    show_help_dialog, confirm, open_external_url, get_internet_user_settings,
+    themed_help_html, confirm, open_external_url, get_internet_user_settings,
 )
 
 
@@ -82,24 +84,19 @@ CONFIG_SECTION = "RFI_WATCH_FLOOR"
 CONFIG_KEY_ROSTER = "roster"                  # JSON list of {callsign, first_name, group}
 CONFIG_KEY_DATE_FROM = "date_from"
 CONFIG_KEY_WINDOW = "presence_window"
+CONFIG_KEY_CHECKIN_FREQ = "checkin_freq"      # last frequency sent with a check-in
 CONFIG_KEY_GEOMETRY = "window_geometry"       # Qt saveGeometry(), base64: size, position, maximized
 CONFIG_KEY_PRESENCE = "presence_visible"      # "1" = shown (default for new users), "0" = hidden
 
 # Watch Floor presence and notices (all sent to the WATCHER group).
-WATCHERS_GROUP = "WATCHER"
+WATCHERS_GROUP = WATCH_FLOOR_GROUP
 STANDALONE_GROUP = "COMMSTAT"     # stand-alone Watcher Reports go here
-# Current forms (used when sending new messages)
-CHECKIN_TEXT = "WF CHECKING IN*"
-CHECKOUT_TEXT = "WF CHECKING OUT*"
-# Older forms still recognized so existing traffic continues to work
-_OLD_CHECKIN = "WF CHECKIN"
-_OLD_CHECKOUT = "Checking Out*"
 NOTICE_PREFIX = "Notice*"
 CHECKIN_EXPIRE_HOURS = 8          # a check-in drops off On Watch after this long
 CHECKIN_WARN_HOURS = 7            # warn My Callsign from here until it expires
 NOTICE_LIMIT = 20
 PRESENCE_WINDOWS = [               # (label, hours)
-    ("Last 1 hour", 1), ("Last 6 hours", 6), ("Last 24 hours", 24),
+    ("Last 1 hour", 1), ("Last 6 hours", 6), ("Last 12 hours", 12), ("Last 24 hours", 24),
     ("Last 7 days", 24 * 7), ("All", None),
 ]
 _DEFAULT_PRESENCE_WINDOW = "Last 24 hours"
@@ -211,86 +208,179 @@ _PRESENCE_W = 380
 _SECTION_NAME = "wfSection"
 _SECTION_BORDER = "#a0a0a0"
 
-_HELP_HTML = """
-<div style="font-family: Roboto; font-size: 13px; color: #333333;">
-
-<h3 style="color:#555555;">What the Watch Floor Shows</h3>
-<p>Every <b>RFI</b> and <b>RFI reply</b> in the database, with each reply
-listed under the RFI it answers. The list refreshes itself when new RFI traffic
-arrives. Dates and times are <b>UTC</b>.</p>
-
-<h3 style="color:#555555;">Status</h3>
-<table cellpadding="6" cellspacing="2">
-<tr><td bgcolor="#ffe6e6"><b>New</b></td><td>No replies yet.</td></tr>
-<tr><td bgcolor="#fff3cd"><b>In Process</b></td><td>Someone claimed it
-but has not answered yet. A claim is a short reply that starts with
-"I got this", "Got it", "Checking", ...</td></tr>
-<tr><td bgcolor="#d4edda"><b>Answered</b></td><td>At least one reply
-contains a real answer.</td></tr>
-<tr><td bgcolor="#e9ecef"><b>Closed</b></td><td>A reply that is only
-"Closed" (or "Closed*", "Complete", "RFI closed") was sent.</td></tr>
+# Help pages: (topic, HTML). Written in the Classic colors; themed_help_html
+# swaps them for the active theme's.
+_HELP_TABLE = '<table cellpadding="6" cellspacing="0" border="1" style="border-collapse:collapse;">'
+_HELP_TOPICS = [
+    ("Getting started", f"""
+<p>RFI Watch Floor shows every RFI and reply in the database, groups replies under
+the RFI they answer, and gives each RFI a status. The list refreshes itself when new
+RFI traffic arrives. Dates and times are <b>UTC</b>.</p>
+<h3>The main window</h3>
+{_HELP_TABLE}
+<tr><th>Part</th><th>What it is for</th></tr>
+<tr><td><b>RFI list</b></td><td>Every RFI and its replies. Click a row to see the full
+message below. Click the From callsign to open the message with its QRZ details.</td></tr>
+<tr><td><b>Status filters</b></td><td>New, In Process, Not Closed, Closed. The number
+under each button is its count. Click again to show everything.</td></tr>
+<tr><td><b>Date filters</b></td><td>From Date and To Date limit the list. The From Date
+is remembered between sessions.</td></tr>
+<tr><td><b>Full Message</b></td><td>The complete text of the selected RFI or reply.
+Links can be clicked.</td></tr>
+<tr><td><b>Presence panel</b></td><td>Who is On Watch, who has Signed Out, and recent
+Watcher Notices. Show or hide it with the Presence button.</td></tr>
+<tr><td><b>Action buttons</b></td><td>Create RFI, I Got This, Answer, Close RFI, and
+Create Watcher Report.</td></tr>
 </table>
-<p>Only the reply's own words are checked, never the RFI quoted beneath it.
-A reply such as "Highway 12 is closed" is an answer, not a close.</p>
-
-<h3 style="color:#555555;">Status Filters</h3>
+<h3>A typical watch</h3>
+<ol>
+<li>Open the Watch Floor. Presence is shown by default for new users.</li>
+<li>Click <b>Not Closed</b> to see everything that still needs attention.</li>
+<li>Check In if you can look at CommStat at least once an hour.</li>
+<li>Claim an RFI with <b>I Got This</b>, then <b>Answer</b> it.</li>
+<li>Check Out when you leave.</li>
+</ol>
+"""),
+    ("Status and filters", f"""
+<p>Each RFI has one status based on its replies. Only the reply's own words are
+checked, never the RFI quoted beneath it.</p>
+{_HELP_TABLE}
+<tr><th>Status</th><th>Meaning</th></tr>
+<tr><td bgcolor="#ffe6e6"><b>New</b></td><td>No replies yet.</td></tr>
+<tr><td bgcolor="#fff3cd"><b>In Process</b></td><td>Someone claimed it but has not
+answered yet. A claim is a short reply that starts with "I got this", "Got it",
+"Checking", ...</td></tr>
+<tr><td bgcolor="#d4edda"><b>Answered</b></td><td>At least one reply contains a real
+answer.</td></tr>
+<tr><td bgcolor="#e9ecef"><b>Closed</b></td><td>A reply that is only "Closed" (or
+"Closed*", "Complete", "RFI closed") was sent.</td></tr>
+</table>
+<p>A reply such as "Highway 12 is closed" is an answer, not a close.</p>
+<h3>Filters</h3>
 <p>Click a filter to show only those RFIs; click it again to show everything.
-<b>Not Closed</b> shows New, In Process and Answered RFIs: start a shift there
-to see everything that still needs attention. The number directly under each
-button is its count.</p>
-
-<h3 style="color:#555555;">How Replies Are Matched</h3>
-<p>A reply is matched to its RFI by the <b>Global ID</b> in its
-"RFI &lt;id&gt; Reply" label. Older replies are matched by an "RFI &lt;message
-ID&gt;" label on the same day, or by the quoted RFI text; a quoted-text match is
-marked <b>[content/forced match]</b>. Replies that match no RFI are listed at the
-bottom under <i>Unmatched replies</i> (hidden while a status filter is on).</p>
-
-<h3 style="color:#555555;">Working with RFIs</h3>
-<p><b>Create RFI</b> opens CommStat's RFI window to start a new request, addressed
-to WATCHER. The group cannot be changed. Select an RFI, then click <b>I Got This</b>
-to claim it, <b>Answer</b> to send the answer, or <b>Close RFI</b> to mark it finished.
-Each opens the RFI Reply window, already filled in for that RFI's group.</p>
-<p><b>Create Watcher Report</b> does not need an RFI. It opens a compose window
-for a group message to COMMSTAT that starts with <i>RFI Watcher Report*</i>.
-<b>Publish</b> opens CommStat's Group Message window once the text is within
-1500 characters (each line break counts as 2). Reports are listed with the
-RFIs, Type <i>Report</i>. Links in the Full Message pane can be clicked.</p>
-<p>Best practice: claim with I Got This if you can provide the answer, put the
-answer in Answer, and let the station that sent the RFI close it.</p>
-
-<h3 style="color:#555555;">Watch Floor Presence</h3>
-<p>The panel on the right shows who is watching for RFIs. <b>Show</b> picks how
-far back to look.</p>
-<p><b>Check In</b> sends <i>WF CHECKING IN*</i> to the WATCHER group and puts you
-<b>On Watch</b>. A check-in lasts 8 hours; you are warned when yours is 7 hours
-old, so you can check in again. <b>Check Out</b> sends <i>WF CHECKING OUT*</i>
-and moves you to <b>Signed Out</b>. Last Seen is the time since that message.</p>
-<p>Best practice: check in if you can look at CommStat at least once an hour.
-Check out when you are away.</p>
-
-<h3 style="color:#555555;">Watcher Notices</h3>
+<b>Not Closed</b> shows New, In Process and Answered RFIs: start a shift there to see
+everything that still needs attention.</p>
+"""),
+    ("Working with RFIs", """
+<h3>Creating</h3>
+<p><b>Create RFI</b> opens CommStat's RFI window to start a new request, addressed to
+WATCHER. The group cannot be changed.</p>
+<h3>Claiming, answering, closing</h3>
+<p>Select an RFI, then:</p>
+<ul>
+<li><b>I Got This</b> claims it.</li>
+<li><b>Answer</b> sends the real answer.</li>
+<li><b>Close RFI</b> marks it finished.</li>
+</ul>
+<p>Each opens the RFI Reply window, already filled in for that RFI's group.</p>
+<p>Best practice: claim with I Got This if you can provide the answer, put the answer in
+Answer, and let the station that sent the RFI close it.</p>
+<h3>How replies are matched</h3>
+<p>A reply is matched to its RFI by the <b>Global ID</b> in its "RFI &lt;id&gt; Reply"
+label. Older replies are matched by an "RFI &lt;message ID&gt;" label on the same day, or
+by the quoted RFI text; a quoted-text match is marked <b>[content/forced match]</b>.
+Replies that match no RFI are listed at the bottom under <i>Unmatched replies</i> (hidden
+while a status filter is on).</p>
+"""),
+    ("Watcher Reports", """
+<p><b>Create Watcher Report</b> does not need an RFI. It opens a compose window for a
+group message to COMMSTAT that starts with <i>RFI Watcher Report*</i>. <b>Publish</b>
+opens CommStat's Group Message window once the text is within 1500 characters (each line
+break counts as 2). Reports are listed with the RFIs, Type <i>Report</i>.</p>
+<h3>Bold text</h3>
+<p>Put two asterisks on each side of the text: <b>**Road closures**</b>. It shows in bold
+in the RFI Watcher Reports window and in the printed PDF. The bold text must start and end
+on the same line. Each asterisk counts as a character.</p>
+<h3>Viewing reports</h3>
+<p>Open <b>RFI Watcher Reports</b> from CommStat's Tools menu. Select a row to read the
+full report below. <b>Print</b> opens the report as a PDF.</p>
+"""),
+    ("Watch Floor Presence", f"""
+<p>The panel on the right shows who is watching for RFIs. <b>Show</b> picks how far back
+to look.</p>
+{_HELP_TABLE}
+<tr><th>Pane</th><th>What it shows</th></tr>
+<tr><td><b>On Watch</b></td><td>Stations whose latest check-in is under 8 hours old and
+newer than any check-out. Freq is the frequency they gave when checking in, if any.</td></tr>
+<tr><td><b>Signed Out</b></td><td>Stations whose latest action is a check-out inside the
+Show window.</td></tr>
+<tr><td><b>Watcher Notices</b></td><td>Recent one-way notices to the WATCHER group.</td></tr>
+</table>
+<p>A ★ and first name appear for stations on your Roster. Click a callsign to open the
+full message with its QRZ details. Right-click a callsign to add it to the Roster. Last
+Seen is the time since that message: <b>24m</b> is 24 minutes, <b>3h</b> is 3 hours.</p>
+"""),
+    ("Check In and Check Out", f"""
+<p><b>Check In</b> sends <b>{WATCH_CHECKIN_TAG}</b> to the WATCHER group and puts you
+<b>On Watch</b>.</p>
+<ul>
+<li>If you are monitoring RF, enter the frequency in MHz. It is sent after the keyword,
+for example <b>{WATCH_CHECKIN_TAG} 7.110</b>.</li>
+<li>If you are only monitoring over the internet, leave the frequency blank.</li>
+<li>The last frequency you used is remembered.</li>
+<li>To send over the air, pick your radio under Rig in the Group Message window.</li>
+</ul>
+<p><b>Check Out</b> sends <b>{WATCH_CHECKOUT_TAG}</b> and moves you to <b>Signed Out</b>.</p>
+<p>CommStat looks for these keywords anywhere in a message to the WATCHER group.</p>
+<h3>How long a check-in lasts</h3>
+<p>A check-in lasts <b>8 hours</b>. You are warned when yours is 7 hours old, so you can
+check in again. After 8 hours you drop off On Watch.</p>
+<p>Best practice: check in if you can look at CommStat at least once an hour. Check out
+when you are away.</p>
+"""),
+    ("Watcher Notices", """
 <p>Short one-way messages to the WATCHER group that start with <i>Notice*</i>.
-<b>Watcher Notice</b> opens a Group Message already filled in. Click a
-notice's callsign to read the whole notice with the sender's QRZ details. Use
-notices for updates that are not formal RFIs.</p>
-
-<h3 style="color:#555555;">Roster</h3>
-<p><b>Roster</b> keeps your own list of known Watchers (callsign, first name,
-group). Roster members show a ★ and their first name in the presence lists and
-the Activity Report. Right-click a callsign in a presence list to add it.</p>
-
-<h3 style="color:#555555;">Activity Report</h3>
-<p>For a date range: how many RFIs each station <b>Created</b>, claimed, and answered,
-how many times it checked in, and when it was last heard. Roster members are
-always listed; other stations appear only when they have activity.</p>
-<p>Click any column header to sort. The report opens sorted by callsign (A to Z).
-A ★ next to a name means the station is on your Roster. <b>Print</b> opens
-the report as a PDF, ready to print; <b>Save CSV</b> saves it
-as a spreadsheet file. Both keep the current sort.</p>
-
-</div>
-"""
+<b>Watcher Notice</b> opens a Group Message already filled in. Click a notice's callsign
+to read the whole notice with the sender's QRZ details. Use notices for updates that are
+not formal RFIs.</p>
+"""),
+    ("Roster", """
+<p><b>Roster</b> keeps your own list of known Watchers (callsign, first name, group).
+Roster members show a ★ and their first name in the presence lists and the Activity
+Report.</p>
+<ul>
+<li>Right-click a callsign in a presence list to add or edit it.</li>
+<li>Open the Roster window to add, edit, or remove entries.</li>
+<li>Click a column header to sort. The roster opens sorted by callsign (A to Z).</li>
+</ul>
+"""),
+    ("Activity Report", """
+<p>Open <b>Reports</b>, then <b>Activity Report</b>. For a date range it shows how many
+RFIs each station <b>Created</b>, claimed, and answered, how many times it checked in, its
+hours on watch, and when it was last heard.</p>
+<ul>
+<li><b>Hours</b> is the time on watch inside the date range, to the nearest hour. Checking
+in again before 8 hours are up continues the same watch.</li>
+<li>Roster members are always listed; other stations appear only when they have
+activity.</li>
+<li>Click any column header to sort. The report opens sorted by callsign (A to Z).</li>
+<li><b>Print</b> opens the report as a PDF, ready to print.</li>
+<li><b>Save CSV</b> saves it as a spreadsheet file. Both keep the current sort.</li>
+</ul>
+"""),
+    ("Coverage", """
+<p>The line at the top of the Presence panel shows how much of the Show window had at
+least one station on watch, for example:</p>
+<p><b>On Floor 9 of 12 hrs 75% coverage</b></p>
+<p>It is not shown when Show is set to All.</p>
+<h3>Coverage History</h3>
+<p>Open <b>Reports</b>, then <b>Coverage History</b>, for the coverage of each UTC day from
+the first check-in to today. Today is measured against the hours that have passed so far.
+<b>Export CSV</b> saves the table.</p>
+"""),
+    ("Tips and best practice", """
+<ul>
+<li>Start a shift on <b>Not Closed</b> so you see everything that still needs attention.</li>
+<li>Claim an RFI with I Got This only if you can answer it.</li>
+<li>Put the real answer in Answer. Let the station that sent the RFI close it.</li>
+<li>Check In when you are available and Check Out when you leave.</li>
+<li>Include your frequency when you check in if you are monitoring RF.</li>
+<li>Use Watcher Notices for short updates that are not formal RFIs.</li>
+<li>Use Create Watcher Report for longer pieces that should be easy to find later.</li>
+<li>Keep your Roster current so names and stars appear in Presence and reports.</li>
+</ul>
+"""),
+]
 
 
 # =============================================================================
@@ -610,6 +700,9 @@ def reply_answer(message: str) -> str:
 # Presence, notices and activity (no Qt)
 # =============================================================================
 
+Interval = Tuple[datetime, datetime]
+
+
 def _utc_now() -> datetime:
     return datetime.now(timezone.utc).replace(tzinfo=None)
 
@@ -624,20 +717,30 @@ def hours_since(dt_str: str, now: Optional[datetime] = None) -> Optional[float]:
 
 
 def format_elapsed(dt_str: str, now: Optional[datetime] = None) -> str:
-    """Time since a stored UTC time, worded like Last Seen in the QRZ Lookup
-    window: "just now", "1 minute ago", "2 minutes ago", "3 hours ago",
-    "4 days ago" (largest whole unit)."""
+    """Time since a stored UTC time, short: "now", "23m", "1h", "2d" (largest
+    whole unit)."""
     hours = hours_since(dt_str, now)
     if hours is None:
         return "—"
-    minutes = int(max(hours, 0) * 60)
-    if minutes < 1:
-        return "just now"
-    for size, unit in ((1440, "day"), (60, "hour"), (1, "minute")):
+    minutes = int(hours * 60)
+    for size, unit in ((1440, "d"), (60, "h"), (1, "m")):
         if minutes >= size:
-            n = minutes // size
-            return f"{n} {unit}{'' if n == 1 else 's'} ago"
-    return "just now"
+            return f"{minutes // size}{unit}"
+    return "now"
+
+
+# A frequency in MHz: digits, a point, digits ("7.110"). The point is required
+# so "{IN} 73 to all" is not read as one.
+_FREQ = r"\d{1,4}\.\d{1,6}"
+_FREQ_RE = re.compile(_FREQ)
+_CHECKIN_FREQ_RE = re.compile(
+    re.escape(WATCH_CHECKIN_TAG) + r"(?:\s|\|\|)*(" + _FREQ + r")(?=$|[\s|,;]|MHZ)", re.IGNORECASE)
+
+
+def extract_frequency(message: str) -> str:
+    """The frequency given right after {IN}, or ""."""
+    m = _CHECKIN_FREQ_RE.search(message or "")
+    return m.group(1) if m else ""
 
 
 def _within(dt_str: str, max_hours: Optional[float], now: datetime) -> bool:
@@ -647,8 +750,55 @@ def _within(dt_str: str, max_hours: Optional[float], now: datetime) -> bool:
     return hours is not None and hours <= max_hours
 
 
-def _is_checkout(message: str) -> bool:
-    return any(starts_with_tag(message, phrase) for phrase in (CHECKOUT_TEXT, _OLD_CHECKOUT))
+def _is_checkout(row: dict) -> bool:
+    return watch_presence(row["message"], row["target"]) == "out"
+
+
+def _parse_dt(dt_str: str) -> Optional[datetime]:
+    try:
+        return datetime.strptime((dt_str or "")[:19], "%Y-%m-%d %H:%M:%S")
+    except ValueError:
+        return None
+
+
+def _merge(intervals: List[Interval]) -> List[Interval]:
+    """Sorted, with overlapping intervals joined so no time is counted twice."""
+    merged: List[Interval] = []
+    for start, end in sorted(intervals):
+        if merged and start <= merged[-1][1]:
+            merged[-1] = (merged[-1][0], max(merged[-1][1], end))
+        else:
+            merged.append((start, end))
+    return merged
+
+
+def watch_intervals(presence_rows: List[dict], now: datetime) -> Dict[str, List[Interval]]:
+    """{callsign: [(start, end)]}: when each station was really on watch.
+    A check-in ends at the next check-out, after CHECKIN_EXPIRE_HOURS, or now,
+    whichever comes first."""
+    ins: Dict[str, List[datetime]] = defaultdict(list)
+    outs: Dict[str, List[datetime]] = defaultdict(list)
+    for r in presence_rows:
+        cs = (r["from_callsign"] or "").strip().upper()
+        dt = _parse_dt(r["datetime"])
+        if cs and dt is not None and dt < now:
+            (outs if _is_checkout(r) else ins)[cs].append(dt)
+    return {cs: _merge([(start, min([start + timedelta(hours=CHECKIN_EXPIRE_HOURS), now]
+                                    + [out for out in outs[cs] if out > start]))
+                        for start in starts])
+            for cs, starts in ins.items()}
+
+
+def hours_within(merged: List[Interval], start: datetime, end: datetime) -> float:
+    """Hours of merged intervals that fall between start and end."""
+    return sum(max(0.0, (min(e, end) - max(s, start)).total_seconds())
+               for s, e in merged) / 3600.0
+
+
+def coverage_text(covered: float, total: float) -> str:
+    """"7.5 of 24 hrs 31% coverage"."""
+    pct = int(100 * covered / total + 1e-6) if total else 0
+    return f"{round(covered, 1):g} of {round(total, 1):g} hrs {pct}% coverage"
 
 
 def compute_presence(rows: List[dict], max_hours: Optional[float],
@@ -668,7 +818,7 @@ def compute_presence(rows: List[dict], max_hours: Optional[float],
         dt = r["datetime"] or ""
         if not cs:
             continue
-        latest = latest_out if _is_checkout(r["message"]) else latest_in
+        latest = latest_out if _is_checkout(r) else latest_in
         if dt > latest.get(cs, ""):
             latest[cs] = dt
 
@@ -689,16 +839,17 @@ def compute_presence(rows: List[dict], max_hours: Optional[float],
 
 
 def activity_counts(rows: List[dict], date_from: str = "", date_to: str = "",
-                    presence_rows: Optional[List[dict]] = None) -> Dict[str, dict]:
-    """{callsign: {"created", "claimed", "answered", "checked_in", "last"}} from the
+                    presence_rows: Optional[List[dict]] = None,
+                    now: Optional[datetime] = None) -> Dict[str, dict]:
+    """{callsign: {"created", "claimed", "answered", "checked_in", "hours", "last"}} from the
     RFI traffic and Watch Floor check-ins in a date range.
     A close or a report is neither a claim nor an answer (a report still counts
-    as being heard)."""
+    as being heard). hours is whole hours on watch within the range."""
     counts: Dict[str, dict] = {}
 
     def rec_for(cs: str) -> dict:
         return counts.setdefault(cs, {"created": 0, "claimed": 0, "answered": 0,
-                                      "checked_in": 0, "last": ""})
+                                      "checked_in": 0, "hours": 0, "last": ""})
 
     def in_range(dt: str) -> bool:
         day = (dt or "")[:10]
@@ -732,7 +883,7 @@ def activity_counts(rows: List[dict], date_from: str = "", date_to: str = "",
             rec["last"] = dt
 
     for r in (presence_rows or []):
-        if _is_checkout(r.get("message")):
+        if _is_checkout(r):
             continue
         dt = r.get("datetime") or ""
         if not in_range(dt):
@@ -744,6 +895,15 @@ def activity_counts(rows: List[dict], date_from: str = "", date_to: str = "",
         rec["checked_in"] += 1
         if dt > rec["last"]:
             rec["last"] = dt
+
+    # A check-in before the range can still have hours inside it.
+    start = _parse_dt(f"{date_from} 00:00:00") or datetime.min
+    last_day = _parse_dt(f"{date_to} 00:00:00")
+    end = last_day + timedelta(days=1) if last_day else datetime.max
+    for cs, merged in watch_intervals(presence_rows or [], now or _utc_now()).items():
+        hours = hours_within(merged, start, end)
+        if hours > 0:
+            rec_for(cs)["hours"] = int(round(hours))
     return counts
 
 
@@ -791,20 +951,17 @@ def read_rfi_signature(path: str) -> Tuple[int, int]:
 
 
 def read_presence_rows(path: str) -> List[dict]:
-    """Every Watch Floor check-in and check-out message. Read-only.
-    Text may follow the tag after a space or a new line (stored as "||")."""
-    tags = (CHECKIN_TEXT, CHECKOUT_TEXT, _OLD_CHECKIN, _OLD_CHECKOUT)
+    """Every Watch Floor check-in and check-out message. Read-only."""
     conn = _connect_ro(path)
     try:
         rows = conn.execute(
             "SELECT id, msg_id, from_callsign, target, datetime, message FROM messages"
-            " WHERE " + " OR ".join(["UPPER(TRIM(message)) LIKE ?"] * len(tags)),
-            tuple(t.upper() + "%" for t in tags),
+            " WHERE message LIKE ? OR message LIKE ?",
+            (f"%{WATCH_CHECKIN_TAG}%", f"%{WATCH_CHECKOUT_TAG}%"),
         ).fetchall()
     finally:
         conn.close()
-    return [dict(r) for r in rows
-            if any(starts_with_tag(r["message"], t) for t in tags)]
+    return [dict(r) for r in rows if watch_presence(r["message"], r["target"])]
 
 
 def read_notices(path: str) -> List[dict]:
@@ -1344,13 +1501,13 @@ class RosterDialog(_ThemedDialog):
 class ActivityReportDialog(_ThemedDialog):
     """RFIs created, claims, answers and check-ins per station for a date range."""
 
-    HEADERS = ("Callsign", "Name", "Created", "Claimed", "Answered", "Checked In", "Last Heard")
+    HEADERS = ("Callsign", "Name", "Created", "Claimed", "Answered", "Checked In", "Hours", "Last Heard")
 
     def __init__(self, rows: List[dict], colors: dict, date_from: str = "",
                  date_to: str = "", presence_rows: Optional[List[dict]] = None,
                  parent=None):
         super().__init__("Activity Report", colors, parent)
-        self.resize(760, 560)
+        self.resize(840, 560)
         self.rows = rows
         self.presence_rows = presence_rows or []
         self.date_from, self.date_to = date_from, date_to
@@ -1378,9 +1535,9 @@ class ActivityReportDialog(_ThemedDialog):
         self.table = _make_table(list(self.HEADERS), colors["data_bg"], colors["data_fg"])
         apply_main_grid_style(self.table, colors)
         header = self.table.horizontalHeader()
-        for col, width in enumerate((100, 140, 80, 85, 85, 90)):
+        for col, width in enumerate((100, 140, 80, 85, 85, 90, 70)):
             self.table.setColumnWidth(col, width)
-        header.setSectionResizeMode(6, QHeaderView.Stretch)
+        header.setSectionResizeMode(len(self.HEADERS) - 1, QHeaderView.Stretch)
         self.table.setSortingEnabled(True)
         self.table.sortByColumn(0, Qt.AscendingOrder)       # callsign A→Z
         self.body.addWidget(self.table, 1)
@@ -1412,17 +1569,18 @@ class ActivityReportDialog(_ThemedDialog):
     def _build(self) -> None:
         counts = activity_counts(self.rows, self.date_from, self.date_to, self.presence_rows)
         roster = {e["callsign"]: e for e in load_roster()}
-        blank = {"created": 0, "claimed": 0, "answered": 0, "checked_in": 0, "last": ""}
+        blank = {"created": 0, "claimed": 0, "answered": 0, "checked_in": 0, "hours": 0, "last": ""}
         rows = []
         for cs in set(roster) | set(counts):
             rec = counts.get(cs, blank)
             name = f"{_ROSTER_STAR} {roster[cs]['first_name']}".strip() if cs in roster else ""
             rows.append([cs, name, rec["created"], rec["claimed"], rec["answered"], rec["checked_in"],
+                         rec["hours"],
                          (RFIWatchFloorWindow._display_datetime(rec["last"]), rec["last"])])
         header = self.table.horizontalHeader()
         col, order = header.sortIndicatorSection(), header.sortIndicatorOrder()
         self.table.setSortingEnabled(False)       # no re-sorting while filling
-        _fill_table(self.table, rows, align={c: Qt.AlignCenter for c in (2, 3, 4, 5)},
+        _fill_table(self.table, rows, align={c: Qt.AlignCenter for c in (2, 3, 4, 5, 6)},
                     mono_cols=set())
         self.table.setSortingEnabled(True)
         self.table.sortByColumn(col, order)       # keep the user's sort across date changes
@@ -1467,7 +1625,7 @@ class ActivityReportDialog(_ThemedDialog):
         esc = html.escape
         body_rows = []
         for row in self._table_rows():
-            cells = "".join(("<td class='num'>" if 2 <= i <= 5 else "<td>") + esc(v) + "</td>"
+            cells = "".join(("<td class='num'>" if 2 <= i <= 6 else "<td>") + esc(v) + "</td>"
                             for i, v in enumerate(row))
             body_rows.append(f"  <tr>{cells}</tr>")
         title = "RFI Watch Floor — Activity Report"
@@ -1511,6 +1669,176 @@ class ActivityReportDialog(_ThemedDialog):
 """
         from rfi_watcher_reports import print_html_as_pdf
         print_html_as_pdf(self, page, "rfi_activity_report_", "Activity Report")
+
+
+class CoverageHistoryDialog(_ThemedDialog):
+    """How much of each UTC day had at least one station on watch."""
+
+    HEADERS = ("Date", "Coverage")
+
+    def __init__(self, presence_rows: List[dict], colors: dict, parent=None):
+        super().__init__("Coverage History", colors, parent)
+        self.resize(460, 520)
+        self.rows = self.daily_coverage(presence_rows, _utc_now())
+        self.body.addWidget(self.label("Daily coverage (UTC)", bold=True))
+
+        table = _make_table(list(self.HEADERS), colors["data_bg"], colors["data_fg"])
+        apply_main_grid_style(table, colors)
+        table.setColumnWidth(0, 140)
+        table.horizontalHeader().setSectionResizeMode(1, QHeaderView.Stretch)
+        _fill_table(table, self.rows, mono_cols=set())
+        self.table = table
+        self.body.addWidget(table, 1)
+
+        btns = QHBoxLayout()
+        csv_btn = make_button("Export CSV", COLOR_BTN_GREEN, 110)
+        csv_btn.clicked.connect(self._save_csv)
+        btns.addWidget(csv_btn)
+        btns.addStretch()
+        close_btn = make_button("Close", COLOR_BTN_CLOSE, 80)
+        close_btn.clicked.connect(self.accept)
+        btns.addWidget(close_btn)
+        self.body.addLayout(btns)
+
+    @staticmethod
+    def daily_coverage(presence_rows: List[dict], now: datetime) -> List[List[str]]:
+        """[date, coverage] from the first check-in's day to today. Today is
+        measured against the hours that have passed so far."""
+        merged = _merge([iv for ivs in watch_intervals(presence_rows, now).values() for iv in ivs])
+        if not merged:
+            return []
+        rows = []
+        day = merged[0][0].replace(hour=0, minute=0, second=0, microsecond=0)
+        while day < now:
+            end = min(day + timedelta(days=1), now)
+            total = (end - day).total_seconds() / 3600.0
+            rows.append([day.strftime("%a %Y-%m-%d"),
+                         coverage_text(hours_within(merged, day, end), total)])
+            day += timedelta(days=1)
+        return rows
+
+    def _save_csv(self) -> None:
+        start = os.path.join(os.path.expanduser("~"), "coverage_history.csv")
+        path, _ = QFileDialog.getSaveFileName(self, "Save Coverage History as CSV", start,
+                                              "CSV files (*.csv);;All files (*)")
+        if not path:
+            return
+        try:
+            with open(path, "w", newline="", encoding="utf-8-sig") as f:
+                writer = csv.writer(f)
+                writer.writerow(self.HEADERS)
+                writer.writerows(self.rows)
+        except OSError as e:
+            show_error(self, f"Could not save the CSV:\n\n{e}", "Save CSV")
+            return
+        show_info(self, f"Saved:\n{path}", "CSV Saved")
+
+
+class CheckInDialog(_ThemedDialog):
+    """Ask for an optional frequency before a check-in is sent."""
+
+    def __init__(self, colors: dict, parent=None):
+        super().__init__("Check In", colors, parent)
+        self.body.addWidget(self.label("If you are monitoring RF, enter the frequency in MHz.\n"
+                                       "If you are only monitoring over the internet, leave it blank."))
+        row = QHBoxLayout()
+        row.addWidget(self.label("Frequency:", bold=True))
+        self.freq = make_input("7.110", _cfg_get(CONFIG_KEY_CHECKIN_FREQ).strip(), max_len=11)
+        self.freq.setFixedWidth(120)
+        row.addWidget(self.freq)
+        row.addStretch()
+        self.body.addLayout(row)
+
+        btns = QHBoxLayout()
+        btns.addStretch()
+        ok_btn = make_button("Check In", COLOR_BTN_GREEN, 90)
+        ok_btn.setDefault(True)
+        ok_btn.clicked.connect(self._ok)
+        btns.addWidget(ok_btn)
+        cancel_btn = make_button("Cancel", COLOR_BTN_CLOSE, 80)
+        cancel_btn.clicked.connect(self.reject)
+        btns.addWidget(cancel_btn)
+        self.body.addLayout(btns)
+        self.freq.setFocus()
+        self.freq.selectAll()
+
+    def _ok(self) -> None:
+        freq = self.freq.text().strip()
+        if freq and not _FREQ_RE.fullmatch(freq):
+            show_info(self, "Enter the frequency in MHz, for example 7.110, or leave it blank.", "Check In")
+            self.freq.setFocus()
+            return
+        _cfg_set(CONFIG_KEY_CHECKIN_FREQ, freq)
+        self.accept()
+
+    def message(self) -> str:
+        return f"{WATCH_CHECKIN_TAG} {self.freq.text().strip()}".strip()
+
+
+class WatchFloorHelpDialog(_ThemedDialog):
+    """Help with a searchable topic list on the left."""
+
+    def __init__(self, colors: dict, parent=None):
+        super().__init__("RFI Watch Floor Help", colors, parent)
+        self.resize(860, 600)
+        # Plain text of each topic, so Search also finds words inside the pages.
+        self._plain = [(title + " " + html.unescape(re.sub(r"<[^>]+>", "", page))).lower()
+                       for title, page in _HELP_TOPICS]
+        panes = QHBoxLayout()
+        panes.setSpacing(8)
+
+        side = QVBoxLayout()
+        self.search = make_input("Search help...")
+        self.search.setFixedWidth(210)
+        self.search.textChanged.connect(self._filter)
+        side.addWidget(self.search)
+        self.topics = QListWidget()
+        self.topics.setFixedWidth(210)
+        self.topics.addItems([title for title, _page in _HELP_TOPICS])
+        self.topics.setStyleSheet(
+            f"QListWidget {{ background-color:{COLOR_INPUT_BG}; color:{COLOR_INPUT_TEXT};"
+            f" border:1px solid {COLOR_INPUT_BORDER}; border-radius:4px; outline:0;"
+            f" font-family:{FONT_ROBOTO_STACK}; font-size:13px; }}"
+            f"QListWidget::item {{ border:none; padding:6px; }}"
+            f"QListWidget::item:selected {{ background-color:{COLOR_SELECTION_BG}; color:{COLOR_SELECTION_FG}; }}"
+        )
+        self.topics.currentRowChanged.connect(self._show_topic)
+        side.addWidget(self.topics, 1)
+        panes.addLayout(side)
+
+        self.page = QTextBrowser()
+        self.page.setOpenLinks(False)
+        self.page.setStyleSheet(
+            f"QTextBrowser {{ background-color:{COLOR_INPUT_BG}; color:{COLOR_INPUT_TEXT};"
+            f" border:1px solid {COLOR_INPUT_BORDER}; border-radius:4px; padding:10px;"
+            f" font-family:{FONT_ROBOTO_STACK}; font-size:13px; }}"
+        )
+        panes.addWidget(self.page, 1)
+        self.body.addLayout(panes, 1)
+
+        btns = QHBoxLayout()
+        btns.addStretch()
+        close_btn = make_button("Close", COLOR_BTN_CLOSE, 80)
+        close_btn.clicked.connect(self.accept)
+        btns.addWidget(close_btn)
+        self.body.addLayout(btns)
+        self.topics.setCurrentRow(0)
+
+    def _show_topic(self, row: int) -> None:
+        if row < 0:
+            return
+        title, page = _HELP_TOPICS[row]
+        self.page.setHtml(themed_help_html(
+            f'<div style="font-family: Roboto; font-size: 13px; color: #333333;"><h2>{title}</h2>{page}</div>'))
+
+    def _filter(self, text: str) -> None:
+        """List only the topics containing the text; keep a listed one open."""
+        query = text.strip().lower()
+        shown = [i for i, plain in enumerate(self._plain) if query in plain]
+        for i in range(self.topics.count()):
+            self.topics.item(i).setHidden(i not in shown)
+        if shown and self.topics.currentRow() not in shown:
+            self.topics.setCurrentRow(shown[0])
 
 
 # =============================================================================
@@ -1560,6 +1888,7 @@ class RFIWatchFloorWindow(QDialog):
         self._my_callsign = my_callsign()
         self._expiry_warned = False
         self._expiry_warned_for = ""   # datetime of the check-in already warned about
+        self._expiry_dlg: Optional[QDialog] = None      # the open 7-hour warning
 
         self._filter_timer = QTimer(self)
         self._filter_timer.setSingleShot(True)
@@ -1896,6 +2225,11 @@ class RFIWatchFloorWindow(QDialog):
         top.addWidget(self.window_combo)
         lay.addLayout(top)
 
+        # How much of the Show window had at least one station on watch
+        self.coverage_lbl = self._label("", bold=True, size=16)
+        self.coverage_lbl.setAlignment(Qt.AlignCenter)
+        lay.addWidget(self.coverage_lbl)
+
         split = _EqualStretchSplitter(Qt.Vertical)
         split.setChildrenCollapsible(False)
         split.setHandleWidth(8)
@@ -1921,11 +2255,11 @@ class RFIWatchFloorWindow(QDialog):
         check_row.addWidget(self._label("On Watch", bold=True))
         check_row.addStretch()
         self.checkin_btn = make_button("Check In", COLOR_BTN_GREEN, 90)
-        self.checkin_btn.setToolTip(f"Send {CHECKIN_TEXT} to the WATCHER group")
-        self.checkin_btn.clicked.connect(lambda: self._send_watcher_message(CHECKIN_TEXT))
+        self.checkin_btn.setToolTip(f"Send {WATCH_CHECKIN_TAG} to the WATCHER group, with your frequency if you like")
+        self.checkin_btn.clicked.connect(self._check_in)
         check_row.addWidget(self.checkin_btn)
         ol.addLayout(check_row)
-        self.on_watch_table = self._make_presence_table()
+        self.on_watch_table = self._make_presence_table(with_freq=True)
         ol.addWidget(self.on_watch_table, 1)
         split.addWidget(on_w)
 
@@ -1937,8 +2271,8 @@ class RFIWatchFloorWindow(QDialog):
         out_row.addWidget(out_title)
         out_row.addStretch()
         self.checkout_btn = make_button("Check Out", COLOR_BTN_RED, 90)
-        self.checkout_btn.setToolTip(f"Send {CHECKOUT_TEXT} to the WATCHER group")
-        self.checkout_btn.clicked.connect(lambda: self._send_watcher_message(CHECKOUT_TEXT))
+        self.checkout_btn.setToolTip(f"Send {WATCH_CHECKOUT_TAG} to the WATCHER group")
+        self.checkout_btn.clicked.connect(lambda: self._send_watcher_message(WATCH_CHECKOUT_TAG))
         out_row.addWidget(self.checkout_btn)
         sl.addLayout(out_row)
         self.signed_out_table = self._make_presence_table()
@@ -1962,12 +2296,13 @@ class RFIWatchFloorWindow(QDialog):
             third = total // 3
             split.setSizes([third, third, total - 2 * third])
 
-    def _make_presence_table(self) -> QTableWidget:
-        table = _make_table(["", "Callsign", "Name", "Last Seen"], self.data_bg, self.data_fg)
+    def _make_presence_table(self, with_freq: bool = False) -> QTableWidget:
+        headers = ["", "Callsign", "Name"] + (["Freq"] if with_freq else []) + ["Last Seen"]
+        table = _make_table(headers, self.data_bg, self.data_fg)
         self._apply_main_grid_style(table)
-        for col, width in enumerate((28, 85, 100)):
+        for col, width in enumerate((22, 70, 80) + ((55,) if with_freq else ())):
             table.setColumnWidth(col, width)
-        table.horizontalHeader().setSectionResizeMode(3, QHeaderView.Stretch)
+        table.horizontalHeader().setSectionResizeMode(len(headers) - 1, QHeaderView.Stretch)
         table.cellClicked.connect(lambda r, c, t=table: self._on_presence_cell_clicked(t, r, c))
         table.setContextMenuPolicy(Qt.CustomContextMenu)
         table.customContextMenuRequested.connect(
@@ -1976,7 +2311,7 @@ class RFIWatchFloorWindow(QDialog):
 
     def _build_buttons(self) -> QHBoxLayout:
         """Framed button groups: RFI actions and Create Watcher Report flush left,
-        Roster / Activity Report and Close flush right."""
+        Roster / Reports and Close flush right."""
         row = QHBoxLayout()
         row.setSpacing(8)
 
@@ -2027,8 +2362,9 @@ class RFIWatchFloorWindow(QDialog):
         roster_btn = make_button("Roster", COLOR_BTN_BLUE)
         roster_btn.clicked.connect(self._open_roster)
         manage.addWidget(roster_btn)
-        report_btn = make_button("Activity Report", "#6a1b9a")
-        report_btn.clicked.connect(self._open_activity_report)
+        report_btn = make_button("Reports", "#6a1b9a")
+        report_btn.setToolTip("Activity Report and Coverage History")
+        report_btn.clicked.connect(self._open_reports)
         manage.addWidget(report_btn)
         row.addWidget(manage_box)
         self.manage_box = manage_box          # hide/show with Presence
@@ -2074,6 +2410,7 @@ class RFIWatchFloorWindow(QDialog):
 
     def closeEvent(self, event) -> None:
         self._poll_timer.stop()
+        self._close_expiry_warning()
         self._save_geometry()
         # Presence visibility is saved immediately on toggle; re-save for safety
         _cfg_set(CONFIG_KEY_PRESENCE, "1" if self.presence_panel.isVisible() else "0")
@@ -2391,8 +2728,9 @@ class RFIWatchFloorWindow(QDialog):
         self._render()
 
     def _on_help(self) -> None:
-        show_help_dialog(self, "RFI Watch Floor Help", _HELP_HTML, width=560,
-                         panel_bg=self.panel_bg, prog_bg=self.prog_bg, prog_fg=self.prog_fg)
+        dlg = WatchFloorHelpDialog(self.colors, self)
+        dlg.exec_()
+        dlg.deleteLater()
 
     def _toggle_presence(self) -> None:
         """Show or hide the Watch Floor Presence panel.
@@ -2582,6 +2920,13 @@ class RFIWatchFloorWindow(QDialog):
         dlg.exec_()
         dlg.deleteLater()
 
+    def _check_in(self) -> None:
+        dlg = CheckInDialog(self.colors, self)
+        accepted, body = dlg.exec_() == QDialog.Accepted, dlg.message()
+        dlg.deleteLater()
+        if accepted:
+            self._send_watcher_message(body)
+
     def _send_notice(self) -> None:
         self._send_watcher_message(NOTICE_PREFIX + " ")
 
@@ -2605,19 +2950,11 @@ class RFIWatchFloorWindow(QDialog):
         max_hours = self.window_combo.currentData()
         on_watch, signed_out, latest_in, latest_out = compute_presence(presence_rows, max_hours, now)
 
-        def rows_for(people):
-            out = []
-            for cs, dt in people:
-                info = self._roster.get(cs)
-                out.append([_ROSTER_STAR if info else "", cs,
-                            info["first_name"] if info else "", format_elapsed(dt, now)])
-            return out
-
         # The message behind each row (latest check-in for On Watch, latest
         # check-out for Signed Out), opened when the callsign is clicked.
         by_key = {}
         for r in presence_rows:
-            key = ((r["from_callsign"] or "").strip().upper(), r["datetime"] or "", _is_checkout(r["message"]))
+            key = ((r["from_callsign"] or "").strip().upper(), r["datetime"] or "", _is_checkout(r))
             if key not in by_key or r["id"] > by_key[key]["id"]:
                 by_key[key] = r
         self._presence_msgs = {
@@ -2625,11 +2962,17 @@ class RFIWatchFloorWindow(QDialog):
             self.signed_out_table: [by_key.get((cs, dt, True)) for cs, dt in signed_out],
         }
 
-        # Star centered; Last Seen flush left like the other columns.
-        right = {0: Qt.AlignCenter, 3: Qt.AlignLeft}
+        # Star centered; the rest flush left.
         qrz_callsigns = self._qrz_callsigns()
         for table, people in ((self.on_watch_table, on_watch), (self.signed_out_table, signed_out)):
-            _fill_table(table, rows_for(people), right, mono_cols=set())
+            rows = []
+            for (cs, dt), msg in zip(people, self._presence_msgs[table]):
+                info = self._roster.get(cs)
+                row = [_ROSTER_STAR if info else "", cs, info["first_name"] if info else ""]
+                if table is self.on_watch_table:
+                    row.append(extract_frequency(msg["message"]) if msg else "")
+                rows.append(row + [format_elapsed(dt, now)])
+            _fill_table(table, rows, {0: Qt.AlignCenter}, mono_cols=set())
             _style_links(table, 1)
             _bold_qrz_cached(table, 1, qrz_callsigns)
 
@@ -2652,6 +2995,12 @@ class RFIWatchFloorWindow(QDialog):
         else:
             self.notices_table.clearSelection()
         self.notices_table.blockSignals(False)
+
+        if max_hours:
+            merged = _merge([iv for ivs in watch_intervals(presence_rows, now).values() for iv in ivs])
+            covered = hours_within(merged, now - timedelta(hours=max_hours), now)
+            self.coverage_lbl.setText("On Floor " + coverage_text(covered, max_hours))
+        self.coverage_lbl.setVisible(bool(max_hours))       # "All" has no length to measure against
 
         self._check_my_expiry(latest_in, latest_out, now)
 
@@ -2722,6 +3071,8 @@ class RFIWatchFloorWindow(QDialog):
         if not self._my_callsign:
             return
         checkin_dt = latest_in.get(self._my_callsign, "")
+        if checkin_dt != self._expiry_warned_for or latest_out.get(self._my_callsign, "") > checkin_dt:
+            self._close_expiry_warning()        # checked in again, or out
         if latest_out.get(self._my_callsign, "") > checkin_dt:
             return
         if checkin_dt != self._expiry_warned_for:
@@ -2733,11 +3084,26 @@ class RFIWatchFloorWindow(QDialog):
             return
         self._expiry_warned = True
         self._expiry_warned_for = checkin_dt
-        show_info(self,
-                  f"Your Check In ({self._my_callsign}) is {hours:.1f} hours old.\n\n"
-                  f"You will drop off On Watch at {CHECKIN_EXPIRE_HOURS} hours.\n"
-                  "Click Check In again to stay on the list.",
-                  "On Watch Expiring")
+        # Not modal, so the Watch Floor can be used (and refreshes) behind it.
+        dlg = _ThemedDialog("On Watch Expiring", self.colors, self)
+        dlg.body.addWidget(dlg.label(
+            f"Your Check In ({self._my_callsign}) is {hours:.1f} hours old.\n\n"
+            f"You will drop off On Watch at {CHECKIN_EXPIRE_HOURS} hours.\n"
+            "Click Check In again to stay on the list."))
+        btns = QHBoxLayout()
+        btns.addStretch()
+        ok_btn = make_button("OK", COLOR_BTN_BLUE, 80)
+        ok_btn.clicked.connect(dlg.close)
+        btns.addWidget(ok_btn)
+        dlg.body.addLayout(btns)
+        self._expiry_dlg = dlg
+        dlg.show()
+
+    def _close_expiry_warning(self) -> None:
+        if self._expiry_dlg is not None:
+            self._expiry_dlg.close()
+            self._expiry_dlg.deleteLater()
+            self._expiry_dlg = None
 
     def _presence_menu(self, table: QTableWidget, pos) -> None:
         item = table.itemAt(pos)
@@ -2776,6 +3142,35 @@ class RFIWatchFloorWindow(QDialog):
         dlg.exec_()
         dlg.deleteLater()
         self._refresh_presence()
+
+    def _open_reports(self) -> None:
+        """Choose the Activity Report or the Coverage History."""
+        dlg = _ThemedDialog("Reports", self.colors, self)
+        dlg.body.addWidget(dlg.label("Choose a report", bold=True))
+        for code, (name, color) in enumerate((("Activity Report", COLOR_BTN_BLUE),
+                                              ("Coverage History", "#6a1b9a")), start=1):
+            btn = make_button(name, color, 240)
+            btn.clicked.connect(lambda _checked=False, c=code: dlg.done(c))
+            dlg.body.addWidget(btn)
+        choice = dlg.exec_()
+        dlg.deleteLater()
+        if choice == 1:
+            self._open_activity_report()
+        elif choice == 2:
+            self._open_coverage_history()
+
+    def _open_coverage_history(self) -> None:
+        try:
+            presence_rows = read_presence_rows(self.db_path)
+        except (sqlite3.Error, OSError) as e:
+            show_error(self, f"Could not read the database:\n{self.db_path}\n\n{e}", "Coverage History")
+            return
+        dlg = CoverageHistoryDialog(presence_rows, self.colors, self)
+        if dlg.rows:
+            dlg.exec_()
+        else:
+            show_info(self, "No check-ins found.", "Coverage History")
+        dlg.deleteLater()
 
     def _open_activity_report(self) -> None:
         try:

@@ -189,6 +189,7 @@ _ANSWER_HEAD_RE = re.compile(
 )
 _LABEL_RE = re.compile(r"^([A-Za-z][A-Za-z0-9 /]{0,40}):\s*(.*)$")
 _RULE_RE = re.compile(r"^[-—]{4,}$")
+_BOLD_RE = re.compile(r"\*\*(?=\S)(.+?)(?<=\S)\*\*")       # **bold**, within one line
 
 
 def _rich(text: str) -> str:
@@ -207,15 +208,27 @@ def _rich(text: str) -> str:
     return "".join(out).replace("\n", "<br>")
 
 
+def _rich_bold(line: str) -> str:
+    """_rich, with **text** shown in bold. An unmatched ** is left as typed."""
+    out = []
+    pos = 0
+    for m in _BOLD_RE.finditer(line):
+        out.append(_rich(line[pos:m.start()]))
+        out.append(f"<b>{_rich(m.group(1))}</b>")
+        pos = m.end()
+    out.append(_rich(line[pos:]))
+    return "".join(out)
+
+
 def _paragraph_html(text: str) -> str:
     lines = text.split("\n")
     chunks = []
     for line in lines:
         label = _LABEL_RE.match(line)
         if label and label.group(1).strip().lower() not in ("http", "https"):
-            chunks.append(f"<b>{html.escape(label.group(1).strip())}.</b> {_rich(label.group(2))}")
+            chunks.append(f"<b>{html.escape(label.group(1).strip())}.</b> {_rich_bold(label.group(2))}")
         else:
-            chunks.append(_rich(line))
+            chunks.append(_rich_bold(line))
     return "<br>".join(chunks)
 
 
@@ -614,7 +627,7 @@ class WatcherReportsWindow(QDialog):
             snippet = format_message(rec.get("message") or "")
             snippet = _REPLY_HEAD_RE.sub("", snippet)
             snippet = _TRIGGER_RE.sub("", snippet)
-            snippet = snippet.replace("\n", " ")[:140]
+            snippet = _BOLD_RE.sub(r"\1", snippet).replace("\n", " ")[:140]
             values = [
                 display_datetime(rec.get("datetime") or ""),
                 rec.get("from_callsign") or "",

@@ -16,7 +16,7 @@ from typing import Dict
 # Application Identity
 # =============================================================================
 
-VERSION = "6.1"
+VERSION = "6.2"
 
 # Identifies CommStat in outbound HTTP requests (User-Agent) and the QRZ XML "agent" field.
 USER_AGENT = f"CommStat/{VERSION}"
@@ -356,26 +356,36 @@ DEFAULT_RSS_FEEDS: Dict[str, str] = {
 # as plain group messages. Watcher Reports are saved with rfi = 4, the rest with
 # rfi = 3, so Data Manager's "Delete RFI Messages" (rfi > 0) clears them along
 # with RFIs (1) and replies (2).
-# Matching follows the rules rfi_watch_floor.py uses to read them back.
+# rfi_watch_floor.py reads check-ins and check-outs back with watch_presence().
 
 RFI_SYSTEM_MESSAGE = 3
 RFI_WATCHER_REPORT = 4
 
-WATCH_FLOOR_PRESENCE_TAGS = ("WF CHECKING IN*", "WF CHECKING OUT*", "WF CHECKIN", "CHECKING OUT*")
+WATCH_FLOOR_GROUP = "WATCHER"
+WATCH_CHECKIN_TAG = "{IN}"
+WATCH_CHECKOUT_TAG = "{OUT}"
 WATCH_FLOOR_NOTICE_TAG = "NOTICE*"
-WATCH_FLOOR_NOTICE_GROUP = "WATCHER"
+MESSAGE_QUOTE_SEPARATOR = "----------"       # starts the quoted original in a reply
 WATCH_FLOOR_REPORT_TAGS = ("RFI WATCHER REPORT*", "RFI WATCH FLOOR REPORT*")
 
 
-def starts_with_tag(message: str, tag: str) -> bool:
-    """True when message is tag alone, or tag followed by more text after a
-    space or a new line (stored as "||"). Any case."""
-    text = (message or "").strip().upper()
-    tag = tag.upper()
-    if not text.startswith(tag):
-        return False
-    rest = text[len(tag):]
-    return not rest or rest[0].isspace() or rest.startswith("||")
+def _to_watch_floor(target: str) -> bool:
+    return (target or "").strip().lstrip("@").upper() == WATCH_FLOOR_GROUP
+
+
+def watch_presence(message: str, target: str) -> str:
+    """"in" for a Watch Floor check-in, "out" for a check-out, else "".
+
+    The keyword ({IN} or {OUT}, any case) may be anywhere in the message's own
+    text; the first one counts. Only messages to WATCHER count, so explaining
+    the keywords to another group checks nobody in. Quoted text is ignored, so
+    replying to a check-in does not check you in."""
+    if not _to_watch_floor(target):
+        return ""
+    own = (message or "").split(MESSAGE_QUOTE_SEPARATOR, 1)[0].upper()
+    found = [(own.find(tag), kind) for tag, kind in
+             ((WATCH_CHECKIN_TAG, "in"), (WATCH_CHECKOUT_TAG, "out")) if tag in own]
+    return min(found)[1] if found else ""
 
 
 def is_watch_floor_message(message: str, target: str) -> bool:
@@ -384,13 +394,11 @@ def is_watch_floor_message(message: str, target: str) -> bool:
     text = (message or "").strip().upper()
     if not text:
         return False
-    for tag in WATCH_FLOOR_PRESENCE_TAGS:
-        if starts_with_tag(text, tag):
-            return True
+    if watch_presence(message, target):
+        return True
     if any(tag in text for tag in WATCH_FLOOR_REPORT_TAGS):
         return True
-    group = (target or "").strip().lstrip("@").upper()
-    return group == WATCH_FLOOR_NOTICE_GROUP and WATCH_FLOOR_NOTICE_TAG in text
+    return _to_watch_floor(target) and WATCH_FLOOR_NOTICE_TAG in text
 
 
 def watch_floor_rfi_flag(message: str, target: str) -> int:
