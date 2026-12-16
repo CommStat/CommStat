@@ -1523,16 +1523,38 @@ def _as_utc(moment: datetime) -> datetime:
     return moment if moment.tzinfo else moment.replace(tzinfo=timezone.utc)
 
 
+class _ClickOnlyComboBox(QtWidgets.QComboBox):
+    """A dropdown that changes only when an item is picked from its open list. A plain
+    one also changes when the mouse wheel turns over it or a key is typed while it has
+    focus, which silently switched the news source."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setFocusPolicy(Qt.NoFocus)
+
+    def wheelEvent(self, event) -> None:
+        event.ignore()
+
+
 class RSSFetcher:
     """Fetches and caches RSS news headlines."""
 
     def __init__(self):
         """Initialize the RSS fetcher with empty cache."""
         self._headlines: List[str] = []
+        self.links: Dict[str, str] = {}  # headline text -> web address of its story
         self._cache_time: Optional[datetime] = None
         self._cache_duration = timedelta(minutes=5)
         self._current_url: str = ""
         self._fetching = False
+
+    @staticmethod
+    def _atom_link(entry, tag: str, ns: Optional[Dict[str, str]] = None) -> str:
+        """The web address of an Atom entry's story ("" if it has none)."""
+        for link in entry.findall(tag, ns):
+            if link.get('rel', 'alternate') == 'alternate':
+                return (link.get('href') or '').strip()
+        return ""
 
     def get_headlines(self, feed_url: str, force_refresh: bool = False) -> List[str]:
         """
@@ -1575,9 +1597,12 @@ class RSSFetcher:
             with urllib.request.urlopen(request, timeout=10, context=create_verified_ssl_context()) as response:
                 content = response.read().decode('utf-8', errors='replace')
 
+            if self._current_url != feed_url:
+                return  # another source was picked meanwhile: drop this reply
+
             # Parse RSS XML
             root = ET.fromstring(content)
-            articles = []  # List of (title, pubdate_datetime) tuples
+            articles = []  # List of (title, pubdate_datetime, link) tuples
             now = datetime.now(timezone.utc)
             cutoff_time = now - timedelta(hours=6)
 
@@ -1601,7 +1626,8 @@ class RSSFetcher:
                             # If date parsing fails, include the article anyway
                             pub_date = None
 
-                    articles.append((title, pub_date))
+                    link = (item.findtext('link') or '').strip()
+                    articles.append((title, pub_date, link))
 
             # Try Atom format if no RSS items found
             if not articles:
@@ -1629,7 +1655,7 @@ class RSSFetcher:
                             except Exception:
                                 pub_date = None
 
-                        articles.append((title, pub_date))
+                        articles.append((title, pub_date, self._atom_link(entry, 'atom:link', ns)))
 
                 # Also try without namespace
                 if not articles:
@@ -1651,30 +1677,40 @@ class RSSFetcher:
                                 except Exception:
                                     pub_date = None
 
-                            articles.append((title, pub_date))
+                            articles.append((title, pub_date, self._atom_link(entry, 'link')))
 
             # Sort by date (newest first), articles without dates go to end
             articles.sort(key=lambda x: x[1] if x[1] else datetime.min.replace(tzinfo=timezone.utc), reverse=True)
 
             # Format headlines with timestamps
             headlines = []
-            for title, pub_date in articles[:20]:  # Limit to 20 headlines
+            links = {}
+            for title, pub_date, link in articles[:20]:  # Limit to 20 headlines
                 if pub_date:
                     # Convert to UTC for display
                     utc_time = pub_date.astimezone(timezone.utc)
                     time_str = utc_time.strftime('%H:%M UTC')
-                    headlines.append(f"{title} - {time_str}")
+                    headline = f"{title} - {time_str}"
                 else:
-                    headlines.append(title)
+                    headline = title
+                headlines.append(headline)
+                if link.lower().startswith(("http://", "https://")):
+                    links[headline] = link
 
+            if self._current_url != feed_url:
+                return
+            self.links = links
             self._headlines = headlines
             self._cache_time = datetime.now()
 
         except Exception as e:
             print(f"Error fetching RSS feed: {e}")
+            if self._current_url != feed_url:
+                return
             reason = getattr(e, 'reason', e)
             if isinstance(reason, ssl.SSLError):
                 # Never show (or keep showing) headlines from a server we could not verify.
+                self.links = {}
                 self._headlines = ["News feed unavailable - its security certificate could not be verified"]
             # Keep old headlines if fetch fails
             elif not self._headlines:
@@ -1691,9 +1727,11 @@ class RSSFetcher:
             feed_url: URL of the RSS feed
             callback: Optional callback function to call when done
         """
+        self._current_url = feed_url
+
         def fetch_thread():
             self._fetch_feed(feed_url)
-            if callback:
+            if callback and self._current_url == feed_url:
                 callback()
 
         thread = threading.Thread(target=fetch_thread, daemon=True)
@@ -1702,6 +1740,7 @@ class RSSFetcher:
     def clear_cache(self) -> None:
         """Clear the cached headlines."""
         self._headlines = []
+        self.links = {}
         self._cache_time = None
         self._current_url = ""
 
@@ -4503,7 +4542,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self.header_layout.addWidget(self.label_newsfeed)
 
         # RSS Feed selector dropdown
-        self.feed_combo = QtWidgets.QComboBox(self.header_widget)
+        self.feed_combo = _ClickOnlyComboBox(self.header_widget)
         self.feed_combo.setFixedSize(180, 28)
         self.feed_combo.setSizePolicy(QtWidgets.QSizePolicy.Fixed, QtWidgets.QSizePolicy.Fixed)
         _combo_font = QtGui.QFont("Roboto", -1)
@@ -9829,8 +9868,24 @@ window.commstatBouncePin = function(srid) {
             f"QListWidget::item:selected {{ background-color:{COLOR_SELECTION_BG}; color:{COLOR_SELECTION_FG}; }}"
         )
         for i, headline in enumerate(headlines[:20], 1):
-            list_widget.addItem(f"{i}. {headline}")
+            item = QtWidgets.QListWidgetItem(f"{i}. {headline}", list_widget)
+            item.setData(Qt.UserRole, self.rss_fetcher.links.get(headline, ""))
         layout.addWidget(list_widget)
+
+        # Clicking a story opens it in the browser; a hand pointer marks the clickable rows
+        from ui_helpers import open_external_url
+        viewport = list_widget.viewport()
+        list_widget.setMouseTracking(True)
+        list_widget.itemEntered.connect(lambda item: viewport.setCursor(
+            Qt.PointingHandCursor if item.data(Qt.UserRole) else Qt.ArrowCursor))
+        list_widget.viewportEntered.connect(lambda: viewport.setCursor(Qt.ArrowCursor))
+
+        def open_story(item) -> None:
+            url = item.data(Qt.UserRole)
+            if url:
+                open_external_url(dialog, url, **self._help_theme_colors())
+
+        list_widget.itemClicked.connect(open_story)
 
         # Close button: standard gray, lower right (as in every module)
         from ui_helpers import make_button
