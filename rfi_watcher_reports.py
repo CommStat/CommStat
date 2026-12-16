@@ -187,7 +187,6 @@ _TRIGGER_RE = re.compile(r"^\s*RFI Watch(?:er| Floor) Report\*?\s*", re.IGNORECA
 _ANSWER_HEAD_RE = re.compile(
     r"^([A-Z0-9]{3,10})\s+(\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(?::\d{2})?)\s*$"
 )
-_LABEL_RE = re.compile(r"^([A-Za-z][A-Za-z0-9 /]{0,40}):\s*(.*)$")
 _RULE_RE = re.compile(r"^[-—]{4,}$")
 _BOLD_RE = re.compile(r"\*\*(?=\S)(.+?)(?<=\S)\*\*")       # **bold**, within one line
 
@@ -221,15 +220,7 @@ def _rich_bold(line: str) -> str:
 
 
 def _paragraph_html(text: str) -> str:
-    lines = text.split("\n")
-    chunks = []
-    for line in lines:
-        label = _LABEL_RE.match(line)
-        if label and label.group(1).strip().lower() not in ("http", "https"):
-            chunks.append(f"<b>{html.escape(label.group(1).strip())}.</b> {_rich_bold(label.group(2))}")
-        else:
-            chunks.append(_rich_bold(line))
-    return "<br>".join(chunks)
+    return "<br>".join(_rich_bold(line) for line in text.split("\n"))
 
 
 def report_html(message: str, from_cs: str, target: str, when: str, gid: str,
