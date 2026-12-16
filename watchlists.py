@@ -30,7 +30,7 @@ from ui_helpers import (
     make_button, make_input, make_combobox, confirm, apply_standard_dialog_chrome,
     make_title_strip, wrap_fixed, DIALOG_TABLE_QSS, UpperCaseLineEdit,
 )
-from help import show_watchlist_pins_help
+from about import show_watchlist_pins_help
 
 # ── Constants ──────────────────────────────────────────────────────────────────
 

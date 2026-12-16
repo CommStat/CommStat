@@ -4417,7 +4417,7 @@ class MainWindow(QtWidgets.QMainWindow):
 
         self._fix_plain_menu_indent(self.websites_menu)
 
-        create_action(self.menubar, "About", "help", self._on_help)
+        create_action(self.menubar, "About", "about", self._on_about)
         # close() rather than qApp.quit() so Exit runs the same closeEvent path
         # as the title-bar X: timers stopped, TCP pool disconnected, position
         # saved while the window is still alive.
@@ -9395,9 +9395,9 @@ window.commstatBouncePin = function(srid) {
             'prog_fg': self.config.get_color('menu_foreground'),
         }
 
-    def _on_help(self) -> None:
-        HelpDialogCls = self._resolve_dialog_class("help", "HelpDialog")
-        dlg = HelpDialogCls(
+    def _on_about(self) -> None:
+        AboutDialogCls = self._resolve_dialog_class("about", "AboutDialog")
+        dlg = AboutDialogCls(
             self, panel_fg=self.config.get_color('module_foreground'), **self._help_theme_colors()
         )
         dlg.exec_()
@@ -9957,7 +9957,7 @@ window.commstatBouncePin = function(srid) {
 
     def _on_map_filter_help(self) -> None:
         """Open the Map Filter help module from the map's dropdown."""
-        show = self._resolve_dialog_class("help", "show_map_filter_help")
+        show = self._resolve_dialog_class("about", "show_map_filter_help")
         show(self, **self._help_theme_colors())
 
     def _on_map_filter_set(self, state: str) -> None:
@@ -10224,7 +10224,7 @@ window.commstatBouncePin = function(srid) {
     def _on_alerts_messages_help(self) -> None:
         """Explain the Save all Alerts / Videos checkboxes and how Status
         Reports and Messages are saved and filtered."""
-        show = self._resolve_dialog_class("help", "show_alerts_messages_help")
+        show = self._resolve_dialog_class("about", "show_alerts_messages_help")
         show(self, **self._help_theme_colors())
 
     def _on_toggle_hide_live_feed(self, checked: bool) -> None:

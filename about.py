@@ -1,7 +1,7 @@
 # Copyright (c) 2025, 2026 Manuel Ochoa
 # This file is part of CommStat.
 # Licensed under the GNU General Public License v3.0.
-"""help.py - Help content for features that live in the little_gucci.py monolith.
+"""about.py - The About dialog, and help content for features that live in the little_gucci.py monolith.
 
 Help for a feature that has its own module (StatRep, JS8 Direct Message, ...)
 lives beside that feature, not here — it changes when the feature changes.
@@ -32,7 +32,7 @@ _PANEL_FG = DEFAULT_COLORS.get("module_foreground",  "#000000")
 # Deliberately NOT built on show_help_dialog: this is a short credits and link
 # card, not a help document, and a scrolling body frame would look wrong here.
 
-class HelpDialog(QtWidgets.QDialog):
+class AboutDialog(QtWidgets.QDialog):
     """Menu-bar About: who develops CommStat, credits, then the Telegram
     community link (the help).
 
