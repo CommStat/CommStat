@@ -1,0 +1,249 @@
+#!/usr/bin/env python3
+"""Native Qt GUI validation using real forms and synthetic station dependencies.
+
+Run only in an isolated checkout/package. This never starts the CommStat main
+window. X11 under Xvfb is a native xcb backend with a virtual display, not a
+physical Linux desktop or human acceptance test.
+"""
+import argparse
+import faulthandler
+import time
+from contextlib import contextmanager, ExitStack
+import json
+import os
+from pathlib import Path
+import platform
+import socket
+import sqlite3
+import sys
+import tempfile
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+
+def run(output, expected):
+    from PyQt5 import QtCore, QtGui, QtTest, QtWidgets
+    app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    app.setQuitOnLastWindowClosed(False)
+    actual = app.platformName()
+    assert actual == expected, f"Expected native {expected}, got {actual}"
+    assert actual not in {'offscreen', 'minimal'}, 'Native validation cannot use a headless Qt plugin'
+    output.mkdir(parents=True, exist_ok=True)
+    report = {'platform': actual, 'os': platform.platform(), 'python': platform.python_version(),
+              'qt': QtCore.QT_VERSION_STR, 'display': os.environ.get('DISPLAY'),
+              'method': 'automated native Qt windows, widget mouse/key events and focus checks',
+              'limitations': ['Synthetic station dependencies; no real station or radio',
+                              'Automated validation is not human desktop acceptance',
+                              'X11 may use an Xvfb virtual display; Windows may use a hosted desktop'],
+              'forms': [], 'exports': []}
+    original_cwd = Path.cwd()
+    with tempfile.TemporaryDirectory() as folder, ExitStack() as guards:
+        os.chdir(folder)
+        guards.callback(os.chdir, original_cwd)
+        def forbidden(*args, **kwargs):
+            raise AssertionError('Unexpected station database, network or settings operation')
+        guards.enter_context(patch.object(sqlite3, 'connect', side_effect=forbidden))
+        guards.enter_context(patch.object(socket.socket, 'connect', side_effect=forbidden))
+        guards.enter_context(patch.object(socket, 'create_connection', side_effect=forbidden))
+        import theme
+        guards.enter_context(patch.object(theme, 'apply_saved', return_value=None))
+        import config_utils
+        guards.enter_context(patch.object(config_utils, 'write_config', side_effect=forbidden))
+        import db_utils
+        class EmptyCursor:
+            def execute(self, *args): return self
+            def fetchall(self): return []
+            def fetchone(self): return None
+            def cursor(self): return self
+        @contextmanager
+        def synthetic_database(*args, **kwargs):
+            yield EmptyCursor()
+        guards.enter_context(patch.object(db_utils, 'db_connect', synthetic_database))
+        import constants
+        theme.CLASSIC.update(constants.DEFAULT_COLORS)
+        import ui_helpers
+        import js8_connectors
+        import statrep
+        import themes
+        from help_center import show_context_help
+        import help_center
+        for module in (js8_connectors, statrep, themes, help_center):
+            assert Path(module.__file__).resolve().is_relative_to(ROOT), 'Wrong application root: ' + module.__name__
+        for name in ('Roboto-Regular.ttf', 'Roboto-Bold.ttf'):
+            QtGui.QFontDatabase.addApplicationFont(str(ROOT / 'fonts' / name))
+        class Manager:
+            def get_all_connectors(self, **kwargs): return []
+            def __getattr__(self, name): return forbidden
+        class ThemeDB:
+            def get_themes(self):
+                return [{'uuid': theme.CLASSIC_UUID, 'name': 'Synthetic validation theme',
+                         'author': 'Fixture', 'colors': dict(constants.DEFAULT_COLORS),
+                         'source': 'user', 'is_builtin': False}]
+            def __getattr__(self, name): return forbidden
+        class Config:
+            def get_theme_uuid(self): return theme.CLASSIC_UUID
+            def __getattr__(self, name): return forbidden
+        def events():
+            app.processEvents()
+            time.sleep(.05)
+            app.processEvents()
+        def activate(widget):
+            widget.show()
+            widget.raise_()
+            widget.activateWindow()
+            deadline = time.monotonic() + 5
+            while time.monotonic() < deadline:
+                app.processEvents()
+                if widget.windowHandle().isExposed() and widget.isActiveWindow():
+                    break
+                time.sleep(.02)
+            assert widget.windowHandle().isExposed(), 'Window not exposed'
+            assert widget.isActiveWindow(), 'Window not active'
+            events()
+        host = QtWidgets.QWidget()
+        host.setWindowTitle('Synthetic validation host')
+        host.resize(500, 300)
+        activate(host)
+        manager = Manager()
+        connectors = js8_connectors.JS8ConnectorsDialog(manager, None, parent=host)
+        connectors._on_add()
+        connectors._iw_rig.setText('Unsaved synthetic rig')
+        connectors._iw_rf_ack.setChecked(False)
+        report_form = statrep.StatRepDialog(None, manager, parent=host)
+        report_form.editor.ota_edit.setPlainText('Unsaved synthetic radio text')
+        report_form.grid_field.setText('EM83cv')
+        theme_form = themes.ThemesDialog(ThemeDB(), Config(), parent=host)
+        theme_form._colors['module_background'] = '#123456'
+        theme_form._dirty = True
+        cases = [(connectors, 'setup.js8-connectors', connectors._iw_rig),
+                 (report_form, 'transmit.status-report', report_form.grid_field),
+                 (theme_form, 'settings.themes', theme_form.findChild(QtWidgets.QComboBox))]
+        # From this point on even the synthetic query adapters must not be used
+        # by Help. Constructors above are the only permitted query clients.
+        with patch.object(ui_helpers, 'db_connect', side_effect=forbidden), \
+             patch.object(statrep, 'db_connect', side_effect=forbidden):
+            for owner, topic, field in cases:
+                stem = type(owner).__name__
+                print('CHECK', stem, 'start', flush=True)
+                owner.setWindowModality(QtCore.Qt.ApplicationModal)
+                activate(owner)
+                print('CHECK', stem, 'owner active', flush=True)
+                assert app.activeModalWidget() is owner
+                button = owner.findChild(QtWidgets.QToolButton)
+                QtTest.QTest.mouseClick(button, QtCore.Qt.LeftButton)
+                events()
+                help_window = owner._commstat_help_window
+                assert help_window.current_topic == topic
+                activate(help_window)
+                print('CHECK', stem, 'help active', flush=True)
+                assert not help_window.isModal()
+                assert app.activeModalWidget() is owner, 'Help unexpectedly changed modality'
+                # Help accepts native-window focus and actual widget input.
+                QtTest.QTest.mouseClick(help_window.search, QtCore.Qt.LeftButton)
+                QtTest.QTest.keyClicks(help_window.search, 'RF Ack')
+                assert help_window.search.text() == 'RF Ack'
+                assert help_window.search.hasFocus()
+                help_window.navigate('setup.js8-connectors.rf-ack')
+                help_window._move_history(-1)
+                assert help_window.current_topic == topic
+                # The originating application-modal form remains editable while
+                # the non-modal child Help window stays visible.
+                activate(owner)
+                QtTest.QTest.mouseClick(field, QtCore.Qt.LeftButton)
+                events()
+                assert field.hasFocus(), 'Working form cannot receive focus with Help open'
+                if owner is connectors:
+                    field.selectAll()
+                    QtTest.QTest.keyClicks(field, 'Help edit rig')
+                    assert field.text() == 'Help edit rig'
+                    assert not owner._iw_rf_ack.isChecked()
+                elif owner is report_form:
+                    field.selectAll()
+                    QtTest.QTest.keyClicks(field, 'EM83cv')
+                    assert field.text().upper() == 'EM83CV'
+                    assert owner.editor.ota_edit.toPlainText() == 'Unsaved synthetic radio text'
+                else:
+                    assert owner._colors['module_background'] == '#123456' and owner._dirty
+                print('CHECK', stem, 'form edited', flush=True)
+                assert help_window.isVisible()
+                # Focused RF Ack control routes F1 precisely, other controls use
+                # their window topic. This is a real keyboard event, not .click().
+                f1_field = owner._iw_rf_ack if owner is connectors else field
+                f1_field.setFocus()
+                QtTest.QTest.keyClick(f1_field, QtCore.Qt.Key_F1)
+                events()
+                expected_topic = 'setup.js8-connectors.rf-ack' if owner is connectors else topic
+                assert help_window.current_topic == expected_topic
+                activate(help_window)
+                print('CHECK', stem, 'f1 complete', flush=True)
+                assert owner.grab().save(str(output / (stem + '-form.png')))
+                assert help_window.grab().save(str(output / (stem + '-help.png')))
+                help_window.close()
+                # Reopen before deferred deletion, then verify the old instance
+                # cannot remove the new one or steal its focus.
+                print('CHECK', stem, 'closed', flush=True)
+                new = show_context_help(owner, topic)
+                events()
+                QtCore.QCoreApplication.sendPostedEvents(None, QtCore.QEvent.DeferredDelete)
+                events()
+                assert owner._commstat_help_window is new and new.isVisible()
+                activate(new)
+                if owner is report_form:
+                    for scope, all_topics, prerequisites, size in [('current', False, False, 'Letter'),
+                                                                ('all', True, False, 'A4'),
+                                                                ('prerequisites', False, True, 'Letter')]:
+                        target = output / ('help-' + scope + '.pdf')
+                        new.export_to(target, all_topics=all_topics, include_prerequisites=prerequisites,
+                                      paper_size=size, overwrite=target.exists())
+                        assert target.read_bytes().startswith(b'%PDF-')
+                        report['exports'].append({'scope': scope, 'paper': size, 'file': target.name,
+                                                  'bytes': target.stat().st_size})
+                QtTest.QTest.keyClick(new, QtCore.Qt.Key_Escape)
+                events()
+                assert owner.isVisible()
+                report['forms'].append({'window': stem, 'topic': topic, 'application_modal': True,
+                                        'native_exposed_and_active': True, 'help_and_form_focus': True,
+                                        'unsaved_state': 'preserved', 'contextual_f1': True,
+                                        'close_reopen_escape': True})
+                # Hide instead of rejecting a dirty theme form (which rightly
+                # asks to save). Destruction does not mutate synthetic settings.
+                owner.hide()
+                owner.deleteLater()
+                QtCore.QCoreApplication.sendPostedEvents(None, QtCore.QEvent.DeferredDelete)
+                events()
+        host.deleteLater()
+        assert not list(Path(folder).iterdir()), 'Unexpected application files in isolated cwd'
+    assert Path.cwd() == original_cwd
+    report['result'] = 'PASS'
+    (output / 'native-validation.json').write_text(json.dumps(report, indent=2), encoding='utf-8')
+    print(json.dumps(report, indent=2))
+    faulthandler.cancel_dump_traceback_later()
+
+
+def main():
+    global ROOT
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--application-root', type=Path, default=ROOT)
+    parser.add_argument('--output', type=Path, required=True)
+    parser.add_argument('--expected-platform', choices=['windows', 'xcb', 'cocoa'], required=True)
+    args = parser.parse_args()
+    previous_root = ROOT
+    ROOT = args.application_root.resolve()
+    sys.path[:] = [p for p in sys.path if p != str(previous_root)]
+    sys.path.insert(0, str(ROOT))
+    output = args.output.resolve()
+    assert not output.is_relative_to(ROOT), 'Keep evidence outside the application installation'
+    faulthandler.dump_traceback_later(45, exit=True)
+    try:
+        run(output, args.expected_platform)
+    except Exception as error:
+        output.mkdir(parents=True, exist_ok=True)
+        (output / 'native-failure.json').write_text(json.dumps({'result': 'FAIL', 'error': repr(error),
+                                                              'expected_platform': args.expected_platform}), encoding='utf-8')
+        raise
+
+
+if __name__ == '__main__':
+    main()
