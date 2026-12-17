@@ -63,7 +63,7 @@ jobs:
     env:
       QT_QPA_PLATFORM: ${{ matrix.platform }}
       PYTHONDONTWRITEBYTECODE: '1'
-      HELP_VALIDATION_DIR: ${{ runner.temp }}/help-validation
+      HELP_VALIDATION_DIR: ${{ github.workspace }}/../help-validation
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:

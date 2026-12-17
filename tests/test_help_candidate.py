@@ -2,6 +2,8 @@
 import importlib.util
 from pathlib import Path
 import tempfile
+import subprocess
+from unittest.mock import patch
 import unittest
 import zipfile
 
@@ -38,6 +40,21 @@ class CandidateTests(unittest.TestCase):
                 with zipfile.ZipFile(path,'w') as archive: archive.writestr(name,b'data')
                 with self.assertRaises(ValueError): builder.checked_members(path,{name:builder.sha(b'data')})
             self.assertFalse((Path(folder).parent/'escape').exists())
+
+    def test_native_validator_failure_blocks_acceptance_report(self):
+        with tempfile.TemporaryDirectory() as folder:
+            output = Path(folder)
+            builder.build('HEAD', '6d6c2139a09ff85f221cc6d81d625d4fecc37609', output)
+            def child(command, **kwargs):
+                if '-c' in command:
+                    (Path(kwargs['cwd']) / 'candidate-help.pdf').write_bytes(b'%PDF-test')
+                    return subprocess.CompletedProcess(command, 0, 'platform=windows', '')
+                self.assertIn('--application-root', command)
+                return subprocess.CompletedProcess(command, 1, '', 'native exposure failed')
+            with patch.object(builder.subprocess, 'run', side_effect=child):
+                with self.assertRaisesRegex(RuntimeError, 'native validation failed'):
+                    builder.validate(output, native_validator=ROOT/'tests/native_help_validation.py', expected_platform='windows')
+            self.assertFalse((output/'validation.json').exists())
 
     def test_committed_candidate_has_complete_help_and_no_station_files(self):
         with tempfile.TemporaryDirectory() as folder:

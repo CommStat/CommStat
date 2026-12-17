@@ -36,6 +36,7 @@ def run(output, expected):
               'method': 'automated native Qt windows, widget mouse/key events and focus checks',
               'limitations': ['Synthetic station dependencies; no real station or radio',
                               'Automated validation is not human desktop acceptance',
+                              'PDF output engine and native options Cancel checked; native OS Save chooser is not automated',
                               'X11 may use an Xvfb virtual display; Windows may use a hosted desktop'],
               'forms': [], 'exports': []}
     original_cwd = Path.cwd()
@@ -152,6 +153,9 @@ def run(output, expected):
                 # the non-modal child Help window stays visible.
                 activate(owner)
                 QtTest.QTest.mouseClick(field, QtCore.Qt.LeftButton)
+                if isinstance(field, QtWidgets.QComboBox):
+                    field.hidePopup()
+                    field.setFocus(QtCore.Qt.TabFocusReason)
                 events()
                 assert field.hasFocus(), 'Working form cannot receive focus with Help open'
                 if owner is connectors:
@@ -191,6 +195,16 @@ def run(output, expected):
                 assert owner._commstat_help_window is new and new.isVisible()
                 activate(new)
                 if owner is report_form:
+                    canceled = []
+                    def cancel_export_options():
+                        active = app.activeModalWidget()
+                        assert active is not None and active.windowTitle() == 'Export Help to PDF'
+                        active.reject()
+                        canceled.append(True)
+                    QtCore.QTimer.singleShot(150, cancel_export_options)
+                    new._choose_export()
+                    assert canceled == [True], 'Native export options Cancel did not run'
+                    report['native_export_options_cancel'] = True
                     for scope, all_topics, prerequisites, size in [('current', False, False, 'Letter'),
                                                                 ('all', True, False, 'A4'),
                                                                 ('prerequisites', False, True, 'Letter')]:
