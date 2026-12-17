@@ -26,8 +26,12 @@ def fixture():
     from PyQt5 import QtWidgets, QtCore
     app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     app.setQuitOnLastWindowClosed(False)
+    original_cwd = Path.cwd()
     with tempfile.TemporaryDirectory() as folder, ExitStack() as guard:
         os.chdir(folder)
+        # Windows cannot remove the process's current directory. Restore it
+        # before TemporaryDirectory exits, including when an assertion fails.
+        guard.callback(os.chdir, original_cwd)
         def forbidden(*args, **kwargs):
             raise AssertionError("Unexpected station, network or settings operation")
         guard.enter_context(patch.object(sqlite3, "connect", side_effect=forbidden))
@@ -110,6 +114,7 @@ def fixture():
         app.processEvents()
         assert not list(Path(folder).iterdir()), "Fixture unexpectedly wrote application files"
         print("JS8 Connectors, Status Report, Themes: state preserved")
+    assert Path.cwd() == original_cwd
 
 
 if __name__ == "__main__":
