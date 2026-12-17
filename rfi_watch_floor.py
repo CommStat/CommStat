@@ -69,7 +69,7 @@ from constants import (
 from ui_helpers import (
     make_button, make_input, UpperCaseLineEdit, make_title_strip, make_combobox,
     apply_standard_dialog_chrome, dialog_table_qss, show_error, show_info,
-    themed_help_html, confirm, open_external_url, get_internet_user_settings,
+    themed_help_html, confirm, open_external_url, get_internet_user_settings, message_tooltip,
 )
 
 
@@ -132,7 +132,7 @@ _GID_ANY_RE = re.compile(r"\bRFI\s+(\d+)\b", re.IGNORECASE)
 QUOTE_SEPARATOR = "----------"
 REPORT_TRIGGER = "RFI Watcher Report*"
 _OLD_REPORT_TRIGGER = "RFI Watch Floor Report*"
-REPORT_LIMIT = 1500          # CommStat's message limit (group_message.MAX_MESSAGE_LENGTH)
+REPORT_LIMIT = 1500          # CommStat's message limit (split_message.OTI_MAX)
 
 AUTO_REFRESH_MS = 30000
 
@@ -2515,6 +2515,8 @@ class RFIWatchFloorWindow(QDialog):
                 if col == _MESSAGE_COL and not is_note and cell_bg:
                     item.setBackground(QtGui.QColor(cell_bg))
                     item.setForeground(QtGui.QColor(_MESSAGE_CELL_FG))
+                if col == _MESSAGE_COL and not is_note:
+                    item.setToolTip(message_tooltip(entry["full"]))     # full text on hover
                 self.table.setItem(row, col, item)
             if row in self._entry_by_row:
                 _style_links(self.table, _FROM_COL, rows=[row])
@@ -2985,6 +2987,8 @@ class RFIWatchFloorWindow(QDialog):
             [n["from_callsign"] or "", self._display_datetime(n["datetime"] or ""),
              (n["message"] or "").replace("||", " ")[:80]] for n in self._notices],
             align={1: Qt.AlignLeft}, mono_cols={2})
+        for i, n in enumerate(self._notices):
+            self.notices_table.item(i, 2).setToolTip(message_tooltip(n["message"]))
         # The From callsign is a link (opens CommStat's message / QRZ detail),
         # bold when in the local QRZ cache.
         _style_links(self.notices_table, 0)
@@ -3146,12 +3150,20 @@ class RFIWatchFloorWindow(QDialog):
     def _open_reports(self) -> None:
         """Choose the Activity Report or the Coverage History."""
         dlg = _ThemedDialog("Reports", self.colors, self)
+        dlg.setFixedSize(340, 240)
         dlg.body.addWidget(dlg.label("Choose a report", bold=True))
         for code, (name, color) in enumerate((("Activity Report", COLOR_BTN_BLUE),
                                               ("Coverage History", "#6a1b9a")), start=1):
             btn = make_button(name, color, 240)
             btn.clicked.connect(lambda _checked=False, c=code: dlg.done(c))
             dlg.body.addWidget(btn)
+        dlg.body.addStretch()
+        close_row = QHBoxLayout()
+        close_row.addStretch()
+        close_btn = make_button("Close", COLOR_BTN_CLOSE, 80)
+        close_btn.clicked.connect(dlg.reject)
+        close_row.addWidget(close_btn)
+        dlg.body.addLayout(close_row)
         choice = dlg.exec_()
         dlg.deleteLater()
         if choice == 1:

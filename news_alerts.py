@@ -254,9 +254,43 @@ class NewsKeywordsDialog(QDialog):
 
 # ── Dialog: News Feed Alert popup ──────────────────────────────────────────────
 
+class _AlertBanner(QLabel):
+    """The middle of a picture across the full width, with the title centered on it.
+    The height is fixed; the picture and the title follow the width."""
+
+    def __init__(self, image: str, title: str, height: int):
+        super().__init__()
+        self.setFixedHeight(height)
+        self.setStyleSheet("QLabel { background-color:#000000; border:none; }")
+        self._picture = QPixmap(image)
+        self._scaled = QPixmap()
+        self._title = QLabel(title, self)
+        self._title.setAlignment(Qt.AlignCenter)
+        self._title.setFont(QtGui.QFont("Roboto Slab", -1, QtGui.QFont.Black))
+        self._title.setStyleSheet(
+            "QLabel { background-color: rgba(0, 0, 0, 170); color: #FFFFFF;"
+            " font-family:'Roboto Slab'; font-size: 18px; font-weight:900; }"
+        )
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        if not self._picture.isNull():
+            self._scaled = self._picture.scaledToWidth(self.width(), Qt.SmoothTransformation)
+        self._title.setGeometry(self.width() // 4, (self.height() - 50) // 2, self.width() // 2, 50)
+
+    def paintEvent(self, event) -> None:
+        # Painted here, not with setPixmap(), which would stop the popup from getting narrower.
+        super().paintEvent(event)
+        if not self._scaled.isNull():
+            painter = QtGui.QPainter(self)
+            painter.drawPixmap(0, min(0, (self.height() - self._scaled.height()) // 2), self._scaled)
+            painter.end()
+
+
 class NewsAlertDialog(QDialog):
     """Popup listing the headlines that contain a key word. Clicking a headline
-    opens its story; the popup stays open so the others can be read too."""
+    opens its story; the popup stays open so the others can be read too. It opens
+    at its smallest size and can be made larger."""
 
     _BG_IMAGE = "00-news-alert.png"
     _WIDTH, _HEIGHT, _BANNER_H = 580, 480, 190
@@ -264,7 +298,9 @@ class NewsAlertDialog(QDialog):
     def __init__(self, parent=None, **link_colors):
         """link_colors: live theme colors for the Off-Grid notice (see open_external_url)."""
         super().__init__(parent)
-        apply_standard_dialog_chrome(self, _ALERT_TITLE, self._WIDTH, self._HEIGHT)
+        apply_standard_dialog_chrome(self, _ALERT_TITLE)
+        self.setMinimumSize(self._WIDTH, self._HEIGHT)
+        self.resize(self._WIDTH, self._HEIGHT)
         self.setModal(True)
         self._link_colors = link_colors
         # So "Close" can hand focus back to the window the user was working in.
@@ -277,24 +313,7 @@ class NewsAlertDialog(QDialog):
         body.setContentsMargins(0, 0, 0, 12)
         body.setSpacing(10)
 
-        # Banner: the middle of the picture across the full width, with the title centered on it
-        banner = QLabel()
-        banner.setFixedSize(self._WIDTH, self._BANNER_H)
-        banner.setStyleSheet("QLabel { background-color:#000000; border:none; }")
-        picture = QPixmap(self._BG_IMAGE)
-        if not picture.isNull():
-            picture = picture.scaledToWidth(self._WIDTH, Qt.SmoothTransformation)
-            banner.setPixmap(picture.copy(
-                0, max(0, (picture.height() - self._BANNER_H) // 2), self._WIDTH, self._BANNER_H))
-        title = QLabel(_ALERT_TITLE, banner)
-        title.setAlignment(Qt.AlignCenter)
-        title.setFont(QtGui.QFont("Roboto Slab", -1, QtGui.QFont.Black))
-        title.setStyleSheet(
-            "QLabel { background-color: rgba(0, 0, 0, 170); color: #FFFFFF;"
-            " font-family:'Roboto Slab'; font-size: 18px; font-weight:900; }"
-        )
-        title.setGeometry(self._WIDTH // 4, (self._BANNER_H - 50) // 2, self._WIDTH // 2, 50)
-        body.addWidget(banner)
+        body.addWidget(_AlertBanner(self._BG_IMAGE, _ALERT_TITLE, self._BANNER_H))
 
         inner = QVBoxLayout()
         inner.setContentsMargins(12, 0, 12, 0)
@@ -310,6 +329,7 @@ class NewsAlertDialog(QDialog):
         self.list = QListWidget()
         self.list.setAlternatingRowColors(True)
         self.list.setWordWrap(True)
+        self.list.setResizeMode(QListWidget.Adjust)   # wrap the headlines again on resize
         self.list.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.list.setVerticalScrollMode(QAbstractItemView.ScrollPerPixel)
         self.list.setCursor(Qt.ArrowCursor)

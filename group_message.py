@@ -16,21 +16,19 @@ from PyQt5 import QtCore, QtWidgets
 from PyQt5.QtCore import QDateTime, Qt
 from PyQt5.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout,
-    QLabel, QPlainTextEdit,
+    QLabel,
 )
 
-from constants import COLOR_COUNTER_TEXT
-from constants import COLOR_INPUT_BG
 from constants import (
     SPEED_OPTIONS, INTERNET_RIG,
     COMMSRVR_URL,
-    DEFAULT_COLORS, COLOR_INPUT_TEXT, COLOR_INPUT_BORDER,
-    COLOR_BTN_CYAN, COLOR_BTN_BLUE, COLOR_BTN_RED, COLOR_BTN_HELP,
+    DEFAULT_COLORS,
+    COLOR_BTN_CYAN, COLOR_BTN_BLUE, COLOR_BTN_HELP,
     RIG_FETCH_DELAY_MS, watch_floor_rfi_flag,
 )
 from db_utils import db_connect
-from spell_check import attach_spell_check
 from id_utils import generate_time_based_id
+from split_message import HELP_HTML as SPLIT_HELP_HTML, SplitMessageEditor
 from transmit_base import RigDialogMixin
 from ui_helpers import (show_error, show_info, get_internet_user_settings, make_title_strip,
     make_button, apply_standard_dialog_chrome, connect_single, show_help_dialog,
@@ -48,7 +46,6 @@ if TYPE_CHECKING:
 # =============================================================================
 
 MIN_MESSAGE_LENGTH   = 4
-MAX_MESSAGE_LENGTH   = 1500
 NEWLINE_PLACEHOLDER  = "||"
 
 _COMMSRVR = COMMSRVR_URL
@@ -60,15 +57,14 @@ _DATA_BG  = DEFAULT_COLORS.get("data_background",      "#F8F6F4")
 _DATA_FG  = DEFAULT_COLORS.get("data_foreground",      "#000000")
 
 _COL_CANCEL = "#555555"
-_COL_COUNTER = COLOR_COUNTER_TEXT  # muted but legible counter text; follows the theme
 
 _WIN_W          = 700  # matches the Incident dialog
-_WIN_H          = 430
+_BASE_H         = 242  # without the OTA/OTI fields, which change with the delivery method
 
 # ── Help content ──────────────────────────────────────────────────────────────
 # Beside the feature it documents. Chrome comes from ui_helpers.
 
-_HELP_HTML = """
+_HELP_HTML = f"""
 <div style="font-family: Roboto; font-size: 13px; color: #333333;">
 
 <h3 style="color:#555555;">Save First, Then Transmit</h3>
@@ -78,7 +74,7 @@ table. Click it to see how it will look, then click <b>Transmit</b> in that
 window. The message opens again with your text filled in, so you can make
 changes before you click <b>Transmit</b> to send it. It goes out as a new
 message, and the saved copy is deleted.</p>
-
+{SPLIT_HELP_HTML}
 </div>
 """
 
@@ -126,19 +122,17 @@ class GroupMessageDialog(RigDialogMixin, QDialog):
         self._pending_save_data: Optional[dict] = None
 
 
-        apply_standard_dialog_chrome(self, "Group Message", _WIN_W, _WIN_H)
+        apply_standard_dialog_chrome(self, "Group Message")
 
         self.setStyleSheet(
             f"QDialog {{ background-color:{_PANEL_BG}; }}"
             f"QLabel {{ color:{_PANEL_FG}; font-family:Roboto; font-size:13px; }}"
-            f"QPlainTextEdit {{ background-color:{COLOR_INPUT_BG}; color:{COLOR_INPUT_TEXT};"
-            f" border:1px solid {COLOR_INPUT_BORDER}; border-radius:4px; padding:4px;"
-            f" font-family:'Kode Mono'; font-size:13px; }}"
         )
 
         self._setup_ui()
         self._load_config()
         self._load_rigs()
+        self._update_message_fields()
 
     def set_group_reply_context(self, group_name: str, body: str = "") -> None:
         """Pre-populate the dialog when opened via 'GRP Reply' from a Message detail view.
@@ -155,7 +149,7 @@ class GroupMessageDialog(RigDialogMixin, QDialog):
             self.group_combo.setCurrentIndex(idx)
         self.group_combo.setEnabled(False)
         if body:
-            self.message_edit.setPlainText(body)
+            self.editor.load(body)
 
     def set_saved_context(self, target: str, message: str) -> None:
         """Pre-populate the dialog from a Save Only message so it can be transmitted.
@@ -171,7 +165,7 @@ class GroupMessageDialog(RigDialogMixin, QDialog):
                 self.group_combo.addItem(group_name)
                 idx = self.group_combo.count() - 1
             self.group_combo.setCurrentIndex(idx)
-        self.message_edit.setPlainText(body)
+        self.editor.load(body)
 
     # -------------------------------------------------------------------------
     # UI construction
@@ -224,28 +218,10 @@ class GroupMessageDialog(RigDialogMixin, QDialog):
 
         body.addLayout(group_row)
 
-        # Message label + inputs
-        msg_row = QHBoxLayout()
-        msg_lbl = QLabel("Message:")
-        msg_lbl.setStyleSheet(
-            "QLabel { font-family:Roboto; font-size:13px; font-weight:bold; }"
-        )
-        msg_row.addWidget(msg_lbl)
-        msg_row.addStretch()
-        self.message_count_label = QLabel()
-        self.message_count_label.setStyleSheet(
-            "QLabel { font-family:'Kode Mono'; font-size:13px; }"
-        )
-        msg_row.addWidget(self.message_count_label)
-        body.addLayout(msg_row)
-
-        self.message_edit = QPlainTextEdit()
-        attach_spell_check(self.message_edit)
-        self.message_edit.setMinimumHeight(160)
-        self.message_edit.setPlaceholderText(f"{MAX_MESSAGE_LENGTH} characters max, multiple lines allowed")
-        self.message_edit.textChanged.connect(self._enforce_message_limit)
-        body.addWidget(self.message_edit)
-        self._update_message_count_label()
+        # Message: OTA (radio) and OTI (Internet)
+        self.editor = SplitMessageEditor(self._clean_message, hint="Multiple lines allowed")
+        self.message_edit = self.editor.oti_edit   # used by rfi_watch_floor.py
+        body.addWidget(self.editor)
 
         body.addStretch()
 
@@ -276,6 +252,7 @@ class GroupMessageDialog(RigDialogMixin, QDialog):
         # Signals
         self.rig_combo.currentTextChanged.connect(self._on_rig_changed)
         self.mode_combo.currentIndexChanged.connect(self._on_mode_changed)
+        self.delivery_combo.currentTextChanged.connect(self._update_message_fields)
 
     # -------------------------------------------------------------------------
     # Data / config loading
@@ -298,10 +275,16 @@ class GroupMessageDialog(RigDialogMixin, QDialog):
         """Explain Save Only / Transmit."""
         show_help_dialog(self, "Group Message Help", _HELP_HTML, width=520)
 
+    def _update_message_fields(self, _text: str = "") -> None:
+        """Show the OTA/OTI fields for the selected rig and delivery, and fit the window."""
+        needed = self.editor.update_fields(self.rig_combo.currentText(), self.delivery_combo.currentText())
+        self.setFixedSize(_WIN_W, _BASE_H + needed)
+
     def _on_rig_changed(self, rig_name: str) -> None:
         if not rig_name:
             self.callsign = ""
             self.freq_field.setText("")
+            self._update_message_fields()
             return
 
         is_internet = (rig_name == INTERNET_RIG)
@@ -312,6 +295,7 @@ class GroupMessageDialog(RigDialogMixin, QDialog):
         if not is_internet:
             self.delivery_combo.addItem("Limited Reach")
         self.delivery_combo.blockSignals(False)
+        self._update_message_fields()
 
         if is_internet:
             self.callsign = get_internet_user_settings()[0]
@@ -342,44 +326,6 @@ class GroupMessageDialog(RigDialogMixin, QDialog):
         if self.rig_combo.currentText() == rig_name:
             self.callsign = callsign
 
-    def _enforce_message_limit(self) -> None:
-        """Hard-cap the message at the character limit (measured post-cleaning,
-        with newlines expanded to "||", same as what is transmitted/stored)
-        and refresh the counter."""
-        limit = MAX_MESSAGE_LENGTH
-        raw = self.message_edit.toPlainText()
-        cleaned = self._clean_message(raw)
-        if len(cleaned) > limit:
-            cursor = self.message_edit.textCursor()
-            pos = cursor.position()
-            # Pre-trim to the limit so a large paste doesn't loop char-by-char
-            # over thousands of characters
-            raw = raw[:limit]
-            while raw and len(self._clean_message(raw)) > limit:
-                raw = raw[:-1]
-            cleaned = self._clean_message(raw)
-            self.message_edit.blockSignals(True)
-            self.message_edit.setPlainText(raw)
-            self.message_edit.blockSignals(False)
-            cursor = self.message_edit.textCursor()
-            cursor.setPosition(min(pos, len(raw)))
-            self.message_edit.setTextCursor(cursor)
-        self._update_message_count_label(len(cleaned), limit)
-
-    def _update_message_count_label(self, count: Optional[int] = None, limit: Optional[int] = None) -> None:
-        """Refresh the 'N of MAX' counter next to the Message label."""
-        if not hasattr(self, 'message_count_label'):
-            return
-        if limit is None:
-            limit = MAX_MESSAGE_LENGTH
-        if count is None:
-            count = len(self._clean_message(self.message_edit.toPlainText()))
-        self.message_count_label.setText(f"{count} of {limit}")
-        color = COLOR_BTN_RED if count >= limit else _COL_COUNTER
-        self.message_count_label.setStyleSheet(
-            f"QLabel {{ font-family:'Kode Mono'; font-size:13px; color:{color}; }}"
-        )
-
     # -------------------------------------------------------------------------
     # Database helpers
     # -------------------------------------------------------------------------
@@ -396,27 +342,26 @@ class GroupMessageDialog(RigDialogMixin, QDialog):
     # Validation / messaging helpers
     # -------------------------------------------------------------------------
 
-    def _validate_input(self) -> Optional[tuple]:
+    def _validate_input(self) -> bool:
         rig_name = self.rig_combo.currentText()
         if not rig_name:
             show_error(self, "Please select a Rig")
             self.rig_combo.setFocus()
-            return None
+            return False
 
         group_name = self.group_combo.currentText()
         if not group_name:
             show_error(self, "Please select a Group")
             self.group_combo.setFocus()
-            return None
+            return False
 
-        # Drop leading/trailing blank lines and spaces the user typed
-        message = self._clean_message(self.message_edit.toPlainText().strip()).strip()
+        for name, edit, message in self.editor.visible_fields():
+            if len(message) < MIN_MESSAGE_LENGTH:
+                show_error(self, f"{name} message too short")
+                edit.setFocus()
+                return False
 
-        if len(message) < MIN_MESSAGE_LENGTH:
-            show_error(self, "Message too short")
-            return None
-
-        return (self.callsign.upper(), message)
+        return True
 
     @staticmethod
     def _clean_message(text: str) -> str:
@@ -426,6 +371,7 @@ class GroupMessageDialog(RigDialogMixin, QDialog):
         return re.sub(r"[^ -~]+", " ", text)
 
     def _build_message(self, message: str) -> str:
+        """Message string for JS8Call. The server's copy is this with "CALLSIGN: " in front."""
         group  = "@" + self.group_combo.currentText()
         marker = "{^%3}" if self.rig_combo.currentText() == INTERNET_RIG else "{^%}"
         return f"{group} MSG ,{self.msg_id},{message},{marker}"
@@ -494,11 +440,10 @@ class GroupMessageDialog(RigDialogMixin, QDialog):
             )
             return
 
-        result = self._validate_input()
-        if result is None:
+        if not self._validate_input():
             return
 
-        callsign, message = result
+        callsign, message = self.callsign.upper(), self.editor.record_text()
         tx_message = self._build_message(message)
         show_info(self, f"CommStat has saved:\n{tx_message}")
         saved_data = self._capture_save_data(callsign, message)
@@ -522,11 +467,10 @@ class GroupMessageDialog(RigDialogMixin, QDialog):
                 )
                 return
 
-        result = self._validate_input()
-        if result is None:
+        if not self._validate_input():
             return
 
-        callsign, message = result
+        callsign = self.callsign.upper()
 
         if rig_name == INTERNET_RIG:
             import netguard
@@ -536,13 +480,11 @@ class GroupMessageDialog(RigDialogMixin, QDialog):
                     "Switch to Online mode to transmit via the Internet."
                 )
                 return
+            message = self.editor.oti_text()
             self._pending_message  = self._build_message(message)
             self._pending_save_data = self._capture_save_data(callsign, message, 0)
             now = QDateTime.currentDateTimeUtc().toString("yyyy-MM-dd HH:mm:ss")
-            message_data = (
-                f"{callsign}: @{self.group_combo.currentText()}"
-                f" MSG ,{self.msg_id},{message},{{^%3}}"
-            )
+            message_data = f"{callsign}: {self._pending_message}"
 
             def _on_internet_commsrvr_complete(global_id: int) -> None:
                 # Internet-only: save only when the server accepted it (numeric global_id)
@@ -563,7 +505,9 @@ class GroupMessageDialog(RigDialogMixin, QDialog):
             )
             return
 
-        self._pending_message = self._build_message(message)
+        # OTA goes out over the radio, OTI to the server: same ID, different text
+        self._pending_message = self._build_message(self.editor.ota_text())
+        self._pending_internet_message = self._build_message(self.editor.oti_text())
 
         self._begin_rf_transmit(client)
 
@@ -572,17 +516,15 @@ class GroupMessageDialog(RigDialogMixin, QDialog):
         try:
             client.send_tx_message(self._pending_message)
 
-            message = self._clean_message(self.message_edit.toPlainText().strip()).strip()
-
-            self._pending_save_data = self._capture_save_data(self.callsign, message, frequency)
+            self._pending_save_data = self._capture_save_data(
+                self.callsign, self.editor.record_text(), frequency)
 
             if self.delivery_combo.currentText() == "Limited Reach":
                 # No commsrvr submission — save immediately with no global_id
                 self._save_to_database(self._pending_save_data)
                 self._refresh_and_close()
             else:
-                group = "@" + self.group_combo.currentText()
-                message_data = f"{self.callsign}: {group} MSG ,{self.msg_id},{message},{{^%}}"
+                message_data = f"{self.callsign}: {self._pending_internet_message}"
 
                 def _on_radio_commsrvr_complete(global_id: int) -> None:
                     self._save_to_database(self._pending_save_data, global_id)
