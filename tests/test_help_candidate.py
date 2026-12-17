@@ -3,6 +3,7 @@ import importlib.util
 from pathlib import Path
 import tempfile
 import subprocess
+import os
 from unittest.mock import patch
 import unittest
 import zipfile
@@ -14,6 +15,18 @@ spec.loader.exec_module(builder)
 
 
 class CandidateTests(unittest.TestCase):
+    def test_snapshot_ignores_host_git_line_endings_and_matches_committed_text(self):
+        snapshots = []
+        for setting in ('true', 'false'):
+            config = {'GIT_CONFIG_COUNT': '1', 'GIT_CONFIG_KEY_0': 'core.autocrlf',
+                      'GIT_CONFIG_VALUE_0': setting}
+            with patch.dict(os.environ, config):
+                commit, files = builder.snapshot('HEAD')
+                snapshots.append(files)
+        self.assertEqual(snapshots[0], snapshots[1])
+        for name in ('docs/help/topics.json', 'docs/user-manual/manual.html', 'README.md', 'LICENSE'):
+            self.assertEqual(snapshots[0][name], builder.git('show', commit + ':' + name))
+
     def test_archive_is_deterministic_and_tracks_exact_members(self):
         with tempfile.TemporaryDirectory() as folder:
             a, b = Path(folder)/'a.zip', Path(folder)/'b.zip'

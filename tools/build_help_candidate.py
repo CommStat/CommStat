@@ -40,7 +40,10 @@ class SnapshotFiles(dict):
 def snapshot(ref):
     ref = git('rev-parse', ref + '^{commit}').decode().strip()
     files = SnapshotFiles()
-    with tarfile.open(fileobj=io.BytesIO(git('archive', '--format=tar', ref))) as archive:
+    # git archive applies checkout EOL conversion unless it is constrained.
+    # Candidate bytes must not depend on the builder's Windows Git settings.
+    with tarfile.open(fileobj=io.BytesIO(git('-c', 'core.autocrlf=false', '-c', 'core.eol=lf',
+                                           'archive', '--format=tar', ref))) as archive:
         for member in archive.getmembers():
             if member.isdir() or not distributable(member.name):
                 continue
