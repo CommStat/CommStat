@@ -61,7 +61,7 @@ cat > "$HOME/Desktop/CommStat.desktop" << EOF
 Type=Application
 Name=CommStat
 Comment=Run CommStat
-Exec=$INSTALL_DIR/linuxlauncher.sh
+Exec="$INSTALL_DIR/linuxlauncher.sh"
 Icon=radiation-32.png
 Terminal=false
 StartupNotify=true
