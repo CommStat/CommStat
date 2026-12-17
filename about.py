@@ -12,14 +12,21 @@ The dialog chrome (title strip, body, Close button) comes from
 ui_helpers.show_help_dialog; everything below is content.
 """
 
+import os
+
 from PyQt5 import QtWidgets
 from PyQt5.QtCore import Qt, QUrl
+from PyQt5.QtGui import QDesktopServices
 
 import theme
 from constants import DEFAULT_COLORS, COLOR_BTN_CLOSE, COLOR_LINK, COLOR_GRID_LINE, TELEGRAM_INVITE_URL, USER_MANUAL_URL
 from ui_helpers import (
-    make_button, make_title_strip, apply_standard_dialog_chrome, show_help_dialog, open_external_url,
+    make_button, make_title_strip, apply_standard_dialog_chrome, show_help_dialog, open_external_url, show_error,
 )
+
+# The copy of the manual installed with CommStat, readable with no Internet.
+_LOCAL_MANUAL_PDF = os.path.join(
+    os.path.dirname(os.path.abspath(__file__)), "docs", "user-manual", "CommStat-User-Manual.pdf")
 
 
 _PROG_BG  = DEFAULT_COLORS.get("menu_background", "#000000")
@@ -40,7 +47,7 @@ class AboutDialog(QtWidgets.QDialog):
 
     def __init__(self, parent=None, panel_bg=None, panel_fg=None, prog_bg=None, prog_fg=None):
         super().__init__(parent)
-        apply_standard_dialog_chrome(self, "About", 680, 530)
+        apply_standard_dialog_chrome(self, "About", 680, 560)
         self._panel_bg = panel_bg or _PANEL_BG
         self._panel_fg = panel_fg or _PANEL_FG
         self._prog_bg = prog_bg or _PROG_BG
@@ -126,6 +133,13 @@ class AboutDialog(QtWidgets.QDialog):
             "a downloadable PDF version.",
             USER_MANUAL_URL)
 
+        pdf_link = text(
+            f'<a href="local-manual" style="color:{link_color};">'
+            "Open the PDF manual on this computer</a> (no Internet needed)")
+        pdf_link.setTextInteractionFlags(Qt.TextBrowserInteraction)
+        pdf_link.linkActivated.connect(lambda _href: self._open_local_manual())
+        layout.addWidget(pdf_link)
+
         layout.addStretch()
 
         btn_row = QtWidgets.QHBoxLayout()
@@ -135,6 +149,13 @@ class AboutDialog(QtWidgets.QDialog):
         close_btn.clicked.connect(self.reject)
         btn_row.addWidget(close_btn)
         layout.addLayout(btn_row)
+
+    def _open_local_manual(self) -> None:
+        """Open the installed PDF manual. A local file, so Off-Grid Mode does not apply."""
+        if not os.path.isfile(_LOCAL_MANUAL_PDF):
+            show_error(self, f"The PDF manual was not found on this computer:\n{_LOCAL_MANUAL_PDF}")
+        elif not QDesktopServices.openUrl(QUrl.fromLocalFile(_LOCAL_MANUAL_PDF)):
+            show_error(self, f"Could not open the PDF manual:\n{_LOCAL_MANUAL_PDF}")
 
 
 # ── Settings menu ▸ Alerts, Msgs & Videos ▸ Help ───────────────────────────────
