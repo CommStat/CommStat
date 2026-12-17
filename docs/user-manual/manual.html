@@ -60,13 +60,13 @@
 <div class="cover">
   <h1>CommStat</h1>
   <div class="sub">User Manual</div>
-  <div class="ver">Situational-awareness companion for JS8Call &nbsp;·&nbsp; Version 6.2</div>
+  <div class="ver">Situational-awareness companion for JS8Call &nbsp;·&nbsp; Version 6.2<br><span style="font-size:9pt">Documentation revised December 17, 2026.</span></div>
   <img src="images/main.png" alt="CommStat main window">
   <div class="small">
     Screenshots use the <b>CommStat Classic</b> theme and show sample records only.
     No real stations or callsigns are shown. Sample senders appear as “EXAMPLE”.<br>
     Website: commstat.app &nbsp;·&nbsp; Support: commstat@proton.me &nbsp;·&nbsp; CommStat is licensed under the GNU GPL v3.0.<br>
-    This manual: Copyright © 2026 David Kane (W6MZT), co-authored by Claude Opus 5.5 (Anthropic). Licensed under the GNU General Public License v3.0.
+    This manual: Copyright © 2026 David Kane (W6MZT). Prepared with assistance from Claude. Licensed under the GNU General Public License v3.0.
   </div>
 </div>
 
@@ -137,7 +137,7 @@
   <tr><td><b>QRZ.com XML subscription (optional)</b></td><td>Only needed if you want live callsign lookups. Without one, CommStat uses its saved contact data.</td></tr>
 </table>
 <h2>Getting the program</h2>
-<p>Download the current zip file (its name includes the version, for example <b>CommStat-6.2.zip</b>) from the <b>Downloads</b> page of <span class="mono">commstat.app</span>. The same zip works on Windows, Linux, Mac and Raspberry Pi. You can also clone the project's source repository with git.</p>
+<p>Download the <b>full program zip</b> listed on the <b>Downloads</b> page of <span class="mono">commstat.app</span>. The same zip works on Windows, Linux, Mac and Raspberry Pi. For a first installation, use that full package; an update zip contains only changed files and is not a complete installation. You can also clone the project's source repository with git.</p>
 
 <!-- ================= 3 ================= -->
 <h1 id="install">3. Installing CommStat</h1>
@@ -290,10 +290,24 @@ cp ~/Desktop/CommStat.desktop ~/.local/share/applications/</pre>
 <div class="note"><b>Note</b><br>The QRZ password is shown in plain text in this window and stored on your computer, so keep the CommStat folder private.</div>
 
 <h2>5.5 Sound Settings</h2>
-<p>Pick a sound for each kind of incoming traffic: Alerts, Messages, RFI Messages and Status Reports. Click the blue ▶ button to preview, choose a different sound from the dropdown, or untick <span class="ui">Enabled</span> to silence it. Changes take effect immediately. To add your own sounds, copy <code>.wav</code> files into the <code>sounds</code> folder inside CommStat and reopen this window.</p>
-<figure class="s"><img src="images/dlg_sound_settings.png"><figcaption>Sound Settings.</figcaption></figure>
+<p>Pick a sound for each kind of incoming traffic or alert: Alerts, Messages, News Feed Alerts, RFI Messages and Status Reports. Click the blue ▶ button to preview, choose a different sound from the dropdown, or untick <span class="ui">Enabled</span> to silence it. Changes take effect immediately. To add your own sounds, copy <code>.wav</code> files into the <code>sounds</code> folder inside CommStat and reopen this window.</p>
+<figure class="s"><img src="images/dlg_sound_settings.png"><figcaption>Sound Settings with the News Feed Alerts row.</figcaption></figure>
 
-<h2>5.6 Manage Watchlists (optional)</h2>
+<h2>5.6 News Feed Key Words (optional)</h2>
+<p>Pick words or phrases you want CommStat to watch for in your selected news feed. Open <span class="ui">Settings → News Feed Key Words</span>:</p>
+<ol>
+  <li>Click <span class="ui">Add</span>, type one word or phrase, then click <span class="ui">Save</span> or press Enter.</li>
+  <li>To change an entry, select it and click <span class="ui">Edit</span>, then save the change.</li>
+  <li><span class="ui">Delete</span> removes the selected entry. <span class="ui">Cancel</span> discards the edit you are making.</li>
+</ol>
+<figure class="s"><img src="images/dlg_news_keywords.png"><figcaption>News Feed Key Words with sample entries.</figcaption></figure>
+<p>Only whole words match, and upper and lower case are treated the same: <b>war</b> matches <b>War</b>, but not <b>warning</b>. Add each word or phrase on its own row; do not separate entries with commas.</p>
+<p>When a matching headline arrives, the <span class="ui">News Feed Alert</span> window shows the headline and the word it matched. Click a headline to open its story in your web browser. The window stays open so you can read the other stories.</p>
+<figure class="s"><img src="images/dlg_news_alert.png"><figcaption>A News Feed Alert with sample headlines.</figcaption></figure>
+<p>A matching story is shown only once while CommStat is running. Remove all entries to turn these alerts off. New headlines need an internet connection. To change or silence the alert sound, use <span class="ui">Settings → Sound Settings</span>.</p>
+<div class="note"><b>Feature availability</b><br>Some earlier copies also show version 6.2 but do not have News Feed Key Words or the News Feed Alerts sound row. If those controls are missing, your copy predates this addition; see the Updates page on commstat.app for current release information.</div>
+
+<h2>5.7 Manage Watchlists (optional)</h2>
 <p>Watchlists put people or places of interest on the map. They are explained in <a href="#watchlists">Chapter 13</a>.</p>
 
 <div class="tip"><b>Ready to go</b><br>Once User Settings, Groups and at least one JS8 Connector are set, the connector status at the bottom right of the window should turn green (<b>Connected</b>) and incoming JS8Call traffic starts appearing.</div>
@@ -326,7 +340,7 @@ cp ~/Desktop/CommStat.desktop ~/.local/share/applications/</pre>
   <li><b>ONLINE</b>: CommStat exchanges reports and messages with the CommStat server, shows the news ticker, checks for updates, and allows weather radar, earthquake and wildfire overlays and the website links.</li>
   <li><b>OFF-GRID</b>: CommStat makes no internet connections at all. It works purely as a radio tool through JS8Call. The map keeps working using the offline map tiles stored in the <code>tilesPNG2</code> folder. Internet-only tools (Direct Message, Share YouTube Video, RFI, What's New and so on) show a short notice that they are unavailable.</li>
 </ul>
-<p>If you choose ONLINE but there is no internet connection, CommStat stays effectively off-grid and re-checks every 30 minutes. All screenshots in this manual were taken in OFF-GRID mode, which is why a few windows show “No Internet Connection”.</p>
+<p>If you choose ONLINE but there is no internet connection, CommStat stays effectively off-grid and re-checks every 30 minutes. Some screenshots show windows in OFF-GRID mode, which is why they display “No Internet Connection”. News settings and alert examples use sample entries and headlines.</p>
 <figure class="s"><img src="images/dlg_share_video.png"><figcaption>An internet-only tool opened while off-grid shows a notice at the bottom.</figcaption></figure>
 
 <!-- ================= 8 ================= -->
@@ -394,7 +408,7 @@ cp ~/Desktop/CommStat.desktop ~/.local/share/applications/</pre>
 <figure class="s"><img src="images/dlg_group_incident.png"><figcaption>Group Incident.</figcaption></figure>
 
 <h2>9.5 Direct Message (internet)</h2>
-<p><span class="ui">Transmit → Direct Message</span> sends a private message to one station over the internet. Because it does not go over the air it can be long (several paragraphs, delivered in under a second). Recipients' CommStat checks for new messages every 3 minutes. Messages travel over an encrypted HTTPS connection to the CommStat server, and CommStat verifies the server's certificate each time.</p>
+<p><span class="ui">Transmit → Direct Message</span> sends a private message to one station over the internet. Because it does not go over the air it can contain several paragraphs. Your message is submitted to the CommStat server; the recipient receives it on a later check-in. Recipients' CommStat checks for new messages every 3 minutes while online, so receipt is not immediate. Messages travel over an encrypted HTTPS connection to the CommStat server, and CommStat verifies the server's certificate each time.</p>
 <p>Type a callsign and press Enter or click <span class="ui">Search</span>. The top half shows what is known about that station (from your local data or QRZ.com). You can add a private <i>contact note</i>, then type your message below.</p>
 <figure><img src="images/dlg_internet_message.png"><figcaption>Direct Message (shown off-grid, so sending is unavailable).</figcaption></figure>
 
@@ -644,8 +658,8 @@ cp ~/Desktop/CommStat.desktop ~/.local/share/applications/</pre>
 <p>CommStat (current version) is by Manuel G. Ochoa (N0DDK), with the window title crediting N0DDK &amp; N1MAG. It is derived from earlier CommStat projects created by Daniel M. Hurd (W5DMH), the original CommStatOne Python version, and expanded by Rich W. Whittington (KD9DSS), who added the AmRRON StatRep 5.1 form and offline maps, and wrote the RFI Watch Floor and RFI Watcher Reports. Special credit to L. Hutchinson (M0IAX) for the JS8CallAPISupport script that enables message transmission. The original design incorporated concepts and workflows developed with AmRRON, MPURN and PrepperNet; references to these organizations are historical and descriptive only. AI assistance: Claude (Anthropic) and ChatGPT (OpenAI).</p>
 <h2>License</h2>
 <p>Copyright © 2025–2026 Manuel Ochoa. CommStat is free software licensed under the <b>GNU General Public License v3.0</b>. See the <code>LICENSE</code> file in the CommStat folder.</p>
-<p>This manual: Copyright © 2026 David Kane (W6MZT), co-authored by Claude Opus 5.5 (Anthropic). Licensed under the GNU General Public License v3.0.</p>
-<p style="margin-top:20pt;font-size:9pt;color:#666">This manual describes CommStat 6.2. Screenshots were taken with the CommStat Classic theme in Off-Grid mode on a new database containing only sample records.</p>
+<p>This manual: Copyright © 2026 David Kane (W6MZT). Prepared with assistance from Claude. Licensed under the GNU General Public License v3.0.</p>
+<p style="margin-top:20pt;font-size:9pt;color:#666">This manual describes CommStat 6.2. Screenshots use the CommStat Classic theme and sample records. News settings and alert examples use sample entries and headlines; no live news feed is contacted for these images.</p>
 
 </body>
 </html>
