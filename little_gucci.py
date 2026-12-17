@@ -1213,10 +1213,12 @@ class ConfigManager:
             'hide_internet_feed': False, 'hide_live_feed': False,
             'save_all_alerts': False, 'save_all_videos': False,
             'selected_rss_feed': list(DEFAULT_RSS_FEEDS.keys())[0],
+            'news_keywords': '',
             'apply_text_normalization': True,
             'unchecked_groups': '',
             'sound_alert_enabled': True,   'sound_alert_file':   sound['alert'],
             'sound_message_enabled': True, 'sound_message_file': sound['message'],
+            'sound_news_enabled': True,    'sound_news_file':    sound['news'],
             'sound_rfi_enabled': True,     'sound_rfi_file':     sound['rfi'],
             'sound_statrep_enabled': True, 'sound_statrep_file': sound['statrep'],
             'weather_radar': False,
@@ -1271,7 +1273,7 @@ class ConfigManager:
         except ValueError:
             legacy = None
         if legacy is not None:
-            for event in ("alert", "message", "rfi", "statrep"):
+            for event in ("alert", "message", "news", "rfi", "statrep"):
                 defaults[f"sound_{event}_enabled"] = legacy
 
         self.directed_config = {
@@ -1298,6 +1300,7 @@ class ConfigManager:
         return {
             'alert':   pick('alarm', 'alert'),
             'message': pick('bell', 'ding'),
+            'news':    pick('double', 'alert'),
             'rfi':     pick('marimbic', 'glass', 'ding'),
             'statrep': pick('ping', 'triple', 'dit'),
         }
@@ -1491,6 +1494,14 @@ class ConfigManager:
 
     def set_selected_rss_feed(self, feed_name: str) -> None:
         self._save_setting('selected_rss_feed', feed_name)
+
+    def get_news_keywords(self) -> List[str]:
+        """Key words watched for in the news feed (Settings > News Feed Key Words)."""
+        raw = self.directed_config.get('news_keywords', '')
+        return [k.strip() for k in raw.split(',') if k.strip()]
+
+    def set_news_keywords(self, keywords: List[str]) -> None:
+        self._save_setting('news_keywords', ','.join(keywords))
 
 
 # =============================================================================
@@ -3163,7 +3174,8 @@ class _PersistentCheckMenu(_MenuBarMenu):
 
 class SoundPlayer:
     """
-    Plays short notification sounds for inbound StatRep / Message / RFI / Alert events.
+    Plays short notification sounds for inbound StatRep / Message / RFI / Alert events
+    and for News Feed Alerts.
 
     Per-event filename and enable flag live in ConfigManager; the dialog can
     call reload(event) to swap files at runtime without restarting the app.
@@ -3171,7 +3183,7 @@ class SoundPlayer:
     doesn't get GC'd mid-play. Missing files are tolerated silently.
     """
 
-    EVENTS = ("statrep", "message", "rfi", "alert")
+    EVENTS = ("statrep", "message", "rfi", "alert", "news")
     VOLUME = 0.8
 
     def __init__(self, config: "ConfigManager", sounds_dir: str = SOUNDS_DIR):
@@ -4092,6 +4104,7 @@ class MainWindow(QtWidgets.QMainWindow):
             ("js8_connectors",    "JS8 Connectors",    self._on_js8_connectors),
             ("qrz_enable",     "QRZ Settings",    self._on_qrz_enable),
             ("sound_settings", "Sound Settings",  self._on_sound_settings),
+            ("news_keywords",  "News Feed Key Words", self._on_news_keywords),
             ("manage_watchlists", "Manage Watchlists", self._on_manage_watchlists),
             ("themes",            "Themes Manager",    self._on_themes),
         ]
@@ -9536,6 +9549,9 @@ window.commstatBouncePin = function(srid) {
         self.newsfeed_text = ""
         self.newsfeed_chars = 0
         self.rss_fetcher = RSSFetcher()
+        self._news_alert_seen: Set[str] = set()   # titles already reported this session
+        self._news_alert_pending: list = []       # matches waiting to be shown
+        self._news_alert_dialog = None            # the open News Feed Alert, if any
         self.headline_index = 0
         self.headlines: List[str] = []
 
@@ -9714,6 +9730,41 @@ window.commstatBouncePin = function(srid) {
         self.headlines = self.rss_fetcher.get_headlines(feed_url)
         self.headline_index = 0
         self._display_current_headline()
+        self._check_news_keywords()
+
+    def _check_news_keywords(self) -> None:
+        """Report headlines that contain one of the user's key words. Each story is
+        reported once per session; an empty key word list turns this off."""
+        keywords = self.config.get_news_keywords()
+        if not keywords:
+            return
+        from news_alerts import find_matches
+        stories = find_matches(
+            self.headlines, self.rss_fetcher.links, keywords, self._news_alert_seen)
+        if not stories:
+            return
+        self._news_alert_pending.extend(stories)
+        self._queue_notification_sound("news")
+        QTimer.singleShot(0, self._show_news_alert)   # the popup waits for the user
+
+    def _show_news_alert(self) -> None:
+        """Show the waiting stories in the News Feed Alert popup, or add them to the
+        one that is already open."""
+        stories, self._news_alert_pending = self._news_alert_pending, []
+        if not stories:
+            return
+        if self._news_alert_dialog is not None:
+            self._news_alert_dialog.add_stories(stories)
+            return
+        Cls = self._resolve_dialog_class("news_alerts", "NewsAlertDialog")
+        dlg = Cls(self, **self._help_theme_colors())
+        dlg.add_stories(stories)
+        self._news_alert_dialog = dlg
+        try:
+            dlg.exec_()
+        finally:
+            self._news_alert_dialog = None
+            dlg.deleteLater()
 
     def _refresh_rss_feed(self) -> None:
         """Refresh RSS feed periodically."""
@@ -12349,6 +12400,14 @@ window.commstatBouncePin = function(srid) {
         dlg = Cls(self.config, self._sound_player, parent=self)
         dlg.exec_()
 
+    def _on_news_keywords(self) -> None:
+        """Open News Feed Key Words, then check the current headlines against the list."""
+        Cls = self._resolve_dialog_class("news_alerts", "NewsKeywordsDialog")
+        dlg = Cls(self.config, parent=self)
+        dlg.exec_()
+        dlg.deleteLater()
+        self._check_news_keywords()
+
     def _show_image_dialog(
         self,
         title: str,
@@ -12495,6 +12554,8 @@ def main() -> None:
 
     QtWidgets.QApplication.setAttribute(Qt.AA_EnableHighDpiScaling, True)
     QtWidgets.QApplication.setAttribute(Qt.AA_UseHighDpiPixmaps, True)
+    # No "?" button in dialog title bars (Windows adds one by default)
+    QtWidgets.QApplication.setAttribute(Qt.AA_DisableWindowContextHelpButton, True)
     app = QtWidgets.QApplication(sys.argv)
     theme.apply_to_app(app, DEFAULT_COLORS)   # Linux: Fusion style + theme palette
     theme.watch_title_bars(app)               # Windows: title bars for dark/medium themes
