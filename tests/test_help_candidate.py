@@ -22,6 +22,8 @@ class CandidateTests(unittest.TestCase):
             second = builder.write_zip(b, dict(reversed(list(members.items()))))
             self.assertEqual(a.read_bytes(), b.read_bytes())
             self.assertEqual(first, second)
+            with zipfile.ZipFile(a) as archive:
+                self.assertTrue(all(member.create_system == 3 for member in archive.infolist()))
             self.assertEqual(builder.checked_members(a, first['members']), members)
 
     def test_tampered_missing_and_duplicate_members_rejected(self):

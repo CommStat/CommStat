@@ -59,6 +59,9 @@ def write_zip(path, files, modes=None):
     with zipfile.ZipFile(path, 'w', zipfile.ZIP_DEFLATED) as archive:
         for name, data in sorted(files.items()):
             info = zipfile.ZipInfo(name, date_time=(2026, 1, 1, 0, 0, 0))
+            # Preserve Unix executable bits even when built on Windows, and
+            # keep archive metadata independent of the build host.
+            info.create_system = 3
             info.compress_type = zipfile.ZIP_DEFLATED
             info.external_attr = (modes or {}).get(name, 0o100644) << 16
             archive.writestr(info, data)

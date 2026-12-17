@@ -45,7 +45,7 @@ Try `RF Ack`, `rig`, `StatRep` and `OTA` searches; follow prerequisites and use 
 
 Local automated results on the implementation candidate:
 
-- **45 checks pass locally across the test toolchains:** 17 catalog/search/validation tests, 14 Help-window tests, 10 PDF/save/pagination tests, one real-three-dialog integration test, one existing-updater packaging test, and two build/encoding regressions. The Qt runtime Python passes 43 and skips the two lxml-only checks; the build Python runs those two successfully. Hosted CI installs both dependencies and must run all 45.
+- **The original 45 checks pass locally across the test toolchains:** 17 catalog/search/validation tests, 14 Help-window tests, 10 PDF/save/pagination tests, one real-three-dialog integration test, one existing-updater packaging test, and two build/encoding regressions. The Qt runtime Python passes 43 and skips the two lxml-only checks; the build Python runs those two successfully. Hosted CI installs both dependencies. Five additional candidate-archive checks bring the current suite to 50.
 - Actual JS8 Connectors, Status Report and Themes dialogs run with synthetic dependencies in a disposable process. Help preserves unsaved rig/RF Ack settings, grid and both OTA/OTI texts, and dirty theme colors. Guards fail on unexpected station database, network or settings-write activity.
 - The existing update extraction function installs nested Help assets into an isolated folder and preserves synthetic config/station files. The installed Help components open and export offline without application or native printer-backend imports. This is not a production installer/release test.
 - Native macOS Cocoa: all 14 Help-window tests pass, plus the real three-dialog fixture. Offscreen checks are reported separately from these native Qt checks. No live station application or radio is used.
@@ -62,7 +62,7 @@ python tools/build_help_topics.py --check
 QT_QPA_PLATFORM=offscreen python -m unittest discover -s tests -v
 ```
 
-For native macOS, set `QT_QPA_PLATFORM=cocoa` for `test_help_center.py` and `tests/test_help_integration.py --fixture`. Environment syntax differs on Windows. Native interactive Windows/Linux behavior remains pending; hosted offscreen CI does not replace that gate.
+For native macOS, set `QT_QPA_PLATFORM=cocoa` for `test_help_center.py` and `tests/test_help_integration.py --fixture`. Environment syntax differs on Windows. Native Windows and Linux/X11 validation is now provided by a separate hosted job using the real `windows` and `xcb` backends, exposed/active windows, application-modal forms, edits while Help stays visible, F1, close/reopen, native export-options cancellation and PDF output. Linux uses Xvfb/Openbox; Windows uses a hosted Win32 session. These are automated native-backend checks, not physical-desktop or human acceptance. The native OS Save chooser is not automated; its surrounding cancel/overwrite logic is covered by isolated tests.
 
 A read-only-permissions GitHub Actions workflow runs the generated-content check and isolated suite on Windows, macOS and Linux. Its live checks on PR #12 are authoritative for hosted results; local passes must not be presented as CI passes.
 
@@ -70,12 +70,25 @@ A read-only-permissions GitHub Actions workflow runs the generated-content check
 
 The shared-file changes are thin adapters in `js8_connectors.py`, `statrep.py`, `themes.py` and `little_gucci.py`. Active PR #9 edits Themes/main-window behavior; its work is not copied or overwritten. A non-mutating merge-tree check against its current head `aa04bb8ff927ecedff72bc9260fba834da4b9de8` found no textual conflict; this does not replace semantic review or rechecking future changes. Inspect current main and active PRs again before merge, reconcile semantic overlap and rerun affected tests. N1MAG owns acceptance; normal PR review offers an asynchronous coordination record without assuming Manny's availability or approval.
 
-Still pending before integration/release:
+## Native and package validation
 
-- Owner review of the pilot interaction, topic wording and exported PDFs.
-- Hosted checks at the final PR head; native Windows/Linux focus/modality and export checks.
-- Validation of the selected real full/update release packages on supported platforms.
-- Current-main/concurrent-work reconciliation, required reviews and explicit merge/release approval.
+The owner accepted the preview and requested the remaining validation. The separate native jobs exercise **all three real pilot dialogs from the checkout, the extracted full candidate, and the baseline upgraded by the existing updater**. Module-origin assertions ensure the packaged dialogs load from the installation under test. Database/network/config-write guards remain active, with synthetic station/config sentinels checked after update and native validation.
+
+`tools/build_help_candidate.py` creates deterministic `full.zip`, `baseline.zip` and `incremental.zip` plus member/checksum and validation manifests from an explicit committed ref. No user config/station files, access notes, rules or development tools are distributed. Archive paths, duplicate members, hashes and case-insensitive protected names are checked. Unix executable metadata is pinned even on Windows builds.
+
+```
+python tools/build_help_candidate.py --ref HEAD --base 6d6c2139a09ff85f221cc6d81d625d4fecc37609 --output /outside-the-checkout/candidates --validate --native-validator /absolute/path/to/tests/native_help_validation.py --expected-platform windows
+```
+
+For Linux use `--expected-platform xcb` inside an X11 session, or the documented CI Xvfb/Openbox job. Outputs/evidence must remain outside the application root. The artifacts are **unpublished source ZIP candidates**, not released installers. The incremental archive is validated only against the explicitly recorded baseline commit; do not route it to arbitrary older or same-version installations without a separately validated upgrade baseline/release decision.
+
+Evidence is retained as `help-validation-<runner>-<head SHA>` artifacts on the latest PR workflow run, including manifests, native screenshots, current/all/prerequisite PDFs and per-installation reports. Every claimed native/package result must match the candidate SHA in those manifests. A deliberately failing native validator is tested to block the package acceptance report. Initial runner setup failures (history depth, X11 dependency and artifact-path handling) were corrected without changing operational code.
+
+Remaining gates:
+
+- Final hosted checks/evidence at the exact PR head and any repository-required reviews.
+- Owner merge authorization, then separately approved release selection/routing. Do not infer either from preview acceptance.
+- Recheck current main and active PRs before integration. Native OS Save-chooser/human physical-desktop signoff is not claimed by the automation.
 
 This pilot does not close Issue #10. Passing local tests is not a zero-regression guarantee or release approval.
 
