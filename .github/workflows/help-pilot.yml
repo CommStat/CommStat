@@ -80,7 +80,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends xvfb openbox libegl1 libgl1 libx11-xcb1 libxkbcommon-x11-0 libxcb-xinerama0 libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-render-util0 libxcb-shape0 libxcb-randr0 libxcb-sync1 libxcb-xfixes0 libxcb-util1 libsm6 libice6 fonts-dejavu-core
+          sudo apt-get install -y --no-install-recommends xvfb openbox xdotool libegl1 libgl1 libx11-xcb1 libxkbcommon-x11-0 libxcb-xinerama0 libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-render-util0 libxcb-shape0 libxcb-randr0 libxcb-sync1 libxcb-xfixes0 libxcb-util1 libsm6 libice6 fonts-dejavu-core
           HELP_QT_PLUGIN=$(python -c 'from PyQt5.QtCore import QLibraryInfo; print(QLibraryInfo.location(QLibraryInfo.PluginsPath))')
           ldd "$HELP_QT_PLUGIN/platforms/libqxcb.so"
       - name: Validate Windows native GUI and candidate packages

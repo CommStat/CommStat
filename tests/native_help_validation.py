@@ -13,8 +13,10 @@ import json
 import os
 from pathlib import Path
 import platform
+import shutil
 import socket
 import sqlite3
+import subprocess
 import sys
 import tempfile
 from unittest.mock import patch
@@ -34,6 +36,8 @@ def run(output, expected):
     report = {'platform': actual, 'os': platform.platform(), 'python': platform.python_version(),
               'qt': QtCore.QT_VERSION_STR, 'display': os.environ.get('DISPLAY'),
               'method': 'automated native Qt windows, widget mouse/key events and focus checks',
+              'activation_method': ('xdotool EWMH windowactivate --sync through the X11 window manager'
+                                    if actual == 'xcb' else 'Qt native window raise/activate request'),
               'limitations': ['Synthetic station dependencies; no real station or radio',
                               'Automated validation is not human desktop acceptance',
                               'PDF output engine and native options Cancel checked; native OS Save chooser is not automated',
@@ -94,6 +98,19 @@ def run(output, expected):
             widget.show()
             widget.raise_()
             widget.activateWindow()
+            if actual == 'xcb':
+                # Model the user explicitly choosing a window. Openbox may
+                # reject an application's later activation request as focus
+                # stealing when its Help window currently owns focus. Ask the
+                # real WM through EWMH rather than bypassing native focus with
+                # QApplication.setActiveWindow. Qt focus/input assertions below
+                # remain mandatory; a rejected/failed WM request fails the test.
+                executable = shutil.which('xdotool')
+                if not executable:
+                    raise RuntimeError('Native X11 validation requires xdotool and a window manager')
+                app.processEvents()
+                subprocess.run([executable, 'windowactivate', '--sync', str(int(widget.winId()))],
+                               check=True, capture_output=True, text=True, timeout=5)
             deadline = time.monotonic() + 5
             while time.monotonic() < deadline:
                 app.processEvents()
