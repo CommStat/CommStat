@@ -80,7 +80,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends xvfb openbox xdotool libegl1 libgl1 libx11-xcb1 libxkbcommon-x11-0 libxcb-xinerama0 libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-render-util0 libxcb-shape0 libxcb-randr0 libxcb-sync1 libxcb-xfixes0 libxcb-util1 libsm6 libice6 fonts-dejavu-core
+          sudo apt-get install -y --no-install-recommends xvfb openbox xdotool x11-utils libegl1 libgl1 libx11-xcb1 libxkbcommon-x11-0 libxcb-xinerama0 libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-render-util0 libxcb-shape0 libxcb-randr0 libxcb-sync1 libxcb-xfixes0 libxcb-util1 libsm6 libice6 fonts-dejavu-core
           HELP_QT_PLUGIN=$(python -c 'from PyQt5.QtCore import QLibraryInfo; print(QLibraryInfo.location(QLibraryInfo.PluginsPath))')
           ldd "$HELP_QT_PLUGIN/platforms/libqxcb.so"
       - name: Validate Windows native GUI and candidate packages
@@ -97,6 +97,12 @@ jobs:
           export HELP_VALIDATION_DIR="$RUNNER_TEMP/help-validation"
           xvfb-run -a -s '-screen 0 1600x1200x24' bash -e -c '
             openbox > "$RUNNER_TEMP/help-openbox.log" 2>&1 &
+            HELP_WM_READY=0
+            for attempt in {1..50}; do
+              if xprop -root _NET_SUPPORTING_WM_CHECK | grep -q "window id #"; then HELP_WM_READY=1; break; fi
+              sleep 0.1
+            done
+            test "$HELP_WM_READY" = 1 || { cat "$RUNNER_TEMP/help-openbox.log"; exit 1; }
             python tests/native_help_validation.py --expected-platform xcb --output "$HELP_VALIDATION_DIR/native"
             python tools/build_help_candidate.py --ref HEAD --base 6d6c2139a09ff85f221cc6d81d625d4fecc37609 --output "$HELP_VALIDATION_DIR/packages" --validate --native-validator tests/native_help_validation.py --expected-platform xcb
           '

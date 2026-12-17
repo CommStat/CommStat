@@ -98,6 +98,13 @@ def run(output, expected):
             widget.show()
             widget.raise_()
             widget.activateWindow()
+            # Mapping is asynchronous on X11. Ensure the native window exists
+            # before asking the window manager to select it.
+            exposed_deadline = time.monotonic() + 5
+            while not widget.windowHandle().isExposed() and time.monotonic() < exposed_deadline:
+                app.processEvents()
+                time.sleep(.02)
+            assert widget.windowHandle().isExposed(), 'Window not exposed'
             if actual == 'xcb':
                 # Model the user explicitly choosing a window. Openbox may
                 # reject an application's later activation request as focus
