@@ -183,7 +183,14 @@ def _keep_headings_with_following(document, height):
                     layout = document.documentLayout()
                     heading_rect = layout.blockBoundingRect(block)
                     next_rect = layout.blockBoundingRect(following)
-                    if int(heading_rect.top() / height) < int(next_rect.top() / height):
+                    # A paginated block rectangle can begin on the previous
+                    # page while its first text line is on the next one. Use
+                    # actual line geometry, not the enclosing block's margin.
+                    heading_line = block.layout().lineAt(0)
+                    next_line = following.layout().lineAt(0)
+                    heading_top = heading_rect.top() + (heading_line.y() if heading_line.isValid() else 0)
+                    next_bottom = next_rect.top() + (next_line.y() + next_line.height() if next_line.isValid() else next_rect.height())
+                    if int(heading_top / height) < int((next_bottom - .01) / height):
                         # A preceding keep-table rule may have started the table
                         # on the next page. Move the heading instead and let the
                         # table follow it naturally, preserving repeated headers.

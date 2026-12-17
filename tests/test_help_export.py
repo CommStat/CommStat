@@ -124,6 +124,42 @@ class PDFExportTests(unittest.TestCase):
         self.assertEqual(help_export._tables(doc.rootFrame())[0].format().headerRowCount(), 1)
         self.assertGreater(doc.pageCount(), 1)
 
+    def test_heading_follows_actual_first_line_not_previous_page_block_margin(self):
+        from PyQt5.QtGui import QTextDocument, QFont
+        from PyQt5.QtCore import QSizeF
+        found = False
+        for height in (200, 240, 300, 350, 400, 500, 600, 720):
+            for count in range(1, 75):
+                doc = QTextDocument()
+                doc.setDefaultFont(QFont('Sans Serif', 10))
+                doc.setDocumentMargin(0)
+                doc.setPageSize(QSizeF(500, height))
+                doc.setHtml('<p>Earlier instructions.</p>' * count +
+                            '<h2>Print section</h2><p>' + 'Complete instructions for this section. ' * 8 + '</p>')
+                layout = doc.documentLayout()
+                layout.documentSize()
+                block = doc.begin()
+                while block.isValid() and not block.blockFormat().headingLevel():
+                    block = block.next()
+                following = block.next()
+                header = layout.blockBoundingRect(block)
+                text = layout.blockBoundingRect(following)
+                line = following.layout().lineAt(0)
+                # Qt may retain the paragraph margin on the old page while
+                # positioning the first visible text line on the next page.
+                if int(header.top() / height) == int(text.top() / height) and int(header.top() / height) < int((text.top() + line.y()) / height):
+                    found = True
+                    help_export._keep_headings_with_following(doc, height)
+                    header = layout.blockBoundingRect(block)
+                    text = layout.blockBoundingRect(following)
+                    line = following.layout().lineAt(0)
+                    self.assertEqual(int((header.top() + block.layout().lineAt(0).y()) / height),
+                                     int((text.top() + line.y() + line.height() - .01) / height))
+                    break
+            if found:
+                break
+        self.assertTrue(found, 'Fixture must exercise a paginated paragraph margin')
+
     def test_letter_and_a4_multiple_topics_and_long_content(self):
         for size in ['Letter', 'A4']:
             topics = TOPICS + [dict(id='long', title='Long topic', html='<p>Complete instructions.</p>'*150)]
