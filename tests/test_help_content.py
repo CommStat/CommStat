@@ -157,7 +157,7 @@ class HelpContentTests(unittest.TestCase):
         self.assertEqual(plain_text("<p>One</p><p>Two</p>"), "One Two")
 
     def test_real_bundle_has_no_images_captions_or_active_resources(self):
-        data = json.loads(BUNDLE_PATH.read_text())
+        data = json.loads(BUNDLE_PATH.read_text(encoding='utf-8'))
         for topic in data["topics"]:
             with self.subTest(topic=topic["id"]):
                 self.assertNotRegex(topic["html"].lower(), r"<(?:img|figure|figcaption|script|iframe|style|link)\b")

@@ -29,7 +29,7 @@ class HelpPackagingTests(unittest.TestCase):
                 package.writestr("traffic.db3", "must never replace station data")
             # Execute only the existing updater functions, never its startup,
             # database initialization, launcher, or live installation paths.
-            source = ast.parse((ROOT / "commstat.py").read_text())
+            source = ast.parse((ROOT / "commstat.py").read_text(encoding='utf-8'))
             functions = [node for node in source.body if isinstance(node, ast.FunctionDef)
                          and node.name in {"is_protected", "apply_update"}]
             self.assertEqual(len(functions), 2)

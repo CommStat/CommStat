@@ -15,8 +15,9 @@ ALLOWED = {'p', 'div', 'span', 'h1', 'h2', 'h3', 'h4', 'ul', 'ol', 'li', 'table'
 
 
 def build():
-    source = SOURCE.read_bytes()
-    manifest = json.loads(MANIFEST.read_text())
+    # Normalize checkout line endings so Windows produces the same content hash.
+    source = SOURCE.read_text(encoding='utf-8').encode('utf-8')
+    manifest = json.loads(MANIFEST.read_text(encoding='utf-8'))
     tree = html.fromstring(source)
     ids = {t['source_anchor']: t['id'] for t in manifest['topics']}
     topics = []
@@ -80,11 +81,11 @@ def main():
     args = parser.parse_args()
     data = build()
     if args.check:
-        if not OUTPUT.exists() or OUTPUT.read_text() != data:
+        if not OUTPUT.exists() or OUTPUT.read_text(encoding='utf-8') != data:
             parser.error('Help bundle is stale; run tools/build_help_topics.py')
         print('Help bundle matches maintained manual and manifest')
     else:
-        OUTPUT.write_text(data)
+        OUTPUT.write_text(data, encoding='utf-8', newline='\n')
         print('Built', len(json.loads(data)['topics']), 'text-only Help topics')
 
 
