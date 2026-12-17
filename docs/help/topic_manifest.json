@@ -1,0 +1,150 @@
+{
+  "schema_version": 1,
+  "app_version": "6.2",
+  "help_revision": "2026-12-17-pilot1",
+  "attribution": "This manual: Copyright © 2026 David Kane (W6MZT). Prepared with assistance from Claude. Licensed under the GNU General Public License v3.0.",
+  "topics": [
+    {
+      "id": "setup.js8call",
+      "title": "Preparing JS8Call",
+      "source_anchor": "js8",
+      "keywords": [
+        "TCP API",
+        "port",
+        "radio setup"
+      ],
+      "prerequisites": [],
+      "related": [
+        "setup.js8-connectors"
+      ]
+    },
+    {
+      "id": "setup.user",
+      "title": "User Settings",
+      "source_anchor": "setup-user",
+      "keywords": [
+        "callsign",
+        "grid"
+      ],
+      "prerequisites": [],
+      "related": [
+        "setup.groups"
+      ]
+    },
+    {
+      "id": "setup.groups",
+      "title": "Manage Groups",
+      "source_anchor": "setup-groups",
+      "keywords": [
+        "group",
+        "net"
+      ],
+      "prerequisites": [
+        "setup.user"
+      ],
+      "related": [
+        "transmit.status-report"
+      ]
+    },
+    {
+      "id": "setup.js8-connectors",
+      "title": "JS8 Connectors",
+      "source_anchor": "js8-connectors",
+      "keywords": [
+        "rig",
+        "connector",
+        "TCP",
+        "port"
+      ],
+      "prerequisites": [
+        "setup.js8call"
+      ],
+      "related": [
+        "setup.js8-connectors.rf-ack",
+        "troubleshooting.connectivity"
+      ]
+    },
+    {
+      "id": "setup.js8-connectors.rf-ack",
+      "title": "RF Ack: automatic radio acknowledgement",
+      "source_anchor": "rf-ack",
+      "keywords": [
+        "RF Ack",
+        "automatic reply",
+        "acknowledgement"
+      ],
+      "prerequisites": [
+        "setup.js8-connectors"
+      ],
+      "related": [
+        "transmit.status-report"
+      ]
+    },
+    {
+      "id": "modes.online-offgrid",
+      "title": "Online and Off-Grid Modes",
+      "source_anchor": "online",
+      "keywords": [
+        "internet",
+        "offline",
+        "grid down"
+      ],
+      "prerequisites": [],
+      "related": [
+        "setup.js8-connectors"
+      ]
+    },
+    {
+      "id": "transmit.status-report",
+      "title": "Sending a Status Report",
+      "source_anchor": "statrep",
+      "keywords": [
+        "StatRep",
+        "status report",
+        "OTA",
+        "OTI",
+        "over the air",
+        "over the internet"
+      ],
+      "prerequisites": [
+        "setup.user",
+        "setup.groups",
+        "setup.js8-connectors"
+      ],
+      "related": [
+        "modes.online-offgrid",
+        "setup.js8-connectors.rf-ack"
+      ]
+    },
+    {
+      "id": "settings.themes",
+      "title": "Themes Manager",
+      "source_anchor": "themes-manager",
+      "keywords": [
+        "theme",
+        "colors",
+        "Classic",
+        "contrast"
+      ],
+      "prerequisites": [],
+      "related": []
+    },
+    {
+      "id": "troubleshooting.connectivity",
+      "title": "Connection troubleshooting",
+      "source_anchor": "trouble",
+      "keywords": [
+        "disconnected",
+        "disabled",
+        "TCP",
+        "firewall"
+      ],
+      "prerequisites": [
+        "setup.js8call"
+      ],
+      "related": [
+        "setup.js8-connectors"
+      ]
+    }
+  ]
+}

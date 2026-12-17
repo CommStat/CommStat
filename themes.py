@@ -29,6 +29,7 @@ from constants import (
     COLOR_BTN_RED, COLOR_INPUT_BG, COLOR_INPUT_BORDER, COLOR_INPUT_TEXT,
     COLOR_MUTED_TEXT, COLOR_NOTE_TEXT, COLOR_SELECTION_BG, COLOR_SELECTION_FG,
 )
+from help_center import with_context_help, show_context_help
 from ui_helpers import (
     apply_standard_dialog_chrome, confirm, connect_single, make_button,
     make_combobox, make_title_strip, prompt_text, show_help_dialog,
@@ -279,7 +280,7 @@ class ThemesDialog(QDialog):
         body = QVBoxLayout(self)
         body.setContentsMargins(15, 15, 15, 15)
         body.setSpacing(10)
-        body.addWidget(make_title_strip("Themes"))
+        body.addWidget(with_context_help(self, make_title_strip("Themes"), "settings.themes"))
 
         middle = QHBoxLayout()
         middle.setSpacing(12)
@@ -827,7 +828,7 @@ class ThemesDialog(QDialog):
                 QTimer.singleShot(0, main_window.close)
 
     def _on_help(self) -> None:
-        show_help_dialog(self, "Themes Help", _HELP_HTML, width=520)
+        show_context_help(self, "settings.themes")
 
     def reject(self) -> None:
         if self._leave_current():

@@ -758,6 +758,7 @@ class ClickableLabel(QtWidgets.QLabel):
         super().mousePressEvent(event)
 
 
+from help_center import show_context_help, bind_context_help
 from ui_helpers import UpperCaseLineEdit, message_tooltip, plain_tooltip
 
 
@@ -4468,6 +4469,8 @@ class MainWindow(QtWidgets.QMainWindow):
 
         self._fix_plain_menu_indent(self.websites_menu)
 
+        create_action(self.menubar, "Help", "help_center", lambda: show_context_help(self))
+        bind_context_help(self, None)
         create_action(self.menubar, "About", "about", self._on_about)
         # close() rather than qApp.quit() so Exit runs the same closeEvent path
         # as the title-bar X: timers stopped, TCP pool disconnected, position

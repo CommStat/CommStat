@@ -1,0 +1,151 @@
+{
+  "schema_version": 1,
+  "app_version": "6.2",
+  "help_revision": "2026-12-17-pilot1",
+  "attribution": "This manual: Copyright © 2026 David Kane (W6MZT). Prepared with assistance from Claude. Licensed under the GNU General Public License v3.0.",
+  "source_sha256": "19e4039684677836872ff00b6370a266c69ef3f4b367d652347ebaaf26e1f8b9",
+  "topics": [
+    {
+      "id": "setup.js8call",
+      "title": "Preparing JS8Call",
+      "keywords": [
+        "TCP API",
+        "port",
+        "radio setup"
+      ],
+      "prerequisites": [],
+      "related": [
+        "setup.js8-connectors"
+      ],
+      "html": "<p>CommStat talks to JS8Call over JS8Call's built-in <b>TCP API</b>. Turn it on once in each copy of JS8Call you want CommStat to use:</p>\n<ol>\n  <li>In JS8Call open <span>File → Settings</span>, then the <span>Reporting</span> tab.</li>\n  <li>In the API section, tick <b>both</b> TCP options: <span>Enable TCP Server API</span> and <span>Accept TCP Requests</span>.</li>\n  <li>Note the <b>TCP Server Port</b>. The usual default is <code>2442</code>.</li>\n  <li>Increase <span>TCP Max Connections</span> by 1 so CommStat can connect alongside anything else you already use.</li>\n  <li>Click <span>OK</span>.</li>\n</ol>\n<div><b>Running more than one radio?</b><br>CommStat can watch up to three copies of JS8Call at the same time (for example one for 40 m, one for 80 m and one for VHF). Each copy must use its own TCP port (such as 2442, 2443, 2444), or run on a different computer. Each IP address and port combination may be used by only one connector.</div>"
+    },
+    {
+      "id": "setup.user",
+      "title": "User Settings",
+      "keywords": [
+        "callsign",
+        "grid"
+      ],
+      "prerequisites": [],
+      "related": [
+        "setup.groups"
+      ],
+      "html": "<p><span>Settings → User Settings</span> holds your own station details. Click <span>Add</span>, fill in the row, and click <span>Save</span>. Only one entry is allowed. Use <span>Edit</span> to change it later. <span>Help</span> explains each field.</p>\n<table>\n  <tr><th>Field</th><th>What to enter</th></tr>\n  <tr><td>Callsign</td><td>Your own callsign.</td></tr>\n  <tr><td>Grid Square</td><td>Your Maidenhead grid locator (for example a 4 or 6 character grid like <code>EM83</code> or <code>EM83cv</code>). Not sure of yours? Use Tools → Grid Finder (full manual).</td></tr>\n  <tr><td>State</td><td>Your state or region abbreviation.</td></tr>\n  <tr><td>Notifications</td><td>Ticked (green) = show a pop-up when a message arrives for your callsign and when the CommStat server confirms a message you sent was delivered. Untick to stop both pop-ups. Messages still arrive and are still listed either way.</td></tr>\n  <tr><td>Default Map</td><td>The map region shown at start-up: United States, European Union, Middle East or SE Asia.</td></tr>\n</table>"
+    },
+    {
+      "id": "setup.groups",
+      "title": "Manage Groups",
+      "keywords": [
+        "group",
+        "net"
+      ],
+      "prerequisites": [
+        "setup.user"
+      ],
+      "related": [
+        "transmit.status-report"
+      ],
+      "html": "<p>JS8Call groups (like <code>@MAGNET</code> or <code>@AMRRON</code>) are how nets address traffic to many stations at once. In <span>Settings → Manage Groups</span>, add every group you want to follow. Type the name <b>without</b> the @ symbol (enter <code>MAGNET</code>, not <code>@MAGNET</code>). The comment is optional.</p>\n<p>Your groups appear in the Group dropdown of every send window and as on/off checkboxes in the Filter menu (full manual).</p>"
+    },
+    {
+      "id": "setup.js8-connectors",
+      "title": "JS8 Connectors",
+      "keywords": [
+        "rig",
+        "connector",
+        "TCP",
+        "port"
+      ],
+      "prerequisites": [
+        "setup.js8call"
+      ],
+      "related": [
+        "setup.js8-connectors.rf-ack",
+        "troubleshooting.connectivity"
+      ],
+      "html": "<p>A <b>connector</b> links CommStat to one copy of JS8Call. Open <span>Settings → JS8 Connectors</span>, click <span>Add</span>, and fill in:</p>\n<table>\n  <tr><th>Column</th><th>Meaning</th></tr>\n  <tr><td>Rig Name</td><td>Any name you like for this radio, for example <i>IC-7300</i> or <i>40m Rig</i>. It appears in the Rig dropdown of every send window and in the status bar.</td></tr>\n  <tr><td>Server</td><td>The address of the computer running JS8Call. Use <code>127.0.0.1</code> when JS8Call is on the same computer.</td></tr>\n  <tr><td>Port</td><td>JS8Call's TCP Server Port (usually <code>2442</code>).</td></tr>\n  <tr><td>State</td><td>Optional state abbreviation for this station.</td></tr>\n  <tr><td>Status</td><td>Live, read-only: Connected, Disconnected or Disabled.</td></tr>\n  <tr><td>Auto</td><td>Ticked = connect automatically when CommStat starts. Untick it to connect only when you click <span>Reconnect</span>.</td></tr>\n  <tr><td>RF Ack</td><td>Ticked = CommStat automatically transmits a short over-the-air acknowledgement when it receives a StatRep on this rig. Untick to stop those automatic transmissions.</td></tr>\n  <tr><td>Comment</td><td>Optional description.</td></tr>\n</table>\n<p>The <span>Reconnect</span> button reconnects the selected connector. You can add up to three connectors.</p>\n\n<h3>RF Ack: automatic radio acknowledgement</h3>\n<p>RF Ack enables an automatic short radio acknowledgement when this connector receives a Status Report. New connectors have RF Ack ticked by default. Untick it before saving if automatic radio acknowledgements are not wanted. Leave it unticked if this station should only receive. Changing Auto controls connection at startup; it does not control RF Ack. Reading Help never changes either setting or transmits an acknowledgement.</p>"
+    },
+    {
+      "id": "setup.js8-connectors.rf-ack",
+      "title": "RF Ack: automatic radio acknowledgement",
+      "keywords": [
+        "RF Ack",
+        "automatic reply",
+        "acknowledgement"
+      ],
+      "prerequisites": [
+        "setup.js8-connectors"
+      ],
+      "related": [
+        "transmit.status-report"
+      ],
+      "html": "<p>RF Ack enables an automatic short radio acknowledgement when this connector receives a Status Report. New connectors have RF Ack ticked by default. Untick it before saving if automatic radio acknowledgements are not wanted. Leave it unticked if this station should only receive. Changing Auto controls connection at startup; it does not control RF Ack. Reading Help never changes either setting or transmits an acknowledgement.</p>"
+    },
+    {
+      "id": "modes.online-offgrid",
+      "title": "Online and Off-Grid Modes",
+      "keywords": [
+        "internet",
+        "offline",
+        "grid down"
+      ],
+      "prerequisites": [],
+      "related": [
+        "setup.js8-connectors"
+      ],
+      "html": "<p>The <b>ONLINE / OFF-GRID</b> button in the header is the master switch for all internet use.</p>\n<ul>\n  <li><b>ONLINE</b>: CommStat exchanges reports and messages with the CommStat server, shows the news ticker, checks for updates, and allows weather radar, earthquake and wildfire overlays and the website links.</li>\n  <li><b>OFF-GRID</b>: CommStat makes no internet connections at all. It works purely as a radio tool through JS8Call. The map keeps working using the offline map tiles stored in the <code>tilesPNG2</code> folder. Internet-only tools (Direct Message, Share YouTube Video, RFI, What's New and so on) show a short notice that they are unavailable.</li>\n</ul>\n<p>If you choose ONLINE but there is no internet connection, CommStat stays effectively off-grid and re-checks every 30 minutes.</p>"
+    },
+    {
+      "id": "transmit.status-report",
+      "title": "Sending a Status Report",
+      "keywords": [
+        "StatRep",
+        "status report",
+        "OTA",
+        "OTI",
+        "over the air",
+        "over the internet"
+      ],
+      "prerequisites": [
+        "setup.user",
+        "setup.groups",
+        "setup.js8-connectors"
+      ],
+      "related": [
+        "modes.online-offgrid",
+        "setup.js8-connectors.rf-ack"
+      ],
+      "html": "<p>The Status Report (StatRep) is CommStat's core feature. Open <span>Transmit → Status Report</span>.</p>\n<h2>Top row: how it is sent</h2>\n<table>\n  <tr><th>Field</th><th>Meaning</th></tr>\n  <tr><td>Rig</td><td>Which JS8 connector (radio) to transmit on.</td></tr>\n  <tr><td>Mode</td><td>JS8 speed. Changing it here also re-tunes the rig. <b>Slow</b> 8 WPM, <b>Normal</b> 16 WPM, <b>Fast</b> 24 WPM, <b>Turbo</b> 40 WPM, <b>Ultra</b> 60 WPM (Ultra needs JS8Call 3.0.1 or newer). Slower modes get through weaker conditions.</td></tr>\n  <tr><td>Freq</td><td>Read live from the rig; change frequency in JS8Call.</td></tr>\n  <tr><td>Delivery</td><td><b>Maximum Reach</b> = radio and internet. <b>Limited Reach</b> = radio only.</td></tr>\n  <tr><td>Scope</td><td>The area the report describes: <b>My QTH</b> (your location), <b>Community</b>, <b>County</b> or <b>Region</b>.</td></tr>\n</table>\n<h2>Who it goes to</h2>\n<p><b>From</b> is filled in automatically with the callsign of the rig you choose, and <b>Grid</b> with your grid square (check it if you are operating away from home). Send the report either to a <b>Group</b> or to one station's <b>Callsign</b>, not both: picking a group clears the callsign box, and typing a callsign clears the group. In the Callsign box, letters are capitalized as you type, and the arrow at its right end opens your <b>Favorites</b> list (see Chapter 15 (full manual)).</p>\n<h2>The twelve condition boxes</h2>\n<p>Set each category to one of:</p>\n<p><span>Green</span> Normal   <span>Yellow</span> Limited   <span>Red</span> Collapsed / none   <span>Unknown</span> Don't know</p>\n<p>The categories are <b>Map Pin</b>, Power, Water, Medical, Comms, Travel, Internet, Fuel, Food, Crime, Civil and Weather. <b>Map Pin</b> sets the color of your pin on everyone's map; it automatically follows the worst color among the other eleven until you set it yourself.</p>\n<ul>\n  <li><span>All Green</span> sets every box to green in one click. An all-green report is sent over the air as a single <code>+</code> character, which saves a lot of transmit time, and is expanded automatically at the other end.</li>\n  <li><span>All Gray</span> sets every box to Unknown.</li>\n</ul>\n<h2>OTA, OTI and helpers</h2>\n<p>OTA (Over the Air) is the short text sent by radio, up to 150 characters. OTI (Over the Internet) is the full text sent to the CommStat server, up to 1500 characters. A line break counts as 2 characters. The fields shown depend on the selected rig and delivery: Maximum Reach shows both fields; Limited Reach shows OTA only; INTERNET ONLY shows OTI only. Hidden fields keep their text.</p>\n<p>What you type in OTA is copied to the start of OTI while OTI is blank, still matches the previously copied OTA text, or starts with that text followed by a new line. Add details on a new line in OTI; changes to OTA keep those details. If you rewrite the start of OTI yourself, automatic copying stops. A change that would push your added text past the OTI limit is not copied. Check both fields before transmitting. A station that copied the OTA report by radio gets its full OTI text when it next checks in with the server.</p>\n<p>Three helper buttons:</p>\n<ul>\n  <li><span>Grid Finder</span> looks up a grid square from a city or state (Chapter 14 (full manual)).</li>\n  <li><span>Brevity</span> builds an 8-character brevity code and puts it into the remarks (Chapter 14 (full manual)).</li>\n  <li><span>Help</span> shows a summary of this window.</li>\n</ul>\n<div><b>Spell check</b><br>When the optional spell checker is installed, misspelled words in the Remarks and message boxes (Status Report, Message, RFI, Alert, Incident, Direct Message and JS8 Direct Message) are underlined in red. Right-click a word for suggestions, or choose <span>Add to Dictionary</span> to stop it being marked. Callsigns, grid squares, times and @GROUP names are never checked. The words you add are saved in <code>spell_words.txt</code> in the CommStat folder. Without the spell checker the boxes work as normal.</div>\n<h2>Save first, then transmit</h2>\n<p><span>Transmit</span> sends the report now. <span>Save Only</span> stores it without sending so you can check it: it appears in the StatRep table; click it to see how it will look, then click <span>Transmit</span> in that window. The form re-opens with your entries so you can make last changes. It then goes out as a new report and the saved copy is deleted. The same “Save Only” workflow exists in the Message and Alert windows.</p>"
+    },
+    {
+      "id": "settings.themes",
+      "title": "Themes Manager",
+      "keywords": [
+        "theme",
+        "colors",
+        "Classic",
+        "contrast"
+      ],
+      "prerequisites": [],
+      "related": [],
+      "html": "<p><span>Settings → Themes Manager</span> chooses CommStat's colors. It comes with 19 built-in themes; <b>CommStat Classic</b> is the original look.</p>\n<ul>\n  <li><b>Choosing a theme:</b> click a theme on the left to see it in the preview, then click <span>Use This Theme</span>. A new theme takes effect when CommStat restarts, and CommStat offers to close so you can start it again. <span>Restore Classic</span> goes back to the original colors.</li>\n  <li><b>Your own theme:</b> built-in themes cannot be changed. Select one and click <span>New</span> to make a copy you can edit, then click any color box in the list below the preview to change that part of the window. CommStat warns you if text would be hard to read on its background.</li>\n  <li><b>Status colors:</b> sets how bright the green, yellow, red and gray status colors are (<b>Bright</b>, <b>Medium</b> or <b>Dark</b>), and the pink, gray and green RFI, RFI reply and Watcher Report rows with them. The darker choices are easier on the eyes in a dark theme. Status always keeps its meaning and is also shown in words.</li>\n  <li><b>Sharing:</b> <span>Export</span> saves a theme to a <code>.commstat-theme</code> file, and <span>Import</span> loads one from another operator.</li>\n</ul>\n<p>When you finish editing a custom theme, click Save Changes. Module colors apply to windows opened over the main program, including reports, settings, alerts and notices. Status colors keep their meanings; the small indicator in the first column of the StatRep and Messages tables always stays bright. Action buttons such as Save, Delete and Close keep the same colors in every theme.</p>\n<p>On Windows, themes with Medium or Dark status colors also give every CommStat window a black title bar with white text.</p>"
+    },
+    {
+      "id": "troubleshooting.connectivity",
+      "title": "Connection troubleshooting",
+      "keywords": [
+        "disconnected",
+        "disabled",
+        "TCP",
+        "firewall"
+      ],
+      "prerequisites": [
+        "setup.js8call"
+      ],
+      "related": [
+        "setup.js8-connectors"
+      ],
+      "html": "<table>\n  <tr><th>Problem</th><th>What to try</th></tr>\n  <tr><td>CommStat won't start: <code>ModuleNotFoundError</code> (for example <i>No module named 'folium'</i>)</td><td>Python packages are missing, usually after a Python upgrade. Run the installer again: <code>python install.py</code> on Windows, <code>./linuxinstall.sh</code> or <code>./macinstall.sh</code> on Linux/Mac.</td></tr>\n  <tr><td><code>python</code> is not recognized (Windows)</td><td>Python was installed without “Add python.exe to PATH”. Re-run the Python installer, tick that box, and restart.</td></tr>\n  <tr><td>numpy error mentioning <code>X86_V2</code>, or install.py stops at numpy</td><td>Install Python 3.13 or 3.14 and run <code>python install.py</code> again.</td></tr>\n  <tr><td>Rig status stays <span>Disconnected</span></td><td>Check JS8Call is running; that both TCP options are ticked under File → Settings → Reporting; that the port matches; that TCP Max Connections leaves room for CommStat; and that a firewall is not blocking the port when JS8Call is on another computer. Then click Reconnect in JS8 Connectors.</td></tr>\n  <tr><td>Rig status shows <span>Disabled</span></td><td>The connector is turned off or set not to auto-connect. Open JS8 Connectors, check its settings and click Reconnect.</td></tr>\n  <tr><td>The Live Feed says “… NOT Found, Go to Settings …”</td><td>That setting has not been filled in yet; follow the hint (Chapter 5).</td></tr>\n  <tr><td>Reports are being received but don't show</td><td>Check the Filter menu: the date range, the group checkboxes, Hide Internet Feed and Hide Green/All Pins. Turn the map FILTER back to Off. Tick Show Other Groups if the traffic is for a group you haven't added.</td></tr>\n  <tr><td>Online features are gray</td><td>CommStat is off-grid or has no internet. Click the header switch to ONLINE; CommStat re-checks the connection every 30 minutes.</td></tr>\n  <tr><td>Dark Map shows an “API key required” watermark</td><td>Run maintenance code GY9875, or switch to the Light Map.</td></tr>\n  <tr><td>A message is missing from the Message table</td><td>Only the newest 200 messages are listed, and RFI Watch Floor check-ins, check-outs and notices are left out. Click <b>Show All</b> next to the message count.</td></tr>\n  <tr><td>RFI Watch Floor is not in the Tools menu</td><td>Run maintenance code RFI911 (Tools → Maintenance). This also works off-grid.</td></tr>\n  <tr><td>Spell check underlines nothing</td><td>The optional spell checker is not installed. Run the installer again (<code>python install.py</code>, or the Linux/Mac script).</td></tr>\n  <tr><td>A watchlist doesn't appear under Map → Watchlist Overlay</td><td>Only watchlists with at least one member are listed. Members with no grid square draw no marker.</td></tr>\n</table>\n<h2>Where your data lives</h2>\n<p>Everything is stored in the CommStat folder: <code>traffic.db3</code> (all reports, messages, contacts, groups, watchlists and connector settings) and <code>config.ini</code> (window and display preferences, and which theme is in use). Words you add to the spell checker are in <code>spell_words.txt</code>. Back up these files to keep your setup. They are kept when CommStat updates itself.</p>"
+    }
+  ]
+}

@@ -1,0 +1,135 @@
+"""Run with QT_QPA_PLATFORM=offscreen python -m unittest discover -s tests."""
+import os
+os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+from PyQt5.QtWidgets import QApplication
+import help_export
+
+APP = QApplication.instance() or QApplication([])
+TOPICS = [dict(id='sample', title='Sample topic', html='<p>Offline instructions</p>')]
+META = dict(app_version='6.2', help_revision='pilot', scope='Current topic', attribution='David Kane — GPL v3')
+
+
+class PDFExportTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp.name).resolve()
+        self.path = self.root/'help.pdf'
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def test_offline_output_is_pdf_and_no_temporary_files(self):
+        import socket, sqlite3
+        with patch.object(socket.socket, 'connect', side_effect=AssertionError('network')), patch.object(sqlite3, 'connect', side_effect=AssertionError('DB')):
+            result = help_export.export_help_pdf(TOPICS, self.path, META)
+        self.assertEqual(result, self.path)
+        self.assertTrue(self.path.read_bytes().startswith(b'%PDF-'))
+        self.assertEqual(list(self.root.iterdir()), [self.path])
+
+    def test_existing_file_requires_confirmation_and_survives_render_failure(self):
+        self.path.write_bytes(b'original')
+        with self.assertRaises(FileExistsError):
+            help_export.export_help_pdf(TOPICS, self.path, META)
+        with patch.object(help_export, '_render_pdf', side_effect=OSError('disk full')):
+            with self.assertRaises(OSError):
+                help_export.export_help_pdf(TOPICS, self.path, META, overwrite=True)
+        self.assertEqual(self.path.read_bytes(), b'original')
+        self.assertEqual(list(self.root.iterdir()), [self.path])
+
+    def test_resource_html_rejected_without_touching_destination(self):
+        for body in ['<img src="https://example.org/x">', '<style>@import url(x);</style>', '<iframe src="file:///etc/passwd">']:
+            with self.assertRaises(ValueError):
+                help_export.export_help_pdf([dict(id='x', title='x', html=body)], self.path, META)
+        self.assertFalse(self.path.exists())
+
+    def test_symlink_and_directory_rejected(self):
+        target = self.root/'original'; target.write_text('keep')
+        self.path.symlink_to(target)
+        with self.assertRaises(ValueError):
+            help_export.export_help_pdf(TOPICS, self.path, META, overwrite=True)
+        self.assertEqual(target.read_text(), 'keep')
+        with self.assertRaises(ValueError):
+            help_export.export_help_pdf(TOPICS, self.root, META, overwrite=True)
+
+    def test_internal_subset_links_become_named_references(self):
+        clean = help_export._clean_html('<p>See <a href="help:other">Related setup</a>.</p>')
+        self.assertEqual(clean, '<p>See Related setup.</p>')
+
+    def test_concurrent_destination_creation_not_overwritten(self):
+        real = help_export._render_pdf
+        def render(*args):
+            real(*args)
+            self.path.write_bytes(b'other process')
+        with patch.object(help_export, '_render_pdf', side_effect=render):
+            with self.assertRaises(FileExistsError):
+                help_export.export_help_pdf(TOPICS, self.path, META)
+        self.assertEqual(self.path.read_bytes(), b'other process')
+        self.assertEqual(list(self.root.iterdir()), [self.path])
+
+    def test_small_crossing_table_moves_as_one_unit(self):
+        from PyQt5.QtGui import QTextDocument
+        from PyQt5.QtCore import QSizeF
+        table = '<table><tr><th>Field</th><th>Meaning</th></tr>' + ''.join('<tr><td>Port</td><td>Connect to the TCP server.</td></tr>' for _ in range(7)) + '</table>'
+        crossing = None
+        for count in range(1, 30):
+            doc = QTextDocument()
+            doc.setDocumentMargin(0)
+            doc.setPageSize(QSizeF(500, 400))
+            doc.setHtml('<p>Setup instructions.</p>' * count + table)
+            rect = doc.documentLayout().frameBoundingRect(help_export._tables(doc.rootFrame())[0])
+            if int(rect.top() / 400) != int((rect.bottom()-1) / 400):
+                crossing = doc
+                break
+        self.assertIsNotNone(crossing)
+        help_export._keep_tables_together(crossing, 500, 400)
+        rect = crossing.documentLayout().frameBoundingRect(help_export._tables(crossing.rootFrame())[0])
+        self.assertEqual(int(rect.top() / 400), int((rect.bottom()-1) / 400))
+
+    def test_heading_moves_with_table_after_table_pagination(self):
+        from PyQt5.QtGui import QTextDocument
+        from PyQt5.QtCore import QSizeF
+        table = '<table><tr><th>Field</th><th>Meaning</th></tr>' + '<tr><td>Port</td><td>TCP server setup</td></tr>' * 7 + '</table>'
+        found = False
+        for count in range(1, 35):
+            doc = QTextDocument()
+            doc.setDocumentMargin(0)
+            doc.setPageSize(QSizeF(500, 400))
+            doc.setHtml('<p>Earlier instructions.</p>' * count + '<h2>How it is sent</h2>' + table)
+            help_export._keep_tables_together(doc, 500, 400)
+            block = doc.begin()
+            while block.isValid() and not block.blockFormat().headingLevel():
+                block = block.next()
+            heading = doc.documentLayout().blockBoundingRect(block)
+            next_rect = doc.documentLayout().blockBoundingRect(block.next())
+            if int(heading.top()/400) < int(next_rect.top()/400):
+                found = True
+                help_export._keep_headings_with_following(doc, 400)
+                heading = doc.documentLayout().blockBoundingRect(block)
+                next_rect = doc.documentLayout().blockBoundingRect(block.next())
+                self.assertEqual(int(heading.top()/400), int(next_rect.top()/400))
+                break
+        self.assertTrue(found, 'Fixture must exercise a separated heading')
+
+    def test_oversized_reference_table_repeats_header(self):
+        from PyQt5.QtGui import QTextDocument
+        from PyQt5.QtCore import QSizeF
+        doc = QTextDocument()
+        doc.setPageSize(QSizeF(500, 400))
+        doc.setHtml('<table><tr><th>Field</th><th>Meaning</th></tr>' + '<tr><td>Port</td><td>TCP server</td></tr>' * 60 + '</table>')
+        help_export._keep_tables_together(doc, 500, 400)
+        self.assertEqual(help_export._tables(doc.rootFrame())[0].format().headerRowCount(), 1)
+        self.assertGreater(doc.pageCount(), 1)
+
+    def test_letter_and_a4_multiple_topics_and_long_content(self):
+        for size in ['Letter', 'A4']:
+            topics = TOPICS + [dict(id='long', title='Long topic', html='<p>Complete instructions.</p>'*150)]
+            help_export.export_help_pdf(topics, self.path, dict(META, scope='All Help topics'), paper_size=size, overwrite=self.path.exists())
+            self.assertGreater(self.path.stat().st_size, 5000)
+
+
+if __name__ == '__main__':
+    unittest.main()
