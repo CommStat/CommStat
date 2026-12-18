@@ -1,0 +1,64 @@
+# Full-app contextual Help — Issue #10
+
+[Issue #10](https://github.com/CommStat/CommStat/issues/10) tracks this work in [PR #12](https://github.com/CommStat/CommStat/pull/12), branch `codex/in-app-help-pilot`. N1MAG accepted the original pilot and authorized full-app expansion and testing. **Do not merge or release.** No website deployment is included.
+
+Original base: `6d6c2139a09ff85f221cc6d81d625d4fecc37609`. Current integration/package baseline: `9b4223b8430878cbe70d82134f35f14f9adc2dc6` (includes the separately reviewed Linux installer fixes). Issue/PR checks record the exact tested head. Earlier 52-test pilot evidence is historical and does not establish validation of expanded coverage.
+
+## Coverage
+
+| Window / area | Shared contextual Help |
+|---|---|
+| Main workspace | Received reports, received messages and Contacts section headings; map/view controls, News, Online/Off-Grid, Custom Filtering; contextual F1 and main Help Contents |
+| Settings | User, Groups, JS8 Connectors/RF Ack, QRZ subscription, Sounds, News Keywords, Themes |
+| Transmit | Status Report, Group Message, Group/Callsign Alert, Group Incident, RFI, Internet Direct Message, JS8 Direct Message, JS8 Email, JS8 SMS, Share Video |
+| Received details / contacts | Status Report details, Message details and QRZ lookup |
+| Watchlists | Manage Watchlists, Members, Bulk Add Results and One-click Watchlists |
+| Tools | Brevity, Grid Finder, Data Manager, Maintenance and Video Manager; online HamQSL image windows |
+| Watch Floor | Main window, Presence, Roster/add-edit watcher, Check In, Activity Report, Coverage History and Compose Watcher Report; Watcher Reports window |
+| Other | News Feed Alert, last-20-headlines window and About |
+
+54 topics cover the guide, including installation, setup, filters/overlays, receiving views, saving, troubleshooting and support. Stable IDs route instructions and relationships. Overview pages contain introductory text and child links, not copies of every child chapter. Images, captions and screenshot-dependent cues are excluded. Exact source headings/paragraph boundaries are validated at build time; no parser dependency is added to the installed app.
+
+Normal transient confirmation/error prompts, OS file/color choosers, worker widgets and passive banners do not receive a second Help system. They retain their existing behavior. Existing detailed Help buttons remain intact, especially Watch Floor's more extensive operating instructions. This expansion does not claim that the guide summary replaces every legacy instruction.
+
+## Behavior and boundaries
+
+The same owner-scoped modeless viewer supplies Contents, alphabetical index, search/excerpts, history, text sizing, dependencies and PDF export. Existing F1 shortcuts/custom handlers retain priority. Section buttons preserve the owner's default context. Main table headings use dedicated layout space and leave column geometry/filter widgets unchanged. The message pane has a layout container, retaining the two-pane splitter order and sizing semantics.
+
+Current topic, All Help topics and optional prerequisites export from the exact local bundle, with Letter/A4, version/revision/date, the GPL v3 license statement. File-only Qt PDF output uses safe atomic saving. Cross-references in PDF are named references; no unsupported internal-destination promises. The illustrated manual remains separate.
+
+Operational logic, radio/message formats, persistence schemas, updater behavior and theme roles are unchanged. QRZ contact memos already autosave on focus loss; adding Help does not disable that behavior. Unsaved-message tests do not claim that autosaving memo fields avoid their existing save actions.
+
+## Validation
+
+The expanded suite includes catalog/search/link/cycle validation, source/build freshness and extraction boundaries, viewer lifecycle/F1/accessibility/theme behavior, PDF scopes/pagination/safe-save failures, exact-ref source ZIP and updater checks, and real-window synthetic integration.
+
+Real-form fixtures cover the original three pilot dialogs plus 15 settings/tool windows, 12 transmit/receive/contact windows and nine workspace/Watch Floor contexts. The original workspace-method fixture remains, and an additional validator now runs the actual MainWindow constructor and unchanged menu/header/splitter/table/control builders in light and dark layouts at normal and minimum sizes. Browser/map/audio/TCP/writer services and startup loads are replaced or suppressed; no operational station engine is started. It checks the real `?`/F1 controls, unsubmitted filters, table rows, toggle/feed/configuration state and splitter sizes. A compact-heading regression prevents the message heading from expanding into table space. Constructor services return synthetic data. During Help, guards reject station/network/settings operations and preserve drafts, selections and field values. QRZ map/browser/lookup workers and Watcher Report print-browser services are substituted; the actual dialogs, fields and Help are real. No live database or radio is used.
+
+Hosted CI runs the isolated suite on Windows/macOS/Linux. Separate native Windows (`windows`), Linux (`xcb`, Xvfb/Openbox) and macOS (`cocoa`) jobs exercise exposed/active windows, modal-owner/modeless Help, contextual clicks/F1, simultaneous owner/Help focus, state preservation and native PDF output from the checkout and full/upgraded disposable installs. The native runner uses timer-separated coroutine steps that return to the normal Qt application dispatcher between native window, focus and input transitions; it does not manually pump events or sleep in a GUI callback. It shows hidden windows only once; later focus requests raise/activate the existing window. It retains strict native active-window, field-focus and editing assertions. A separate timer-driven check exercises the three real pilot forms through their actual modal `exec_()` loops, without synchronous event pumping between steps. Exceptions before or after a yielded step fail the process and invalidate earlier success reports. Invalid steps and early event-loop exit also fail, closing coroutines and releasing fixture guards; cleanup is synchronous so it cannot be interrupted by cancellation.
+
+The earlier macOS activation failure was not a verified application defect: the corrected runner and the independent modal-exec checks pass without changing production window ownership, modality or focus behavior. Original control runs also passed, so no deterministic repeated-show root cause is claimed. Evidence is automated hosted/virtual-display interaction, not human physical desktop signoff. OS Save chooser interaction is not automated; surrounding cancel/overwrite/error behavior and PDF generation are tested. Native Cocoa also exposed white PDF body text inherited from the system dark palette. PDF page drawing now supplies explicit dark-ink/white-paper paint colors; regression tests cover a white application text palette and verify that the PDF writer uses this rendering path. This changes print colors, not the UI palette or guide wording. Both the document and the natural table-measurement clone use the PDF writer's DPI before layout, keeping printed text size independent of screen DPI.
+
+Unpublished full/update source ZIP candidates include all Help assets. The update test applies existing updater functions to the explicit baseline above, preserves synthetic configuration/database sentinels and compares every installed payload hash. Archives normalize Git text bytes and Unix ZIP metadata. These are source ZIPs, not newly designed native installers; other legacy baselines and full operational station startup are outside this evidence. Candidate/evidence artifacts are retained for 14 days; the issue links the final run.
+
+The final acceptance record must include exact-head CI, native/package reports, every unique exported PDF page review, independent findings/fixes and current-main reconciliation. Repeat affected checks if upstream or candidate changes. Local passes must not be presented as hosted CI passes.
+
+## Review and delivery
+
+Standalone preview, without loading station data:
+
+```
+python tools/preview_help.py
+python tools/preview_help.py --topic rfi.watch-floor
+```
+
+Checks (Python/PyQt5, pandas and development-only lxml/pypdfium2):
+
+```
+python tools/build_help_topics.py --check
+QT_QPA_PLATFORM=offscreen python -m unittest discover -s tests -v
+```
+
+PR #12 remains the review package. Application adapters are explicit and thin across the files listed above; global notices/error helpers are not changed. Fetch current main/active PRs before integration; respect required reviews and resolve semantic overlap. No collaborator approval is presumed.
+
+Rollback: revert the scoped Help commits/adapters, leaving existing legacy Help/About/manual paths and installed station data intact. Merge, release/version inclusion and publication require separate owner authorization.

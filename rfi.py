@@ -28,6 +28,7 @@ from constants import (
 from db_utils import db_connect
 from spell_check import attach_spell_check
 from id_utils import generate_time_based_id
+from help_center import with_context_help
 from ui_helpers import (show_error, get_internet_user_settings, make_title_strip,
     make_button, apply_standard_dialog_chrome, connect_single, show_help_dialog,
     make_combobox,
@@ -215,7 +216,7 @@ class RFIDialog(QDialog):
 
         # Title
         self.title_lbl = make_title_strip("Request for Information")
-        body.addWidget(self.title_lbl)
+        body.addWidget(with_context_help(self, self.title_lbl, "transmit.rfi"))
 
         note_lbl = QLabel(_INTERNET_NOTE)
         note_lbl.setAlignment(Qt.AlignCenter)

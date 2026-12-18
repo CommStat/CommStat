@@ -13,6 +13,7 @@ matching headlines; clicking one opens its story in the web browser.
 import re
 from typing import Dict, List, Optional, Set, Tuple
 
+from help_center import with_context_help
 from PyQt5 import QtGui
 from PyQt5.QtCore import Qt
 from PyQt5.QtGui import QPixmap
@@ -104,7 +105,7 @@ class NewsKeywordsDialog(QDialog):
         body = QVBoxLayout(self)
         body.setContentsMargins(15, 15, 15, 15)
         body.setSpacing(10)
-        body.addWidget(make_title_strip(_KEYWORDS_TITLE))
+        body.addWidget(with_context_help(self, make_title_strip(_KEYWORDS_TITLE), "settings.news-keywords"))
 
         self.table = QTableWidget(0, 1)
         self.table.setHorizontalHeaderLabels(["Key Word or Phrase"])
@@ -323,7 +324,7 @@ class NewsAlertDialog(QDialog):
         hint = QLabel("Click a headline to open the story.")
         hint.setStyleSheet(
             f"QLabel {{ font-family:Roboto; font-size:13px; color:{_PANEL_FG}; }}")
-        inner.addWidget(hint)
+        inner.addWidget(with_context_help(self, hint, "news.feed-alerts"))
 
         # List rows are always plain text: headlines come from the internet.
         self.list = QListWidget()

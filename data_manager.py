@@ -11,6 +11,7 @@ older than N days from one of them.
 
 from datetime import datetime, timezone
 
+from help_center import with_context_help
 from PyQt5 import QtGui, QtWidgets
 from PyQt5.QtCore import Qt
 from PyQt5.QtWidgets import (
@@ -79,7 +80,7 @@ class DataManagerDialog(QDialog):
         body.setSpacing(10)
 
         # ── Title ─────────────────────────────────────────────────────────────
-        body.addWidget(make_title_strip("Data Manager"))
+        body.addWidget(with_context_help(self, make_title_strip("Data Manager"), "tools.data-manager"))
 
         # ── Summary table ─────────────────────────────────────────────────────
         self.table = QTableWidget(len(_RECORD_TABLES), len(_TABLE_COLS))

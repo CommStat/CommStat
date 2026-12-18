@@ -9,6 +9,7 @@ opens the video's URL in the OS browser, and a Delete button that removes
 the row.
 """
 
+from help_center import with_context_help
 from PyQt5 import QtGui
 from PyQt5.QtCore import Qt, QUrl
 from PyQt5.QtGui import QDesktopServices
@@ -72,7 +73,7 @@ class VideoManagerDialog(QDialog):
         body.setSpacing(10)
 
         # ── Title ─────────────────────────────────────────────────────────────
-        body.addWidget(make_title_strip("Video Manager"))
+        body.addWidget(with_context_help(self, make_title_strip("Video Manager"), "tools.video-manager"))
 
         # ── Table ─────────────────────────────────────────────────────────────
         self.table = QTableWidget(0, len(_TABLE_COLS))

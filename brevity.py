@@ -11,6 +11,7 @@ import logging
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s: %(message)s")
 
+from help_center import with_context_help
 from PyQt5.QtWidgets import (
     QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
     QLabel, QTextEdit,
@@ -1034,7 +1035,7 @@ class BrevityApp(QMainWindow):
         main.setContentsMargins(15, 15, 15, 16)
         main.setSpacing(10)
 
-        main.addWidget(make_title_strip("Brevity"))
+        main.addWidget(with_context_help(self, make_title_strip("Brevity"), "tools.brevity"))
 
         decode_row = QHBoxLayout()
         decode_row.addStretch()

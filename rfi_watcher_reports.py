@@ -37,6 +37,8 @@ from constants import (
     COLOR_INPUT_TEXT, COLOR_INPUT_BORDER, RFI_WATCHER_REPORT,
 )
 from text_utils import base_callsign
+from help_center import with_context_help, make_context_help_button
+
 from ui_helpers import (
     make_button, make_title_strip, apply_standard_dialog_chrome, show_error,
     show_help_dialog, show_info, open_external_url,
@@ -520,7 +522,7 @@ class WatcherReportsWindow(QDialog):
         body = QVBoxLayout(self)
         body.setContentsMargins(15, 15, 15, 10)
         body.setSpacing(10)
-        body.addWidget(make_title_strip("RFI Watcher Reports", self.prog_bg, self.prog_fg))
+        body.addWidget(with_context_help(self, make_title_strip("RFI Watcher Reports", self.prog_bg, self.prog_fg), "rfi.watcher-reports"))
 
         self.table = QTableWidget(0, len(COLUMNS))
         self.table.setHorizontalHeaderLabels(COLUMNS)

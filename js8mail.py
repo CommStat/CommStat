@@ -23,6 +23,7 @@ from constants import (
     COLOR_BTN_BLUE, COLOR_BTN_RED,
 )
 from transmit_base import RigDialogMixin
+from help_center import with_context_help
 from ui_helpers import make_button, apply_standard_dialog_chrome, connect_single, make_title_strip, show_error, make_combobox, make_input
 
 if TYPE_CHECKING:
@@ -88,7 +89,7 @@ class JS8MailDialog(RigDialogMixin, QDialog):
 
         # Title
         title = make_title_strip("JS8 Email")
-        layout.addWidget(title)
+        layout.addWidget(with_context_help(self, title, "transmit.js8-email"))
         layout.addSpacing(7)
 
         # Rig / Mode / Frequency row

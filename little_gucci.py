@@ -758,7 +758,8 @@ class ClickableLabel(QtWidgets.QLabel):
         super().mousePressEvent(event)
 
 
-from ui_helpers import UpperCaseLineEdit, message_tooltip, plain_tooltip
+from help_center import show_context_help, bind_context_help, make_context_help_button, with_context_help
+from ui_helpers import UpperCaseLineEdit, message_tooltip, plain_tooltip, make_title_strip
 
 
 class _FilterHeader(QtWidgets.QHeaderView):
@@ -3585,6 +3586,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self._setup_map_widget()
         self._setup_message_table()
         self._setup_contacts_widget()
+        self._setup_context_help()
         self._setup_timers()
 
         # Single Ctrl+C shortcut for all tables — dispatches by focused viewport
@@ -3608,6 +3610,34 @@ class MainWindow(QtWidgets.QMainWindow):
         # _load_initial_data) instead of blocking __init__/show() on the
         # connectivity probe, DB queries, and full map render.
         QTimer.singleShot(0, self._load_initial_data)
+
+    def _setup_context_help(self) -> None:
+        """Explicit Help entry points; no data loads or operational callbacks."""
+        bind_context_help(self, "tour.main")
+        # Give each data area its own layout-managed heading. Keep all column
+        # geometry and filter widgets intact; the first column is only 10px.
+        for container, table, topic, label in (
+            (self.statrep_container, self.statrep_table, "receive.status-report", "Received status reports"),
+            (self.message_container, self.message_table, "receive.messages", "Received messages"),
+            (self.contacts_widget, self.contacts_table, "contacts.qrz", "Contacts"),
+        ):
+            table.setProperty("helpTopic", topic)
+            heading = make_title_strip(label, self.config.get_color('title_bar_background'),
+                                       self.config.get_color('title_bar_foreground'))
+            container.layout().insertWidget(0, with_context_help(self, heading, topic))
+        bind_context_help(self, "tour.main")
+        self._section_help_buttons = []
+        self.map_widget.setProperty("helpTopic", "map.overlays")
+        self.feed_text.setProperty("helpTopic", "tour.main")
+        self.custom_filter_bar.setProperty("helpTopic", "map.custom-filter")
+        self.network_toggle_btn.setProperty("helpTopic", "modes.online-offgrid")
+        self.feed_combo.setProperty("helpTopic", "settings.news-keywords")
+        # A map Help button beside its view controls; size matches status buttons.
+        button = make_context_help_button(self, "map.overlays", "Map and overlays")
+        button.setMinimumSize(18, 18)
+        button.setFixedSize(22, 18)
+        self.statusbar.addWidget(button)
+        self._section_help_buttons.append(button)
 
     def _load_initial_data(self) -> None:
         """Run once the window is visible and the event loop has started:
@@ -4468,6 +4498,8 @@ class MainWindow(QtWidgets.QMainWindow):
 
         self._fix_plain_menu_indent(self.websites_menu)
 
+        create_action(self.menubar, "Help", "help_center", lambda: show_context_help(self))
+        bind_context_help(self, None)
         create_action(self.menubar, "About", "about", self._on_about)
         # close() rather than qApp.quit() so Exit runs the same closeEvent path
         # as the title-bar X: timers stopped, TCP pool disconnected, position
@@ -4552,6 +4584,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self.label_newsfeed.setText("News:")
         self.label_newsfeed.setFont(font)
         self.header_layout.addWidget(self.label_newsfeed)
+        self.header_layout.addWidget(make_context_help_button(self, "settings.news-keywords", "News feed"))
 
         # RSS Feed selector dropdown
         self.feed_combo = _ClickOnlyComboBox(self.header_widget)
@@ -4655,6 +4688,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self.network_toggle_btn.setFont(_btn_font)
         self.network_toggle_btn.clicked.connect(self._on_network_toggle_clicked)
         self.header_layout.addWidget(self.network_toggle_btn)
+        self.header_layout.addWidget(make_context_help_button(self, "modes.online-offgrid", "Online and Off-Grid modes"))
         self._netguard_state_changed.connect(self._refresh_network_toggle_ui)
         netguard.add_listener(self._netguard_state_changed.emit)
         self._refresh_network_toggle_ui()
@@ -4912,6 +4946,7 @@ class MainWindow(QtWidgets.QMainWindow):
         # colors (pink Help, gray Close - see ui_helpers.make_button callers).
         self._cf_help_btn = QtWidgets.QPushButton("Help")
         self._cf_close_btn = QtWidgets.QPushButton("Close")
+        row.addWidget(make_context_help_button(self, "map.custom-filter", "Custom Filtering"))
         row.addWidget(self._cf_help_btn)
         row.addWidget(self._cf_close_btn)
 
@@ -7492,7 +7527,12 @@ class MainWindow(QtWidgets.QMainWindow):
         )
         self._reposition_message_filter_btn()
 
-        self.bottom_splitter.addWidget(self.message_table)
+        self.message_container = QtWidgets.QWidget(self.central_widget)
+        message_layout = QtWidgets.QVBoxLayout(self.message_container)
+        message_layout.setContentsMargins(0, 0, 0, 0)
+        message_layout.setSpacing(0)
+        message_layout.addWidget(self.message_table)
+        self.bottom_splitter.addWidget(self.message_container)
         self.bottom_splitter.setSizes([MAP_WIDTH, max(400, self.width() - MAP_WIDTH)])
         self.bottom_splitter.setStretchFactor(0, 0)  # map stays fixed on window resize
         self.bottom_splitter.setStretchFactor(1, 1)  # messages absorb all horizontal resize
@@ -9517,9 +9557,9 @@ window.commstatBouncePin = function(srid) {
 
         Same dialog as QRZ Lookup; only the window/strip title differs so it
         matches the menu item that opened it."""
-        self._open_qrz_dialog("Direct Message")
+        self._open_qrz_dialog("Direct Message", help_topic="transmit.direct-message")
 
-    def _open_qrz_dialog(self, title: str = "QRZ Lookup") -> None:
+    def _open_qrz_dialog(self, title: str = "QRZ Lookup", help_topic: str = "contacts.qrz") -> None:
         QRZLookupDialogCls = self._resolve_dialog_class("qrz_lookup", "QRZLookupDialog")
         dlg = QRZLookupDialogCls(
             module_background=self.config.get_color('module_background'),
@@ -9529,6 +9569,7 @@ window.commstatBouncePin = function(srid) {
             refresh_callback=self._load_message_data,
             parent=self,
             title=title,
+            help_topic=help_topic,
         )
         dlg.exec_()
         dlg.deleteLater()  # parented to the main window; free it once closed
@@ -9941,7 +9982,7 @@ window.commstatBouncePin = function(srid) {
         feed_label.setStyleSheet(
             f"QLabel {{ color:{panel_fg}; font-family:'Kode Mono'; font-size:13px; font-weight:bold; }}"
         )
-        layout.addWidget(feed_label)
+        layout.addWidget(with_context_help(dialog, feed_label, "settings.news-keywords"))
 
         # Headlines list: Kode Mono, alternating row colors, long headlines wrap
         list_widget = QtWidgets.QListWidget()
@@ -12488,9 +12529,9 @@ window.commstatBouncePin = function(srid) {
         layout.setContentsMargins(15, 15, 15, 15)
         layout.setSpacing(10)
 
-        layout.addWidget(make_title_strip(
+        layout.addWidget(with_context_help(dialog, make_title_strip(
             title, self.config.get_color('menu_background'), self.config.get_color('menu_foreground')
-        ))
+        ), "tools.hamqsl"))
 
         # Image label (shows loading text, then image or error)
         image_label = QtWidgets.QLabel(loading_text)

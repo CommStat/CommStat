@@ -27,6 +27,7 @@ from constants import DEFAULT_COLORS, COLOR_BTN_BLUE, COLOR_BTN_CYAN, COMMSRVR_U
 from db_utils import db_connect
 from commsrvr_client import submit_to_commsrvr
 from ssl_utils import create_verified_ssl_context
+from help_center import with_context_help
 from ui_helpers import (
     make_button, make_input, make_title_strip, show_error, label_font,
     get_internet_user_settings, apply_standard_dialog_chrome, connect_single,
@@ -180,7 +181,7 @@ class VideoDialog(QDialog):
         body.setSpacing(10)
 
         # ── Title ─────────────────────────────────────────────────────────────
-        body.addWidget(make_title_strip("Share YouTube Video"))
+        body.addWidget(with_context_help(self, make_title_strip("Share YouTube Video"), "transmit.video"))
 
         # ── Target: Group  or  Callsign ──────────────────────────────────────
         target_grid = QGridLayout()

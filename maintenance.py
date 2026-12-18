@@ -35,6 +35,7 @@ import urllib.parse
 import urllib.request
 import zipfile
 
+from help_center import with_context_help
 from PyQt5.QtCore import Qt, QThread, QTimer, QUrl, pyqtSignal
 from PyQt5.QtWidgets import QDialog, QVBoxLayout, QHBoxLayout, QLabel
 
@@ -217,7 +218,7 @@ class MaintenanceDialog(QDialog):
         layout.setContentsMargins(15, 15, 15, 15)
         layout.setSpacing(12)
 
-        layout.addWidget(make_title_strip("Maintenance"))
+        layout.addWidget(with_context_help(self, make_title_strip("Maintenance"), "tools.maintenance"))
 
         input_row = QHBoxLayout()
         input_row.setSpacing(8)
