@@ -12,12 +12,14 @@ import json
 import os
 from pathlib import Path
 import socket
+import shutil
+import subprocess
+import time
 import sqlite3
 import sys
 import tempfile
 import types
 import traceback
-import threading
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -29,18 +31,21 @@ def prepare_output(output):
     if output == ROOT or ROOT in output.parents:
         raise ValueError('Validation output must be outside the application checkout')
     output.mkdir(parents=True, exist_ok=True)
-    (output/'result.json').unlink(missing_ok=True)
+    for name in ('result.json', 'failure.json', 'diagnostics.json'):
+        (output/name).unlink(missing_ok=True)
     return output
 
 
-def run(output, expected=None):
+async def run(output, expected=None):
     output = prepare_output(output)
     from PyQt5 import QtCore, QtGui, QtTest, QtWidgets
+    from qt_native_runner import QtDelay
     app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     app.setQuitOnLastWindowClosed(False)
     if expected:
         assert app.platformName() == expected, (app.platformName(), expected)
     report = {'platform': app.platformName(), 'application_root': str(ROOT),
+              'event_dispatch': 'Coroutine steps return to the native Qt dispatcher through QtDelay timers',
               'boundary': 'Actual MainWindow constructor and UI/layout builders; inert map/audio/TCP/writer services and suppressed startup loads',
               'limitations': ['Synthetic data; no operational station/radio/map/network validation',
                               'Qt widget events, not human desktop acceptance',
@@ -95,6 +100,76 @@ def run(output, expected=None):
             assert label.geometry().right() < button.geometry().left()
             assert QtGui.QFontMetrics(label.font()).horizontalAdvance(label.text()) <= label.width()
         assert win.grab().save(str(path)), 'Could not save screenshot: ' + str(path)
+
+    def checkpoint():
+        (output/'diagnostics.json').write_text(json.dumps(report, indent=2)+'\n')
+
+    async def wait_for(predicate, description, timeout=5000):
+        deadline = time.monotonic() + timeout / 1000
+        while time.monotonic() < deadline:
+            await QtDelay(20)
+            if predicate():
+                return
+            await QtDelay(20)
+        report['failure'] = description
+        report['focus'] = {'active_window': repr(app.activeWindow()),
+                           'focus_widget': repr(app.focusWidget())}
+        checkpoint()
+        raise AssertionError(description)
+
+    async def activate(win):
+        if not win.isVisible():
+            win.show()
+        if app.platformName() == 'offscreen':
+            win.activateWindow()
+            await QtDelay(20)
+            return
+        win.raise_(); win.activateWindow()
+        await wait_for(lambda: win.windowHandle() and win.windowHandle().isExposed(), 'MainWindow not exposed')
+        if app.platformName() == 'xcb':
+            executable = shutil.which('xdotool')
+            if not executable:
+                raise RuntimeError('Native X11 validation requires xdotool and a window manager')
+            subprocess.run([executable, 'windowactivate', '--sync', str(int(win.winId()))],
+                           check=True, capture_output=True, text=True, timeout=5)
+        await wait_for(win.isActiveWindow, 'MainWindow not natively active')
+
+    async def focus(win, widget):
+        await activate(win)
+        widget.setFocus(QtCore.Qt.OtherFocusReason)
+        await wait_for(widget.hasFocus, 'F1 target did not receive focus: ' + repr(widget))
+        assert app.focusWidget() is widget
+        report.setdefault('focus_checks', []).append({'target': widget.metaObject().className(),
+                'native_active': win.isActiveWindow(), 'target_has_focus': widget.hasFocus()})
+        checkpoint()
+
+    async def settled(win):
+        # Native mapping, DPI/font and splitter layout requests are asynchronous.
+        # Require unchanged real geometry over 250 ms before measuring state.
+        previous = None
+        stable = 0
+        for _ in range(60):
+            await QtDelay(50)
+            current = (win.width(), win.height(), tuple(win.content_splitter.sizes()),
+                       tuple(win.bottom_splitter.sizes()))
+            stable = stable + 1 if current == previous else 0
+            if stable >= 5:
+                return
+            previous = current
+        report['failure'] = 'MainWindow layout did not settle'
+        checkpoint()
+        raise AssertionError(report['failure'])
+
+    def state(win, config):
+        return {'feed_text': win.feed_text.toPlainText(),
+                'network_toggle': win.network_toggle_btn.isChecked(),
+                'selected_feed': win.feed_combo.currentText(),
+                'map_filter': win._map_filter_state,
+                'filter_inputs': {key: edit.text() for key, edit in win._cf_inputs.items()},
+                'directed_config': json.loads(json.dumps(config.directed_config)),
+                'content_splitter': win.content_splitter.sizes(),
+                'bottom_splitter': win.bottom_splitter.sizes(),
+                'table_rows': [table.rowCount() for table in (win.statrep_table, win.message_table, win.contacts_table)]}
 
     original = Path.cwd()
     with tempfile.TemporaryDirectory(prefix='commstat-main-help-') as folder, ExitStack() as stack:
@@ -162,116 +237,141 @@ def run(output, expected=None):
         config_path.write_text('[DIRECTEDCONFIG]\nselected_rss_feed=Disable\n', encoding='utf-8')
         sentinel = hashlib.sha256(config_path.read_bytes()).hexdigest()
         windows = []
-        for mode in ('dark', 'light'):
-            config = gui.ConfigManager(str(config_path))
-            if mode == 'dark':
-                config.colors.update(program_background='#171C22', program_foreground='#F5F5F5',
-                                     title_bar_background='#0D1117', title_bar_foreground='#FFFFFF',
-                                     menu_background='#26313D', menu_foreground='#FFFFFF',
-                                     data_background='#202830', data_foreground='#FFFFFF')
-            if mode == 'light':
-                config.colors.update(program_background='#F5F5F5', program_foreground='#111111',
-                                     title_bar_background='#E3E3E3', title_bar_foreground='#111111',
-                                     menu_background='#EEEEEE', menu_foreground='#111111',
-                                     data_background='#FFFFFF', data_foreground='#111111')
-            db = Database()
-            Service.locked = False
-            win = gui.MainWindow(config, db); windows.append(win)
-            for timer in win.findChildren(QtCore.QTimer): timer.stop()
-            win.show(); app.processEvents()
-            if app.platformName() != 'offscreen':
-                win.raise_(); win.activateWindow(); QtTest.QTest.qWait(100)
-                assert win.windowHandle() and win.windowHandle().isExposed(), 'MainWindow not exposed'
-            report.setdefault('native_exposure', []).append(bool(win.windowHandle().isExposed()))
-            for timer in win.findChildren(QtCore.QTimer): timer.stop()
-            # Freeze synthetic state after construction. Help may not query it.
-            db.locked = True
-            Service.locked = True
-            for name in dir(config):
-                if name.startswith(('set_', 'save')) and callable(getattr(config, name)):
-                    stack.enter_context(patch.object(config, name, side_effect=forbidden))
-            stack.enter_context(patch.object(gui, 'write_config', side_effect=forbidden))
-            stack.enter_context(patch.object(gui, 'db_connect', side_effect=forbidden))
-            # Real UI widgets contain synthetic rows, retaining actual headers.
-            for table in (win.statrep_table, win.message_table, win.contacts_table):
-                table.blockSignals(True); table.setRowCount(2)
-                for col in range(table.columnCount()):
-                    table.setItem(0, col, QtWidgets.QTableWidgetItem('SYNTHETIC' if col else '1'))
-                table.blockSignals(False)
-            win.feed_text.setPlainText('Synthetic traffic — Help must preserve this text.')
-            for width_name, width in [('normal', 1500), ('minimum', win.minimumSizeHint().width())]:
-                win.resize(width, 900); app.processEvents()
-                path = output/f'{mode}-{width_name}-main.png'; capture(win, path)
-                report['layouts'].append({'theme': mode, 'view': 'main', 'size': [win.width(), win.height()], 'screenshot': path.name})
-            # Use the production view containers without invoking data loaders.
-            win.bottom_splitter.hide(); win.contacts_widget.show(); app.processEvents()
-            path = output/f'{mode}-contacts.png'; capture(win, path)
-            contacts_button = next(b for b in win.findChildren(QtWidgets.QToolButton) if b.property('helpTopic') == 'contacts.qrz')
-            QtTest.QTest.mouseClick(contacts_button, QtCore.Qt.LeftButton); app.processEvents()
-            helpwin = next(w for w in app.topLevelWidgets() if isinstance(w, help_center.HelpWindow) and w.isVisible())
-            assert helpwin.current_topic == 'contacts.qrz'
-            helpwin.close(); app.processEvents()
-            win.contacts_table.setFocus(); QtTest.QTest.keyClick(win.contacts_table, QtCore.Qt.Key_F1); app.processEvents()
-            helpwin = next(w for w in app.topLevelWidgets() if isinstance(w, help_center.HelpWindow) and w.isVisible())
-            assert helpwin.current_topic == 'contacts.qrz'
-            helpwin.close(); app.processEvents()
-            report['actions'].extend([{'theme': mode, 'method': '? mouse click', 'topic': 'contacts.qrz'}, {'theme': mode, 'method': 'F1', 'topic': 'contacts.qrz'}])
-            report['layouts'].append({'theme': mode, 'view': 'contacts', 'screenshot': path.name})
-            win.contacts_widget.hide(); win.bottom_splitter.show(); win.custom_filter_bar.show()
-            win._map_filter_state = 'custom'
-            remarks = win._cf_inputs['remarks']
-            remarks.blockSignals(True); remarks.setText('Unsent SYNTHETIC filter'); remarks.blockSignals(False)
-            win.resize(1500, 900); app.processEvents()
-            path = output/f'{mode}-custom-filter.png'; capture(win, path)
-            report['layouts'].append({'theme': mode, 'view': 'custom-filter', 'size': [win.width(), win.height()], 'screenshot': path.name})
-            # Test actual heading rows with allocated full-window geometry.
-            for container, table in [(win.statrep_container, win.statrep_table), (win.message_container, win.message_table)]:
-                wrapper = container.layout().itemAt(0).widget()
-                label = wrapper.findChild(QtWidgets.QLabel)
-                button = wrapper.findChild(QtWidgets.QToolButton)
-                assert wrapper.height() <= max(label.height(), button.height()) + 2
-                assert wrapper.height() >= button.height() >= 30
-                assert label.geometry().right() < button.geometry().left()
-                assert QtGui.QFontMetrics(label.font()).horizontalAdvance(label.text()) <= label.width()
-                assert wrapper.geometry().bottom() < table.geometry().top()
-            before = (win.feed_text.toPlainText(), win.network_toggle_btn.isChecked(), win.feed_combo.currentText(),
-                      win._map_filter_state, tuple(e.text() for e in win._cf_inputs.values()), json.dumps(config.directed_config, sort_keys=True), tuple(win.content_splitter.sizes()), tuple(win.bottom_splitter.sizes()),
-                      tuple(t.rowCount() for t in (win.statrep_table, win.message_table, win.contacts_table)))
-            buttons = win.findChildren(QtWidgets.QToolButton)
-            expected_topics = {'receive.status-report', 'receive.messages', 'contacts.qrz',
-                               'settings.news-keywords', 'modes.online-offgrid', 'map.overlays', 'map.custom-filter'}
-            seen = set()
-            for button in buttons:
-                topic = button.property('helpTopic')
-                if topic not in expected_topics: continue
-                if topic == 'contacts.qrz':
-                    seen.add(topic); continue  # Already clicked while contacts visible.
-                assert button.isVisible(), topic
-                QtTest.QTest.mouseClick(button, QtCore.Qt.LeftButton); app.processEvents()
+        try:
+            for mode in ('dark', 'light'):
+                config = gui.ConfigManager(str(config_path))
+                if mode == 'dark':
+                    config.colors.update(program_background='#171C22', program_foreground='#F5F5F5',
+                                         title_bar_background='#0D1117', title_bar_foreground='#FFFFFF',
+                                         menu_background='#26313D', menu_foreground='#FFFFFF',
+                                         data_background='#202830', data_foreground='#FFFFFF')
+                if mode == 'light':
+                    config.colors.update(program_background='#F5F5F5', program_foreground='#111111',
+                                         title_bar_background='#E3E3E3', title_bar_foreground='#111111',
+                                         menu_background='#EEEEEE', menu_foreground='#111111',
+                                         data_background='#FFFFFF', data_foreground='#111111')
+                db = Database()
+                Service.locked = False
+                win = gui.MainWindow(config, db); windows.append(win)
+                for timer in win.findChildren(QtCore.QTimer): timer.stop()
+                await activate(win)
+                await settled(win)
+                report.setdefault('native_exposure', []).append(bool(win.windowHandle().isExposed()))
+                for timer in win.findChildren(QtCore.QTimer): timer.stop()
+                # Freeze synthetic state after construction. Help may not query it.
+                db.locked = True
+                Service.locked = True
+                for name in dir(config):
+                    if name.startswith(('set_', 'save')) and callable(getattr(config, name)):
+                        stack.enter_context(patch.object(config, name, side_effect=forbidden))
+                stack.enter_context(patch.object(gui, 'write_config', side_effect=forbidden))
+                stack.enter_context(patch.object(gui, 'db_connect', side_effect=forbidden))
+                # Real UI widgets contain synthetic rows, retaining actual headers.
+                for table in (win.statrep_table, win.message_table, win.contacts_table):
+                    table.blockSignals(True); table.setRowCount(2)
+                    for col in range(table.columnCount()):
+                        table.setItem(0, col, QtWidgets.QTableWidgetItem('SYNTHETIC' if col else '1'))
+                    table.blockSignals(False)
+                win.feed_text.setPlainText('Synthetic traffic — Help must preserve this text.')
+                for width_name, width in [('normal', 1500), ('minimum', win.minimumSizeHint().width())]:
+                    win.resize(width, 900); await settled(win)
+                    path = output/f'{mode}-{width_name}-main.png'; capture(win, path)
+                    report['layouts'].append({'theme': mode, 'view': 'main', 'size': [win.width(), win.height()], 'screenshot': path.name})
+                # Use the production view containers without invoking data loaders.
+                win.bottom_splitter.hide(); win.contacts_widget.show(); await settled(win)
+                path = output/f'{mode}-contacts.png'; capture(win, path)
+                contacts_button = next(b for b in win.findChildren(QtWidgets.QToolButton) if b.property('helpTopic') == 'contacts.qrz')
+                QtTest.QTest.mouseClick(contacts_button, QtCore.Qt.LeftButton); await QtDelay(20)
                 helpwin = next(w for w in app.topLevelWidgets() if isinstance(w, help_center.HelpWindow) and w.isVisible())
-                assert helpwin.current_topic == topic, (helpwin.current_topic, topic)
-                helpwin.close(); app.processEvents(); seen.add(topic)
-                report['actions'].append({'theme': mode, 'method': '? mouse click', 'topic': topic})
-            assert expected_topics <= seen, expected_topics-seen
-            for widget, topic in [(win.statrep_table, 'receive.status-report'), (win.message_table, 'receive.messages'),
-                                  (win.feed_combo, 'settings.news-keywords'), (win.network_toggle_btn, 'modes.online-offgrid'),
-                                  (win.custom_filter_bar, 'map.custom-filter'), (win.map_widget, 'map.overlays')]:
-                widget.setFocus(); QtTest.QTest.keyClick(widget, QtCore.Qt.Key_F1); app.processEvents()
+                assert helpwin.current_topic == 'contacts.qrz'
+                helpwin.close(); await QtDelay(20)
+                await focus(win, win.contacts_table); QtTest.QTest.keyClick(win.contacts_table, QtCore.Qt.Key_F1); await QtDelay(20)
                 helpwin = next(w for w in app.topLevelWidgets() if isinstance(w, help_center.HelpWindow) and w.isVisible())
-                assert helpwin.current_topic == topic, (helpwin.current_topic, topic)
-                helpwin.close(); app.processEvents()
-                report['actions'].append({'theme': mode, 'method': 'F1', 'topic': topic})
-            after = (win.feed_text.toPlainText(), win.network_toggle_btn.isChecked(), win.feed_combo.currentText(),
-                     win._map_filter_state, tuple(e.text() for e in win._cf_inputs.values()), json.dumps(config.directed_config, sort_keys=True), tuple(win.content_splitter.sizes()), tuple(win.bottom_splitter.sizes()),
-                     tuple(t.rowCount() for t in (win.statrep_table, win.message_table, win.contacts_table)))
-            assert before == after, 'Help changed main-window state'
-            assert hashlib.sha256(config_path.read_bytes()).hexdigest() == sentinel
-            report.setdefault('state_preserved', []).append({'theme': mode, 'database_locked': db.locked, 'config_sha256': sentinel, 'ui_state_equal': before == after})
-            win.hide()
-        for win in windows: win.close()
-        app.processEvents()
+                assert helpwin.current_topic == 'contacts.qrz'
+                helpwin.close(); await QtDelay(20)
+                report['actions'].extend([{'theme': mode, 'method': '? mouse click', 'topic': 'contacts.qrz'}, {'theme': mode, 'method': 'F1', 'topic': 'contacts.qrz'}])
+                report['layouts'].append({'theme': mode, 'view': 'contacts', 'screenshot': path.name})
+                win.contacts_widget.hide(); win.bottom_splitter.show(); win.custom_filter_bar.show()
+                win._map_filter_state = 'custom'
+                remarks = win._cf_inputs['remarks']
+                remarks.blockSignals(True); remarks.setText('Unsent SYNTHETIC filter'); remarks.blockSignals(False)
+                win.resize(1500, 900); await settled(win)
+                path = output/f'{mode}-custom-filter.png'; capture(win, path)
+                report['layouts'].append({'theme': mode, 'view': 'custom-filter', 'size': [win.width(), win.height()], 'screenshot': path.name})
+                # Test actual heading rows with allocated full-window geometry.
+                for container, table in [(win.statrep_container, win.statrep_table), (win.message_container, win.message_table)]:
+                    wrapper = container.layout().itemAt(0).widget()
+                    label = wrapper.findChild(QtWidgets.QLabel)
+                    button = wrapper.findChild(QtWidgets.QToolButton)
+                    assert wrapper.height() <= max(label.height(), button.height()) + 2
+                    assert wrapper.height() >= button.height() >= 30
+                    assert label.geometry().right() < button.geometry().left()
+                    assert QtGui.QFontMetrics(label.font()).horizontalAdvance(label.text()) <= label.width()
+                    assert wrapper.geometry().bottom() < table.geometry().top()
+                await activate(win); await settled(win)
+                before = state(win, config)
+                report.setdefault('state_before', {})[mode] = before
+                checkpoint()
+                buttons = win.findChildren(QtWidgets.QToolButton)
+                expected_topics = {'receive.status-report', 'receive.messages', 'contacts.qrz',
+                                   'settings.news-keywords', 'modes.online-offgrid', 'map.overlays', 'map.custom-filter'}
+                seen = set()
+                for button in buttons:
+                    topic = button.property('helpTopic')
+                    if topic not in expected_topics: continue
+                    if topic == 'contacts.qrz':
+                        seen.add(topic); continue  # Already clicked while contacts visible.
+                    assert button.isVisible(), topic
+                    report['current_action'] = {'theme': mode, 'method': '? mouse click', 'topic': topic}
+                    checkpoint()
+                    await activate(win)
+                    QtTest.QTest.mouseClick(button, QtCore.Qt.LeftButton); await QtDelay(20)
+                    helpwin = next(w for w in app.topLevelWidgets() if isinstance(w, help_center.HelpWindow) and w.isVisible())
+                    assert helpwin.current_topic == topic, (helpwin.current_topic, topic)
+                    helpwin.close(); await QtDelay(20); seen.add(topic)
+                    report['actions'].append({'theme': mode, 'method': '? mouse click', 'topic': topic})
+                assert expected_topics <= seen, expected_topics-seen
+                for widget, topic in [(win.statrep_table, 'receive.status-report'), (win.message_table, 'receive.messages'),
+                                      (win.feed_combo, 'settings.news-keywords'), (win.network_toggle_btn, 'modes.online-offgrid'),
+                                      (win.custom_filter_bar, 'map.custom-filter'), (win.map_widget, 'map.overlays')]:
+                    report['current_action'] = {'theme': mode, 'method': 'F1', 'topic': topic}
+                    checkpoint()
+                    await focus(win, widget); QtTest.QTest.keyClick(widget, QtCore.Qt.Key_F1); await QtDelay(20)
+                    helpwin = next(w for w in app.topLevelWidgets() if isinstance(w, help_center.HelpWindow) and w.isVisible())
+                    assert helpwin.current_topic == topic, (helpwin.current_topic, topic)
+                    helpwin.close(); await QtDelay(20)
+                    report['actions'].append({'theme': mode, 'method': 'F1', 'topic': topic})
+                await activate(win); await settled(win)
+                after = state(win, config)
+                differences = {key: {'before': before[key], 'after': after[key]}
+                               for key in before if before[key] != after[key]}
+                report.setdefault('state_after', {})[mode] = after
+                report.setdefault('state_differences', {})[mode] = differences
+                checkpoint()
+                assert not differences, 'Help changed main-window state: ' + json.dumps(differences, sort_keys=True)
+                assert hashlib.sha256(config_path.read_bytes()).hexdigest() == sentinel
+                report.setdefault('state_preserved', []).append({'theme': mode, 'database_locked': db.locked, 'config_sha256': sentinel, 'ui_state_equal': before == after})
+                win.hide()
+        finally:
+            # Close only owned windows before ExitStack restores service and
+            # persistence methods, including assertion/coroutine failures.
+            for helpwin in list(app.topLevelWidgets()):
+                if isinstance(helpwin, help_center.HelpWindow) and any(
+                        helpwin.parent() is owner for owner in windows):
+                    for timer in helpwin.findChildren(QtCore.QTimer):
+                        timer.stop()
+                    helpwin.close()
+                    helpwin.deleteLater()
+            for win in reversed(windows):
+                for timer in win.findChildren(QtCore.QTimer):
+                    timer.stop()
+                win.close()
+                win.deleteLater()
+            # Safe on coroutine.close(): process deferred object destruction
+            # while the guards are installed, without yielding or pumping input.
+            QtCore.QCoreApplication.sendPostedEvents(None, QtCore.QEvent.DeferredDelete)
     assert not report.get('forbidden_operation_attempts'), 'A guarded operation was attempted'
-    report['source_sha256'] = {str(p.relative_to(ROOT)): hashlib.sha256(p.read_bytes()).hexdigest() for p in [ROOT/'little_gucci.py', ROOT/'help_center.py', ROOT/'docs/help/topics.json', Path(__file__).resolve()]}
+    report['source_sha256'] = {str(p.relative_to(ROOT)): hashlib.sha256(p.read_bytes()).hexdigest() for p in [ROOT/'little_gucci.py', ROOT/'help_center.py', ROOT/'docs/help/topics.json', ROOT/'tests/qt_native_runner.py', Path(__file__).resolve()]}
     report['passed'] = True
     (output/'result.json').write_text(json.dumps(report, indent=2)+'\n')
     return report
@@ -286,27 +386,12 @@ def main():
         args.output = prepare_output(args.output)
     except ValueError as error:
         parser.error(str(error))
-    watchdog = threading.Timer(60, lambda: os._exit(124))
-    watchdog.daemon = True
-    watchdog.start()
-    from PyQt5 import QtCore, QtWidgets
-    app = QtWidgets.QApplication([])
-    app.setQuitOnLastWindowClosed(False)
-    outcome = []
-    def execute():
-        try:
-            run(args.output.resolve(), args.expected_platform)
-            outcome.append(0)
-        except BaseException:
-            traceback.print_exc()
-            outcome.append(1)
-        app.exit(outcome[-1])
-    # Cocoa needs an ordinary running Qt application event loop. Do not drive
-    # native window creation through an external processEvents/pump loop.
-    QtCore.QTimer.singleShot(0, execute)
-    app.exec_()
-    watchdog.cancel()
-    raise SystemExit(outcome[-1] if outcome else 1)
+    from qt_native_runner import run_qt_validation
+    def failure(error):
+        (args.output/'failure.json').write_text(json.dumps(
+            {'passed': False, 'traceback': ''.join(traceback.format_exception(error))}, indent=2)+'\n')
+    raise SystemExit(run_qt_validation(lambda: run(args.output.resolve(), args.expected_platform),
+                                      on_failure=failure, timeout_seconds=180))
 
 
 if __name__ == '__main__':

@@ -8,7 +8,6 @@ physical Linux desktop or human acceptance test.
 import argparse
 import faulthandler
 import time
-import traceback
 from contextlib import contextmanager, ExitStack
 import json
 import os
@@ -23,10 +22,13 @@ import tempfile
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(ROOT))
 
+from qt_native_runner import QtDelay, run_qt_validation
 
-def run(output, expected):
+
+async def run(output, expected):
     from PyQt5 import QtCore, QtGui, QtTest, QtWidgets
     app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     app.setQuitOnLastWindowClosed(False)
@@ -37,6 +39,7 @@ def run(output, expected):
     report = {'platform': actual, 'os': platform.platform(), 'python': platform.python_version(),
               'qt': QtCore.QT_VERSION_STR, 'display': os.environ.get('DISPLAY'),
               'method': 'automated native Qt windows, widget mouse/key events and focus checks',
+              'event_dispatch': 'QTimer-separated steps through the normal Qt event loop',
               'activation_method': ('xdotool EWMH windowactivate --sync through the X11 window manager'
                                     if actual == 'xcb' else 'Qt native window raise/activate request'),
               'limitations': ['Synthetic station dependencies; no real station or radio',
@@ -91,11 +94,9 @@ def run(output, expected):
         class Config:
             def get_theme_uuid(self): return theme.CLASSIC_UUID
             def __getattr__(self, name): return forbidden
-        def events():
-            app.processEvents()
-            time.sleep(.05)
-            app.processEvents()
-        def activate(widget):
+        async def events():
+            await QtDelay(50)
+        async def activate(widget):
             # Show hidden windows once. Subsequent focus requests only raise
             # and activate them, preserving their existing modal lifecycle.
             if not widget.isVisible():
@@ -106,8 +107,7 @@ def run(output, expected):
             # before asking the window manager to select it.
             exposed_deadline = time.monotonic() + 5
             while not widget.windowHandle().isExposed() and time.monotonic() < exposed_deadline:
-                app.processEvents()
-                time.sleep(.02)
+                await QtDelay(20)
             assert widget.windowHandle().isExposed(), 'Window not exposed'
             if actual == 'xcb':
                 # Model the user explicitly choosing a window. Openbox may
@@ -119,22 +119,21 @@ def run(output, expected):
                 executable = shutil.which('xdotool')
                 if not executable:
                     raise RuntimeError('Native X11 validation requires xdotool and a window manager')
-                app.processEvents()
+                await QtDelay(20)
                 subprocess.run([executable, 'windowactivate', '--sync', str(int(widget.winId()))],
                                check=True, capture_output=True, text=True, timeout=5)
             deadline = time.monotonic() + 5
             while time.monotonic() < deadline:
-                app.processEvents()
+                await QtDelay(20)
                 if widget.windowHandle().isExposed() and widget.isActiveWindow():
                     break
-                time.sleep(.02)
             assert widget.windowHandle().isExposed(), 'Window not exposed'
             assert widget.isActiveWindow(), 'Window not active'
-            events()
+            await events()
         host = QtWidgets.QWidget()
         host.setWindowTitle('Synthetic validation host')
         host.resize(500, 300)
-        activate(host)
+        await activate(host)
         manager = Manager()
         connectors = js8_connectors.JS8ConnectorsDialog(manager, None, parent=host)
         connectors._on_add()
@@ -157,15 +156,15 @@ def run(output, expected):
                 stem = type(owner).__name__
                 print('CHECK', stem, 'start', flush=True)
                 owner.setWindowModality(QtCore.Qt.ApplicationModal)
-                activate(owner)
+                await activate(owner)
                 print('CHECK', stem, 'owner active', flush=True)
                 assert app.activeModalWidget() is owner
                 button = owner.findChild(QtWidgets.QToolButton)
                 QtTest.QTest.mouseClick(button, QtCore.Qt.LeftButton)
-                events()
+                await events()
                 help_window = owner._commstat_help_window
                 assert help_window.current_topic == topic
-                activate(help_window)
+                await activate(help_window)
                 print('CHECK', stem, 'help active', flush=True)
                 assert not help_window.isModal()
                 assert app.activeModalWidget() is owner, 'Help unexpectedly changed modality'
@@ -179,12 +178,12 @@ def run(output, expected):
                 assert help_window.current_topic == topic
                 # The originating application-modal form remains editable while
                 # the non-modal child Help window stays visible.
-                activate(owner)
+                await activate(owner)
                 QtTest.QTest.mouseClick(field, QtCore.Qt.LeftButton)
                 if isinstance(field, QtWidgets.QComboBox):
                     field.hidePopup()
                     field.setFocus(QtCore.Qt.TabFocusReason)
-                events()
+                await events()
                 assert field.hasFocus(), 'Working form cannot receive focus with Help open'
                 if owner is connectors:
                     field.selectAll()
@@ -205,10 +204,10 @@ def run(output, expected):
                 f1_field = owner._iw_rf_ack if owner is connectors else field
                 f1_field.setFocus()
                 QtTest.QTest.keyClick(f1_field, QtCore.Qt.Key_F1)
-                events()
+                await events()
                 expected_topic = 'setup.js8-connectors.rf-ack' if owner is connectors else topic
                 assert help_window.current_topic == expected_topic
-                activate(help_window)
+                await activate(help_window)
                 print('CHECK', stem, 'f1 complete', flush=True)
                 assert owner.grab().save(str(output / (stem + '-form.png')))
                 assert help_window.grab().save(str(output / (stem + '-help.png')))
@@ -217,11 +216,11 @@ def run(output, expected):
                 # cannot remove the new one or steal its focus.
                 print('CHECK', stem, 'closed', flush=True)
                 new = show_context_help(owner, topic)
-                events()
+                await events()
                 QtCore.QCoreApplication.sendPostedEvents(None, QtCore.QEvent.DeferredDelete)
-                events()
+                await events()
                 assert owner._commstat_help_window is new and new.isVisible()
-                activate(new)
+                await activate(new)
                 if owner is report_form:
                     canceled = []
                     def cancel_export_options():
@@ -243,7 +242,7 @@ def run(output, expected):
                         report['exports'].append({'scope': scope, 'paper': size, 'file': target.name,
                                                   'bytes': target.stat().st_size})
                 QtTest.QTest.keyClick(new, QtCore.Qt.Key_Escape)
-                events()
+                await events()
                 assert owner.isVisible()
                 report['forms'].append({'window': stem, 'topic': topic, 'application_modal': True,
                                         'native_exposed_and_active': True, 'help_and_form_focus': True,
@@ -254,7 +253,7 @@ def run(output, expected):
                 owner.hide()
                 owner.deleteLater()
                 QtCore.QCoreApplication.sendPostedEvents(None, QtCore.QEvent.DeferredDelete)
-                events()
+                await events()
         # Full-app entry points share these real-form factories with offscreen
         # regressions. The factories substitute station services only, not Help.
         from test_help_settings_integration import settings_forms
@@ -272,41 +271,41 @@ def run(output, expected):
                             editor.setPlainText('Unsaved synthetic message')
                     before = state(owner)
                     owner.setWindowModality(QtCore.Qt.ApplicationModal)
-                    activate(owner)
+                    await activate(owner)
                     buttons = [button for button in owner.findChildren(QtWidgets.QToolButton)
                                if button.property('helpTopic')]
                     assert buttons, stem
                     for button in buttons:
                         target_topic = button.property('helpTopic')
                         QtTest.QTest.mouseClick(button, QtCore.Qt.LeftButton)
-                        events()
+                        await events()
                         window = owner._commstat_help_window
                         assert window.current_topic == target_topic, (stem, target_topic)
-                        activate(window)
+                        await activate(window)
                         assert not window.isModal()
                         assert app.activeModalWidget() is owner
                         window.search.setFocus()
                         QtTest.QTest.keyClicks(window.search, 'setup')
                         assert window.search.text() == 'setup'
-                        activate(owner)
+                        await activate(owner)
                         button.setFocus()
                         assert button.hasFocus(), stem
                         assert window.isVisible(), stem
                         assert state(owner) == before, stem
                         window.close()
-                        events()
+                        await events()
                         QtCore.QCoreApplication.sendPostedEvents(None, QtCore.QEvent.DeferredDelete)
-                        activate(owner)
+                        await activate(owner)
                         button.setFocus()
                         QtTest.QTest.keyClick(button, QtCore.Qt.Key_F1)
-                        events()
+                        await events()
                         window = owner._commstat_help_window
                         assert window.current_topic == target_topic, (stem, 'F1', target_topic)
                         assert state(owner) == before, stem
                         assert owner.grab().save(str(output / (stem + '-form.png')))
                         assert window.grab().save(str(output / (stem + '-help.png')))
                         window.close()
-                        events()
+                        await events()
                         QtCore.QCoreApplication.sendPostedEvents(None, QtCore.QEvent.DeferredDelete)
                     assert state(owner) == before, stem
                     report['forms'].append({'window': stem, 'topic': topic,
@@ -345,32 +344,11 @@ def main():
     # A failed rerun must never leave an earlier success report looking current.
     for name in ('native-validation.json', 'native-failure.json'):
         (output / name).unlink(missing_ok=True)
-    app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
-    app.setQuitOnLastWindowClosed(False)
-    result = [1]
+    def failure(error):
+        (output / 'native-failure.json').write_text(json.dumps({'result': 'FAIL', 'error': repr(error),
+                                                              'expected_platform': args.expected_platform}), encoding='utf-8')
 
-    def validate():
-        try:
-            run(output, args.expected_platform)
-        except Exception as error:
-            (output / 'native-failure.json').write_text(json.dumps({'result': 'FAIL', 'error': repr(error),
-                                                                  'expected_platform': args.expected_platform}), encoding='utf-8')
-            traceback.print_exc()
-            app.exit(1)
-        else:
-            result[0] = 0
-            app.exit(0)
-
-    # Cocoa needs the ordinary application dispatcher running, as in the app.
-    # Capture exceptions in the timer callback and propagate failure after the
-    # event loop; exceptions escaping a PyQt slot must not become false passes.
-    faulthandler.dump_traceback_later(180, exit=True)
-    QtCore.QTimer.singleShot(0, validate)
-    try:
-        event_result = app.exec_()
-    finally:
-        faulthandler.cancel_dump_traceback_later()
-    raise SystemExit(result[0] or event_result)
+    raise SystemExit(run_qt_validation(lambda: run(output, args.expected_platform), failure))
 
 
 if __name__ == '__main__':

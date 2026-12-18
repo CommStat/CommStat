@@ -143,6 +143,7 @@ def _keep_tables_together(document, width, height):
     """Move ordinary tables intact; repeat header rows in oversized tables."""
     # An unpaginated clone provides true table heights without page-gap space.
     natural = document.clone()
+    natural.documentLayout().setPaintDevice(document.documentLayout().paintDevice())
     natural.setPageSize(QSizeF(width, -1))
     natural.documentLayout().documentSize()
     natural_tables = _tables(natural.rootFrame())
@@ -245,6 +246,9 @@ def _render_pdf(body, filename, paper_size, app_version, revision):
     margin = printer.resolution() * 0.65
     width, height = page.width() - 2 * margin, page.height() - 2 * margin - 35
     document = QTextDocument()
+    # Resolve point sizes against print DPI before HTML creates text layouts.
+    # Cocoa screen DPI can differ from the writer's DPI.
+    document.documentLayout().setPaintDevice(printer)
     document.setDefaultFont(QFont('Sans Serif', 10))
     document.setDefaultStyleSheet('body { color:#202020; background:white; } h1 { font-size:17pt; } h2 { font-size:13pt; } table { border-collapse:collapse; } td, th { padding:5px; } a { color:#202020; } pre { white-space:pre-wrap; }')
     document.setDocumentMargin(0)

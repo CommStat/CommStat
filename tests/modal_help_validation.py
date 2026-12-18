@@ -167,8 +167,12 @@ def run_modal_exec(output, expected_platform, application_root):
                         QtTest.QTest.keyClick(field, QtCore.Qt.Key_Tab)
                     preserved()
                     target = connectors._iw_rf_ack if owner is connectors else field
+                    later(lambda: focus_f1(target))
+                def focus_f1(target):
+                    # Finish the previous Tab/native focus event before asking
+                    # the registered control to receive the F1 key.
                     target.setFocus()
-                    later(lambda: send_f1(target))
+                    wait(target.hasFocus, lambda: send_f1(target), 'F1 target did not receive native focus')
                 def send_f1(target):
                     assert target.hasFocus()
                     QtTest.QTest.keyClick(target, QtCore.Qt.Key_F1)

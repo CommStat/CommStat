@@ -93,6 +93,8 @@ class PDFExportTests(unittest.TestCase):
             document = QTextDocument()
             document.setPageSize(QSizeF(500, 500))
             document.setHtml('<h1>Readable Help body</h1><p>Visible instructions on white paper.</p>')
+            document.documentLayout().documentSize()  # Match the PDF layout pass before painting.
+            self.assertGreater(document.begin().layout().lineCount(), 0)
             image = QImage(500, 500, QImage.Format_ARGB32)
             image.fill(QColor('white'))
             painter = QPainter(image)
@@ -100,9 +102,31 @@ class PDFExportTests(unittest.TestCase):
             painter.end()
             dark_pixels = sum(image.pixelColor(x, y).lightness() < 128
                               for y in range(180) for x in range(500))
-            self.assertGreater(dark_pixels, 100, 'Help text disappeared under the dark application palette')
+            self.assertGreater(dark_pixels, 100, 'Help text disappeared under the dark application palette; lines=' + str(document.begin().layout().lineCount()) + ', foreground=' + document.begin().charFormat().foreground().color().name())
         finally:
             APP.setPalette(original)
+
+    def test_body_and_table_measurements_use_pdf_dpi_before_html_layout(self):
+        from PyQt5.QtGui import QFontMetricsF
+        actual_tables = help_export._tables
+        checked = []
+        def check_measurement(frame):
+            document = frame.document()
+            device = document.documentLayout().paintDevice()
+            self.assertIsNotNone(device)
+            self.assertEqual(device.logicalDpiX(), 96)
+            block = document.begin()
+            while block.isValid() and block.text() != 'Current topic':
+                block = block.next()
+            self.assertTrue(block.isValid())
+            line = block.layout().lineAt(0)
+            self.assertTrue(line.isValid())
+            self.assertAlmostEqual(line.height(), QFontMetricsF(document.defaultFont(), device).height(), delta=2)
+            checked.append(device.logicalDpiX())
+            return actual_tables(frame)
+        with patch.object(help_export, '_tables', side_effect=check_measurement):
+            help_export.export_help_pdf(TOPICS, self.path, META)
+        self.assertGreaterEqual(len(checked), 2, 'Both paginated and natural measurement documents need print DPI')
 
     def test_pdf_writer_uses_the_explicit_print_palette_for_every_page(self):
         with patch.object(help_export, '_draw_document_page', wraps=help_export._draw_document_page) as draw:
