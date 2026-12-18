@@ -8,6 +8,7 @@ physical Linux desktop or human acceptance test.
 import argparse
 import faulthandler
 import time
+import traceback
 from contextlib import contextmanager, ExitStack
 import json
 import os
@@ -95,7 +96,10 @@ def run(output, expected):
             time.sleep(.05)
             app.processEvents()
         def activate(widget):
-            widget.show()
+            # Show hidden windows once. Subsequent focus requests only raise
+            # and activate them, preserving their existing modal lifecycle.
+            if not widget.isVisible():
+                widget.show()
             widget.raise_()
             widget.activateWindow()
             # Mapping is asynchronous on X11. Ensure the native window exists
@@ -315,6 +319,8 @@ def run(output, expected):
         host.deleteLater()
         assert not list(Path(folder).iterdir()), 'Unexpected application files in isolated cwd'
     assert Path.cwd() == original_cwd
+    from modal_help_validation import run_modal_exec
+    report['modal_exec'] = run_modal_exec(output / 'modal-exec', expected, ROOT)
     report['result'] = 'PASS'
     (output / 'native-validation.json').write_text(json.dumps(report, indent=2), encoding='utf-8')
     print(json.dumps(report, indent=2))
@@ -334,14 +340,37 @@ def main():
     sys.path.insert(0, str(ROOT))
     output = args.output.resolve()
     assert not output.is_relative_to(ROOT), 'Keep evidence outside the application installation'
+    from PyQt5 import QtCore, QtWidgets
+    output.mkdir(parents=True, exist_ok=True)
+    # A failed rerun must never leave an earlier success report looking current.
+    for name in ('native-validation.json', 'native-failure.json'):
+        (output / name).unlink(missing_ok=True)
+    app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    app.setQuitOnLastWindowClosed(False)
+    result = [1]
+
+    def validate():
+        try:
+            run(output, args.expected_platform)
+        except Exception as error:
+            (output / 'native-failure.json').write_text(json.dumps({'result': 'FAIL', 'error': repr(error),
+                                                                  'expected_platform': args.expected_platform}), encoding='utf-8')
+            traceback.print_exc()
+            app.exit(1)
+        else:
+            result[0] = 0
+            app.exit(0)
+
+    # Cocoa needs the ordinary application dispatcher running, as in the app.
+    # Capture exceptions in the timer callback and propagate failure after the
+    # event loop; exceptions escaping a PyQt slot must not become false passes.
     faulthandler.dump_traceback_later(180, exit=True)
+    QtCore.QTimer.singleShot(0, validate)
     try:
-        run(output, args.expected_platform)
-    except Exception as error:
-        output.mkdir(parents=True, exist_ok=True)
-        (output / 'native-failure.json').write_text(json.dumps({'result': 'FAIL', 'error': repr(error),
-                                                              'expected_platform': args.expected_platform}), encoding='utf-8')
-        raise
+        event_result = app.exec_()
+    finally:
+        faulthandler.cancel_dump_traceback_later()
+    raise SystemExit(result[0] or event_result)
 
 
 if __name__ == '__main__':

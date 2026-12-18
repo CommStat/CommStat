@@ -1,4 +1,4 @@
-name: Help pilot checks
+name: Help checks
 
 on:
   pull_request:
@@ -45,6 +45,9 @@ jobs:
           python-version: '3.12'
       - name: Install test dependencies
         run: python -m pip install PyQt5==5.15.11 lxml==6.2.1 pandas==2.3.3
+      - name: Install Linux desktop regression dependencies
+        if: runner.os == 'Linux'
+        run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends desktop-file-utils libglib2.0-bin
       - name: Check generated Help content
         run: python tools/build_help_topics.py --check
       - name: Run isolated Help regressions
@@ -60,6 +63,8 @@ jobs:
             platform: windows
           - os: ubuntu-latest
             platform: xcb
+          - os: macos-latest
+            platform: cocoa
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     env:
@@ -89,8 +94,14 @@ jobs:
           $env:HELP_VALIDATION_DIR = Join-Path $env:RUNNER_TEMP 'help-validation'
           python tests/native_help_validation.py --expected-platform windows --output "$env:HELP_VALIDATION_DIR/native"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          python tools/build_help_candidate.py --ref HEAD --base 6d6c2139a09ff85f221cc6d81d625d4fecc37609 --output "$env:HELP_VALIDATION_DIR/packages" --validate --native-validator tests/native_help_validation.py --expected-platform windows
+          python tools/build_help_candidate.py --ref HEAD --base 9b4223b8430878cbe70d82134f35f14f9adc2dc6 --output "$env:HELP_VALIDATION_DIR/packages" --validate --native-validator tests/native_help_validation.py --expected-platform windows
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Validate macOS native GUI and candidate packages
+        if: runner.os == 'macOS'
+        run: |
+          export HELP_VALIDATION_DIR="$RUNNER_TEMP/help-validation"
+          python tests/native_help_validation.py --expected-platform cocoa --output "$HELP_VALIDATION_DIR/native"
+          python tools/build_help_candidate.py --ref HEAD --base 9b4223b8430878cbe70d82134f35f14f9adc2dc6 --output "$HELP_VALIDATION_DIR/packages" --validate --native-validator tests/native_help_validation.py --expected-platform cocoa
       - name: Validate Linux native X11 GUI and candidate packages
         if: runner.os == 'Linux'
         run: |
@@ -104,7 +115,7 @@ jobs:
             done
             test "$HELP_WM_READY" = 1 || { cat "$RUNNER_TEMP/help-openbox.log"; exit 1; }
             python tests/native_help_validation.py --expected-platform xcb --output "$HELP_VALIDATION_DIR/native"
-            python tools/build_help_candidate.py --ref HEAD --base 6d6c2139a09ff85f221cc6d81d625d4fecc37609 --output "$HELP_VALIDATION_DIR/packages" --validate --native-validator tests/native_help_validation.py --expected-platform xcb
+            python tools/build_help_candidate.py --ref HEAD --base 9b4223b8430878cbe70d82134f35f14f9adc2dc6 --output "$HELP_VALIDATION_DIR/packages" --validate --native-validator tests/native_help_validation.py --expected-platform xcb
           '
       - name: Preserve validation evidence and unshipped candidates
         if: always()

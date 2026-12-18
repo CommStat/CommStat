@@ -206,7 +206,7 @@ def validate(output, python=sys.executable, native_validator=None, expected_plat
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--ref', default='HEAD')
-    parser.add_argument('--base', default='6d6c2139a09ff85f221cc6d81d625d4fecc37609')
+    parser.add_argument('--base', default='9b4223b8430878cbe70d82134f35f14f9adc2dc6')
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--validate', action='store_true')
     parser.add_argument('--native-validator', type=Path)
