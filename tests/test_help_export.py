@@ -81,6 +81,35 @@ class PDFExportTests(unittest.TestCase):
         clean = help_export._clean_html('<p>See <a href="help:other">Related setup</a>.</p>')
         self.assertEqual(clean, '<p>See Related setup.</p>')
 
+    def test_print_body_stays_visible_with_a_white_system_text_palette(self):
+        from PyQt5.QtCore import QRectF, QSizeF
+        from PyQt5.QtGui import QPalette, QColor, QImage, QPainter, QTextDocument
+        original = APP.palette()
+        dark = QPalette(original)
+        dark.setColor(QPalette.Text, QColor('white'))
+        dark.setColor(QPalette.WindowText, QColor('white'))
+        APP.setPalette(dark)
+        try:
+            document = QTextDocument()
+            document.setPageSize(QSizeF(500, 500))
+            document.setHtml('<h1>Readable Help body</h1><p>Visible instructions on white paper.</p>')
+            image = QImage(500, 500, QImage.Format_ARGB32)
+            image.fill(QColor('white'))
+            painter = QPainter(image)
+            help_export._draw_document_page(document, painter, QRectF(0, 0, 500, 500))
+            painter.end()
+            dark_pixels = sum(image.pixelColor(x, y).lightness() < 128
+                              for y in range(180) for x in range(500))
+            self.assertGreater(dark_pixels, 100, 'Help text disappeared under the dark application palette')
+        finally:
+            APP.setPalette(original)
+
+    def test_pdf_writer_uses_the_explicit_print_palette_for_every_page(self):
+        with patch.object(help_export, '_draw_document_page', wraps=help_export._draw_document_page) as draw:
+            help_export.export_help_pdf(TOPICS, self.path, META)
+        self.assertGreater(draw.call_count, 0)
+        self.assertTrue(self.path.read_bytes().startswith(b'%PDF-'))
+
     def test_concurrent_destination_creation_not_overwritten(self):
         real = help_export._render_pdf
         def render(*args):

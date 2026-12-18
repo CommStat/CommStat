@@ -130,6 +130,23 @@ class HelpCenterTests(unittest.TestCase):
         QtTest.QTest.keyClicks(field, "xyz")
         self.assertEqual(field.text(), "xyz")
 
+    def test_heading_row_keeps_its_height_when_working_table_is_preferred(self):
+        owner = QtWidgets.QDialog()
+        self.owners.append(owner)
+        layout = QtWidgets.QVBoxLayout(owner)
+        title = QtWidgets.QLabel('Received messages')
+        title.setFixedHeight(36)
+        heading = with_context_help(owner, title, 'receive.messages')
+        table = QtWidgets.QTableWidget(2, 4)
+        table.setSizePolicy(QtWidgets.QSizePolicy.Preferred, QtWidgets.QSizePolicy.Preferred)
+        layout.addWidget(heading)
+        layout.addWidget(table)
+        owner.resize(900, 700)
+        owner.show()
+        events()
+        self.assertEqual(heading.height(), heading.sizeHint().height())
+        self.assertGreater(table.height(), 500)
+
     def test_controller_reuses_per_owner_and_separates_modal_owners(self):
         owner, _ = self.owner()
         first = show_context_help(owner, "setup.js8-connectors")

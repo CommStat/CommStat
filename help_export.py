@@ -7,7 +7,7 @@ import os
 import tempfile
 
 from PyQt5.QtCore import QRectF, QSizeF, Qt, QMarginsF
-from PyQt5.QtGui import QColor, QFont, QPainter, QTextDocument, QTextTable, QTextFormat, QTextCursor, QPdfWriter, QPageSize
+from PyQt5.QtGui import QColor, QFont, QPainter, QTextDocument, QTextTable, QTextFormat, QTextCursor, QPdfWriter, QPageSize, QAbstractTextDocumentLayout, QPalette
 from PyQt5.QtWidgets import QApplication
 
 
@@ -220,6 +220,19 @@ def _keep_headings_with_following(document, height):
             break
 
 
+def _draw_document_page(document, painter, rectangle):
+    """Print with explicit ink/paper colors, independent of the OS theme."""
+    context = QAbstractTextDocumentLayout.PaintContext()
+    palette = QPalette()
+    for role in (QPalette.Text, QPalette.WindowText):
+        palette.setColor(role, QColor('#202020'))
+    for role in (QPalette.Base, QPalette.Window):
+        palette.setColor(role, QColor('#FFFFFF'))
+    context.palette = palette
+    context.clip = rectangle
+    document.documentLayout().draw(painter, context)
+
+
 def _render_pdf(body, filename, paper_size, app_version, revision):
     # File-only QtGui backend: never initialize or enumerate native printers.
     printer = QPdfWriter(str(filename))
@@ -251,7 +264,7 @@ def _render_pdf(body, filename, paper_size, app_version, revision):
             painter.translate(margin, margin)
             painter.setClipRect(QRectF(0, 0, width, height))
             painter.translate(0, -number * height)
-            document.drawContents(painter, QRectF(0, number * height, width, height))
+            _draw_document_page(document, painter, QRectF(0, number * height, width, height))
             painter.restore()
             painter.setPen(QColor('#444444'))
             painter.setFont(QFont('Sans Serif', 8))

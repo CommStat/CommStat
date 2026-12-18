@@ -94,6 +94,9 @@ def with_context_help(owner, title_widget, topic_id):
     """Preserve the caller's title and add one consistent app-owned ? control."""
     bind_context_help(owner, topic_id)
     wrapper = QtWidgets.QWidget(owner)
+    # A title row keeps its natural height even beside a Preferred-size table.
+    # Extra window space belongs to the working area, not above its heading.
+    wrapper.setSizePolicy(QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Fixed)
     row = QtWidgets.QHBoxLayout(wrapper)
     row.setContentsMargins(0, 0, 0, 0)
     row.addWidget(title_widget, 1)

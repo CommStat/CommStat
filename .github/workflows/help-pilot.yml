@@ -28,7 +28,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: [ubuntu-latest, windows-latest, macos-26-intel]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     env:
@@ -63,7 +63,7 @@ jobs:
             platform: windows
           - os: ubuntu-latest
             platform: xcb
-          - os: macos-latest
+          - os: macos-26-intel
             platform: cocoa
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
@@ -94,6 +94,8 @@ jobs:
           $env:HELP_VALIDATION_DIR = Join-Path $env:RUNNER_TEMP 'help-validation'
           python tests/native_help_validation.py --expected-platform windows --output "$env:HELP_VALIDATION_DIR/native"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tests/main_help_layout_validation.py --expected-platform windows --output "$env:HELP_VALIDATION_DIR/main-layout"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python tools/build_help_candidate.py --ref HEAD --base 9b4223b8430878cbe70d82134f35f14f9adc2dc6 --output "$env:HELP_VALIDATION_DIR/packages" --validate --native-validator tests/native_help_validation.py --expected-platform windows
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Validate macOS native GUI and candidate packages
@@ -101,6 +103,7 @@ jobs:
         run: |
           export HELP_VALIDATION_DIR="$RUNNER_TEMP/help-validation"
           python tests/native_help_validation.py --expected-platform cocoa --output "$HELP_VALIDATION_DIR/native"
+          python tests/main_help_layout_validation.py --expected-platform cocoa --output "$HELP_VALIDATION_DIR/main-layout"
           python tools/build_help_candidate.py --ref HEAD --base 9b4223b8430878cbe70d82134f35f14f9adc2dc6 --output "$HELP_VALIDATION_DIR/packages" --validate --native-validator tests/native_help_validation.py --expected-platform cocoa
       - name: Validate Linux native X11 GUI and candidate packages
         if: runner.os == 'Linux'
@@ -115,6 +118,7 @@ jobs:
             done
             test "$HELP_WM_READY" = 1 || { cat "$RUNNER_TEMP/help-openbox.log"; exit 1; }
             python tests/native_help_validation.py --expected-platform xcb --output "$HELP_VALIDATION_DIR/native"
+            python tests/main_help_layout_validation.py --expected-platform xcb --output "$HELP_VALIDATION_DIR/main-layout"
             python tools/build_help_candidate.py --ref HEAD --base 9b4223b8430878cbe70d82134f35f14f9adc2dc6 --output "$HELP_VALIDATION_DIR/packages" --validate --native-validator tests/native_help_validation.py --expected-platform xcb
           '
       - name: Preserve validation evidence and unshipped candidates
