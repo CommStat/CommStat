@@ -135,6 +135,15 @@ def fixture():
             field = next((w for w in owner.findChildren(QtWidgets.QLineEdit) if w.isVisible() and w.isEnabled() and not w.isReadOnly()), None)
             if field is not None:
                 field.setText('TEST')
+            # Grid Finder updates its result table after a 400 ms debounce.
+            # Finish that real query before the Help baseline; a slow font
+            # lookup must not make the pre-existing query look like a Help edit.
+            if type(owner).__name__ == 'GridFinderApp':
+                for _ in range(100):
+                    if not owner.debounce_timer.isActive():
+                        break
+                    QtTest.QTest.qWait(20)
+                assert not owner.debounce_timer.isActive(), 'Grid query did not settle'
             def read_state(widget):
                 if isinstance(widget, QtWidgets.QLineEdit): return widget.text()
                 if isinstance(widget, (QtWidgets.QTextEdit, QtWidgets.QPlainTextEdit)): return widget.toPlainText()
@@ -157,7 +166,9 @@ def fixture():
             window.close()
             app.processEvents()
             QtCore.QCoreApplication.sendPostedEvents(None, QtCore.QEvent.DeferredDelete)
-            assert [(widget, read_state(widget)) for widget, _value in snapshot] == snapshot, type(owner).__name__
+            differences = [(type(widget).__name__, widget.objectName(), value, read_state(widget))
+                           for widget, value in snapshot if read_state(widget) != value]
+            assert not differences, (type(owner).__name__, differences)
             if field is not None:
                 field.setFocus()
             QtTest.QTest.keyClick(field or owner, QtCore.Qt.Key_F1)
