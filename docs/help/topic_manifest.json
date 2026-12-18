@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "app_version": "6.2",
-  "help_revision": "2026-12-17-full1",
-  "attribution": "This manual: Copyright © 2026 David Kane (W6MZT). Prepared with assistance from Claude. Licensed under the GNU General Public License v3.0.",
+  "help_revision": "2026-12-18-full2",
+  "attribution": "This manual is licensed under the GNU General Public License v3.0.",
   "topics": [
     {
       "id": "introduction",
@@ -904,7 +904,6 @@
       "source_anchor": "support",
       "keywords": [
         "Telegram",
-        "copyright",
         "license",
         "manual",
         "PDF"

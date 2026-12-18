@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
   "app_version": "6.2",
-  "help_revision": "2026-12-17-full1",
-  "attribution": "This manual: Copyright © 2026 David Kane (W6MZT). Prepared with assistance from Claude. Licensed under the GNU General Public License v3.0.",
-  "source_sha256": "19e4039684677836872ff00b6370a266c69ef3f4b367d652347ebaaf26e1f8b9",
+  "help_revision": "2026-12-18-full2",
+  "attribution": "This manual is licensed under the GNU General Public License v3.0.",
+  "source_sha256": "53586e2fd0d16296c3493f2b2a48f7c8187d8c1e6bd5334eaae4f10c11e3f45a",
   "topics": [
     {
       "id": "introduction",
@@ -863,7 +863,6 @@
       "title": "About, Support and License",
       "keywords": [
         "Telegram",
-        "copyright",
         "license",
         "manual",
         "PDF"
@@ -873,7 +872,7 @@
         "installation",
         "troubleshooting.connectivity"
       ],
-      "html": "<h2>Getting help</h2>\n<ul>\n  <li><b>Community:</b> the CommStat Telegram group (link under <span>About</span> in the menu bar, and on commstat.app).</li>\n  <li><b>Email:</b> commstat@proton.me for questions, comments and suggestions.</li>\n  <li><b>Website:</b> commstat.app (downloads and news). CommStat is under active development and new features are added regularly.</li>\n  <li>The <span>Help</span> buttons in most windows explain that window in detail.</li>\n</ul>\n<h2>Credits</h2>\n<p>CommStat (current version) is by Manuel G. Ochoa (N0DDK), with the window title crediting N0DDK &amp; N1MAG. It is derived from earlier CommStat projects created by Daniel M. Hurd (W5DMH), the original CommStatOne Python version, and expanded by Rich W. Whittington (KD9DSS), who added the AmRRON StatRep 5.1 form and offline maps, and wrote the RFI Watch Floor and RFI Watcher Reports. Special credit to L. Hutchinson (M0IAX) for the JS8CallAPISupport script that enables message transmission. The original design incorporated concepts and workflows developed with AmRRON, MPURN and PrepperNet; references to these organizations are historical and descriptive only. AI assistance: Claude (Anthropic) and ChatGPT (OpenAI).</p>\n<h2>License</h2>\n<p>Copyright © 2025–2026 Manuel Ochoa. CommStat is free software licensed under the <b>GNU General Public License v3.0</b>. See the <code>LICENSE</code> file in the CommStat folder.</p>\n<p>This manual: Copyright © 2026 David Kane (W6MZT). Prepared with assistance from Claude. Licensed under the GNU General Public License v3.0.</p>"
+      "html": "<h2>Getting help</h2>\n<ul>\n  <li><b>Community:</b> the CommStat Telegram group (link under <span>About</span> in the menu bar, and on commstat.app).</li>\n  <li><b>Email:</b> commstat@proton.me for questions, comments and suggestions.</li>\n  <li><b>Website:</b> commstat.app (downloads and news). CommStat is under active development and new features are added regularly.</li>\n  <li>The <span>Help</span> buttons in most windows explain that window in detail.</li>\n</ul>\n<h2>Credits</h2>\n<p>CommStat (current version) is by Manuel G. Ochoa (N0DDK), with the window title crediting N0DDK &amp; N1MAG. It is derived from earlier CommStat projects created by Daniel M. Hurd (W5DMH), the original CommStatOne Python version, and expanded by Rich W. Whittington (KD9DSS), who added the AmRRON StatRep 5.1 form and offline maps, and wrote the RFI Watch Floor and RFI Watcher Reports. Special credit to L. Hutchinson (M0IAX) for the JS8CallAPISupport script that enables message transmission. The original design incorporated concepts and workflows developed with AmRRON, MPURN and PrepperNet; references to these organizations are historical and descriptive only. AI assistance: ChatGPT (OpenAI).</p>\n<h2>License</h2>\n<p>CommStat is free software licensed under the <b>GNU General Public License v3.0</b>. See the <code>LICENSE</code> file in the CommStat folder.</p>\n<p>This manual is licensed under the GNU General Public License v3.0.</p>"
     }
   ]
 }

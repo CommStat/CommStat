@@ -25,7 +25,7 @@ Normal transient confirmation/error prompts, OS file/color choosers, worker widg
 
 The same owner-scoped modeless viewer supplies Contents, alphabetical index, search/excerpts, history, text sizing, dependencies and PDF export. Existing F1 shortcuts/custom handlers retain priority. Section buttons preserve the owner's default context. Main table headings use dedicated layout space and leave column geometry/filter widgets unchanged. The message pane has a layout container, retaining the two-pane splitter order and sizing semantics.
 
-Current topic, All Help topics and optional prerequisites export from the exact local bundle, with Letter/A4, version/revision/date, retained David Kane copyright, approved Claude attribution and GPL v3. File-only Qt PDF output uses safe atomic saving. Cross-references in PDF are named references; no unsupported internal-destination promises. The illustrated manual remains separate.
+Current topic, All Help topics and optional prerequisites export from the exact local bundle, with Letter/A4, version/revision/date, the GPL v3 license statement. File-only Qt PDF output uses safe atomic saving. Cross-references in PDF are named references; no unsupported internal-destination promises. The illustrated manual remains separate.
 
 Operational logic, radio/message formats, persistence schemas, updater behavior and theme roles are unchanged. QRZ contact memos already autosave on focus loss; adding Help does not disable that behavior. Unsaved-message tests do not claim that autosaving memo fields avoid their existing save actions.
 

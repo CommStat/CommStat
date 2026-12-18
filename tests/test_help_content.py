@@ -30,9 +30,10 @@ class HelpContentTests(unittest.TestCase):
         catalog = HelpCatalog.load(expected_app_version="6.2")
         self.assertTrue({"setup.js8-connectors", "setup.js8-connectors.rf-ack",
                          "transmit.status-report", "settings.themes"}.issubset(catalog.by_id))
-        self.assertIn("David Kane", catalog.attribution)
+        self.assertNotIn("David", catalog.attribution)
         self.assertIn("General Public License v3.0", catalog.attribution)
-        self.assertIn("Prepared with assistance from Claude", catalog.attribution)
+        self.assertNotIn("Claude", catalog.attribution)
+        self.assertNotIn("Copyright", catalog.attribution)
         self.assertNotIn("co-authored", catalog.attribution)
 
     def test_related_links_already_in_body_are_not_repeated(self):

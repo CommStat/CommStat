@@ -10,7 +10,7 @@ import help_export
 
 APP = QApplication.instance() or QApplication([])
 TOPICS = [dict(id='sample', title='Sample topic', html='<p>Offline instructions</p>')]
-META = dict(app_version='6.2', help_revision='pilot', scope='Current topic', attribution='David Kane — GPL v3')
+META = dict(app_version='6.2', help_revision='pilot', scope='Current topic', attribution='Licensed under the GNU General Public License v3.0.')
 
 
 class PDFExportTests(unittest.TestCase):

@@ -27,8 +27,9 @@ class HelpBuildTests(unittest.TestCase):
                 path.write_bytes(source.replace(b"\r\n", b"\n").replace(b"\n", b"\r\n"))
                 windows = self.builder.build()
             self.assertEqual(unix, windows)
-            self.assertIn("David Kane", windows)
-            self.assertIn("©", windows)
+            self.assertNotIn("David Kane", windows)
+            self.assertNotIn("Claude", windows)
+            self.assertIn("General Public License v3.0", windows)
 
     def test_source_and_manifest_reads_do_not_depend_on_platform_encoding(self):
         original = Path.read_text
