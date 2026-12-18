@@ -1,30 +1,9 @@
-# In-app Help pilot content
+# Maintained in-app Help
 
-Refs #10. This is the text-only pilot for JS8 Connectors/RF Ack, Status Report
-and Themes Manager, with RF Ack detail and five supporting setup/mode/troubleshooting topics.
-“All Help topics” exports the nine topics bundled in this pilot, not the full
-illustrated manual. The Help window and exported PDF use these same topic bodies.
+The app bundles 54 text-only topics covering the main workspace, settings, send/receive windows, maps, filters, watchlists, Watch Floor, tools and support. `?` and F1 open the relevant topic; the main Help entry opens Contents. Export to PDF includes the current topic, optional prerequisites, or all bundled topics, using the same local text without screenshots or network access.
 
-`docs/user-manual/manual.html` is the maintained build input. Keep corresponding
-Word instructions synchronized; it remains the editable manual. The manifest
-contains only IDs, source anchors, search terms and navigation metadata, never
-an independently maintained copy of instructions. Keep David Kane's copyright,
-GPL v3 and approved Claude-assistance attribution.
+`docs/user-manual/manual.html` remains the prose source. `topic_manifest.json` contains stable IDs, source selection, search terms and relationships; `topics.json` is generated. Exact heading selectors are build-time checks only; runtime routing uses semantic IDs. Build with `python tools/build_help_topics.py`; verify with `--check`. Development requires lxml; installed Help does not.
 
-Run with a development Python containing `lxml`:
+Existing detailed Help remains available, including Watch Floor guidance beyond the guide summary. Existing About links, illustrated manual, Telegram, attribution and GPL v3 remain. Future documentation changes should update the maintained source formats, regenerate this bundle and rerun content/export/entry-point checks.
 
-```
-python tools/build_help_topics.py
-python tools/build_help_topics.py --check
-```
-
-Commit `topics.json` with the source and manifest. The app loads the prepared
-JSON using the standard library; it needs no HTML parser package at runtime.
-The builder drops figures/captions, styles and unsupported markup. References
-to topics outside pilot coverage remain plain text; use the full manual for
-those areas. Topic identifiers must remain stable when chapter numbering changes.
-
-Package `docs/help/topics.json` together with the pilot Python modules in full
-and incremental archives. Validate the bundle revision and all dependencies in
-an isolated installation before release. Existing About links and the installed
-illustrated PDF are retained. No website publication is part of this pilot.
+See [coverage and validation](pilot-review.md). The filename records the original pilot; its scope now covers the full app. Merge/release are held for owner review.

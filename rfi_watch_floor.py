@@ -66,6 +66,8 @@ from constants import (
     COLOR_BTN_CLOSE, COLOR_INPUT_TEXT, COLOR_INPUT_BORDER, COMMSRVR_URL, INTERNET_RIG,
     WATCH_CHECKIN_TAG, WATCH_CHECKOUT_TAG, WATCH_FLOOR_GROUP, watch_presence,
 )
+from help_center import with_context_help, make_context_help_button
+
 from ui_helpers import (
     make_button, make_input, UpperCaseLineEdit, make_title_strip, make_combobox,
     apply_standard_dialog_chrome, dialog_table_qss, show_error, show_info,
@@ -1345,7 +1347,13 @@ class _ThemedDialog(QDialog):
         self.body = QVBoxLayout(self)
         self.body.setContentsMargins(15, 15, 15, 15)
         self.body.setSpacing(10)
-        self.body.addWidget(make_title_strip(title, colors["prog_bg"], colors["prog_fg"]))
+        # Retain the detailed legacy Help's own navigation; working dialogs
+        # receive the shared viewer without changing their modal operation.
+        title_strip = make_title_strip(title, colors["prog_bg"], colors["prog_fg"])
+        if title == "RFI Watch Floor Help":
+            self.body.addWidget(title_strip)
+        else:
+            self.body.addWidget(with_context_help(self, title_strip, "rfi.watch-floor"))
 
     def label(self, text: str, bold: bool = False, muted: bool = False) -> QLabel:
         return _make_label(text, _MUTED_FG if muted else self.colors["panel_fg"], bold)
@@ -2005,7 +2013,7 @@ class RFIWatchFloorWindow(QDialog):
         left_lay = QVBoxLayout(left)
         left_lay.setContentsMargins(0, 0, 0, 0)
         left_lay.setSpacing(10)
-        left_lay.addWidget(make_title_strip("RFI Watch Floor", self.prog_bg, self.prog_fg))
+        left_lay.addWidget(with_context_help(self, make_title_strip("RFI Watch Floor", self.prog_bg, self.prog_fg), "rfi.watch-floor"))
         left_lay.addLayout(self._build_controls())
         left_lay.addWidget(splitter, 1)
         self.main_splitter.addWidget(left)
@@ -2206,7 +2214,11 @@ class RFIWatchFloorWindow(QDialog):
         lay.setSpacing(6)
 
         # Matching heading over the Presence section
-        lay.addWidget(make_title_strip("Watch Floor Presence", self.prog_bg, self.prog_fg))
+        presence_heading = QHBoxLayout()
+        presence_heading.addWidget(make_title_strip("Watch Floor Presence", self.prog_bg, self.prog_fg), 1)
+        presence_heading.addWidget(make_context_help_button(self, "rfi.watch-floor", "Watch Floor Presence"))
+        lay.addLayout(presence_heading)
+        panel.setProperty("helpTopic", "rfi.watch-floor")
         top = QHBoxLayout()
         top.setSpacing(6)
         self.notice_btn = make_button("Watcher Notice", COLOR_BTN_BLUE, 120)
@@ -2839,7 +2851,7 @@ class RFIWatchFloorWindow(QDialog):
         lay = QVBoxLayout(dlg)
         lay.setContentsMargins(15, 15, 15, 15)
         lay.setSpacing(10)
-        lay.addWidget(make_title_strip("Compose Watcher Report", self.prog_bg, self.prog_fg))
+        lay.addWidget(with_context_help(dlg, make_title_strip("Compose Watcher Report", self.prog_bg, self.prog_fg), "rfi.watcher-reports"))
         lay.addWidget(self._label(
             f"Write the report below. It is sent to {STANDALONE_GROUP} and must keep "
             f"\"{REPORT_TRIGGER}\" in its text. CommStat sends at most {REPORT_LIMIT} "

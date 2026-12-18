@@ -19,6 +19,7 @@ a local-only column that QRZ.com API refreshes never overwrite.
 
 import re
 
+from help_center import with_context_help
 from PyQt5 import QtGui, QtWidgets
 from PyQt5.QtCore import Qt, QThread, pyqtSignal
 from PyQt5.QtWidgets import (
@@ -126,7 +127,7 @@ class _BulkFailedDialog(QDialog):
         body.setSpacing(10)
 
         title_lbl = make_title_strip("Bulk Add Results")
-        body.addWidget(title_lbl)
+        body.addWidget(with_context_help(self, title_lbl, "watchlists.members"))
 
         msg = QLabel(
             f"{len(failed)} callsign{'s' if len(failed) != 1 else ''} could not"
@@ -201,7 +202,7 @@ class WatchlistMembersDialog(QDialog):
 
         # ── Title ─────────────────────────────────────────────────────────────
         title_lbl = make_title_strip(f"{self.watchlist_name} Watchlist Members")
-        body.addWidget(title_lbl)
+        body.addWidget(with_context_help(self, title_lbl, "watchlists.members"))
 
         # ── Add panel (hidden until Add is clicked) ───────────────────────────
         self.add_panel = QWidget()

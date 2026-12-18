@@ -13,6 +13,7 @@ immediately via SoundPlayer.reload(event).
 import os
 from typing import List
 
+from help_center import with_context_help
 from PyQt5 import QtGui
 from PyQt5.QtCore import Qt
 from PyQt5.QtWidgets import (
@@ -84,7 +85,7 @@ class SoundSettingsDialog(QDialog):
         body.setSpacing(10)
 
         title_lbl = make_title_strip("Sound Settings")
-        body.addWidget(title_lbl)
+        body.addWidget(with_context_help(self, title_lbl, "settings.sounds"))
 
         self.table = QTableWidget(len(_ROWS), len(_TABLE_COLS))
         self.table.setHorizontalHeaderLabels(_TABLE_COLS)

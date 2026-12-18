@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Build text-only pilot topics from the maintained guide (development: lxml)."""
+"""Build text-only application topics from the maintained guide (development: lxml)."""
 import argparse
 from copy import deepcopy
 import hashlib
 import json
+import re
 from pathlib import Path
 from lxml import html, etree
 
@@ -14,24 +15,62 @@ OUTPUT = ROOT / 'docs/help/topics.json'
 ALLOWED = {'p', 'div', 'span', 'h1', 'h2', 'h3', 'h4', 'ul', 'ol', 'li', 'table', 'tr', 'th', 'td', 'b', 'strong', 'i', 'em', 'code', 'pre', 'br', 'a'}
 
 
+def plain_text(node):
+    return ' '.join(''.join(node.itertext()).split())
+
+
+def source_heading(tree, entry):
+    if entry.get('source_heading'):
+        found = [node for node in tree.xpath('//h1|//h2|//h3|//h4')
+                 if plain_text(node) == entry['source_heading']]
+    else:
+        found = tree.xpath('//*[@id=$anchor]', anchor=entry['source_anchor'])
+    if len(found) != 1 or found[0].tag not in ('h1', 'h2', 'h3', 'h4'):
+        raise ValueError('Missing or duplicate source heading: ' + entry['source_anchor'])
+    return found[0]
+
+
 def build():
     # Normalize checkout line endings so Windows produces the same content hash.
     source = SOURCE.read_text(encoding='utf-8').encode('utf-8')
     manifest = json.loads(MANIFEST.read_text(encoding='utf-8'))
     tree = html.fromstring(source)
-    ids = {t['source_anchor']: t['id'] for t in manifest['topics']}
+    # Print-layout wrappers must not hide a section boundary from extraction.
+    for node in list(tree.xpath('//div[h1 or h2 or h3 or h4]')):
+        node.drop_tag()
+    ids = {}
+    for entry in manifest['topics']:
+        heading = source_heading(tree, entry)
+        ids.setdefault(entry['source_anchor'], entry['id'])
+        if heading.get('id'):
+            ids.setdefault(heading.get('id'), entry['id'])
     topics = []
     for entry in manifest['topics']:
-        found = tree.xpath('//*[@id=$anchor]', anchor=entry['source_anchor'])
-        if len(found) != 1:
-            raise ValueError('Missing or duplicate source anchor: ' + entry['source_anchor'])
-        heading = found[0]
+        heading = source_heading(tree, entry)
         rank = int(heading.tag[1])
         container = html.Element('div')
+        started = not entry.get('source_start_text')
+        ended = not entry.get('source_end_text')
         for sibling in heading.itersiblings():
+            if entry.get('source_end_text') and entry['source_end_text'] in plain_text(sibling):
+                ended = True
+                break
+            if entry.get('source_intro_only') and sibling.tag in ('h1', 'h2', 'h3', 'h4'):
+                break
             if sibling.tag in ('h1', 'h2', 'h3', 'h4') and int(sibling.tag[1]) <= rank:
                 break
+            if not started:
+                started = entry['source_start_text'] in plain_text(sibling)
+            if not started:
+                continue
+            # Print provenance is not an instruction for the screenshot-free app.
+            if sibling.tag == 'p' and plain_text(sibling).startswith('This manual describes CommStat'):
+                continue
             container.append(deepcopy(sibling))
+        if not started:
+            raise ValueError('Missing source start text: ' + entry['id'])
+        if not ended:
+            raise ValueError('Missing source end text: ' + entry['id'])
         for node in list(container.iterdescendants()):
             if not isinstance(node.tag, str) or node.tag in ('figure', 'img', 'figcaption', 'script', 'style'):
                 parent = node.getparent()
@@ -46,17 +85,33 @@ def build():
             link = node.get('href') if node.tag == 'a' else None
             node.attrib.clear()
             if link:
-                if link.startswith('#') and link[1:] in ids:
-                    node.set('href', 'help:' + ids[link[1:]])
+                target = manifest.get('link_targets', {}).get(plain_text(node))
+                if link.startswith('#') and (target or link[1:] in ids):
+                    node.set('href', 'help:' + (target or ids[link[1:]]))
                 elif link.startswith(('https://', 'http://')):
                     node.set('href', link)
                 else:
-                    # Outside pilot coverage: readable reference, never dead routing.
+                    # Unbundled references remain readable, never dead routing.
                     node.text = ''.join(node.itertext()) + ' (full manual)'
                     for child in list(node):
                         node.remove(child)
                     node.drop_tag()
+        for node in reversed(list(container.iterdescendants('div'))):
+            if not plain_text(node) and not len(node):
+                node.drop_tree()
         content = ''.join(html.tostring(child, encoding='unicode') for child in container).strip()
+        # The application version contains no screenshots; remove print-only cues.
+        content = re.sub(r'\s*See the screenshot in Chapter \d+\.', '', content)
+        content = content.replace('entry in the Tools menu (see below)',
+                                  'entry in the Tools menu (see <a href="help:rfi.watch-floor">RFI Watch Floor</a>)')
+        if entry.get('source_intro_only'):
+            links = html.Element('ul')
+            titles = {item['id']: item['title'] for item in manifest['topics']}
+            for target in entry['related']:
+                li = etree.SubElement(links, 'li')
+                a = etree.SubElement(li, 'a', href='help:' + target)
+                a.text = titles[target]
+            content += html.tostring(links, encoding='unicode')
         if not content:
             raise ValueError('Empty topic: ' + entry['id'])
         topic = {k: entry[k] for k in ('id', 'title', 'keywords', 'prerequisites', 'related')}

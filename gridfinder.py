@@ -13,6 +13,7 @@ Incident dialogs to fill in a grid.
 import sys
 import os
 import pandas as pd
+from help_center import with_context_help
 from PyQt5.QtWidgets import (
     QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
     QLabel, QTableWidget, QTableWidgetItem,
@@ -106,7 +107,7 @@ class GridFinderApp(QMainWindow):
         layout.setContentsMargins(15, 15, 15, 10)
 
         # Title
-        layout.addWidget(make_title_strip("Grid Finder"))
+        layout.addWidget(with_context_help(self, make_title_strip("Grid Finder"), "tools.grid-finder"))
 
         # City field
         self.city_input = make_input(placeholder="City")

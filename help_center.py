@@ -97,17 +97,25 @@ def with_context_help(owner, title_widget, topic_id):
     row = QtWidgets.QHBoxLayout(wrapper)
     row.setContentsMargins(0, 0, 0, 0)
     row.addWidget(title_widget, 1)
-    button = QtWidgets.QToolButton(wrapper)
+    button = make_context_help_button(owner, topic_id, title_widget.text())
+    row.addWidget(button)
+    return wrapper
+
+
+def make_context_help_button(owner, topic_id, label):
+    """An explicit section control; preserve the owner's default F1 context."""
+    if getattr(owner, "_commstat_help_keys", None) is None:
+        bind_context_help(owner)
+    button = QtWidgets.QToolButton(owner)
     button.setText("?")
-    name = "Help with " + title_widget.text()
+    name = "Help with " + label
     button.setToolTip(name + " (F1)")
     button.setAccessibleName(name)
     button.setProperty("helpTopic", topic_id)
     button.setMinimumSize(30, 30)
     button.setStyleSheet("QToolButton { color: #FFFFFF; background: #3050CC; font: bold 16px 'Roboto'; border: 1px solid #243B9B; border-radius: 4px; } QToolButton:focus { border: 3px solid #111111; }")
     button.clicked.connect(lambda: show_context_help(owner, topic_id))
-    row.addWidget(button)
-    return wrapper
+    return button
 
 
 class HelpWindow(QtWidgets.QDialog):
@@ -134,7 +142,7 @@ class HelpWindow(QtWidgets.QDialog):
             self.export_button.setEnabled(False)
             self.search.setEnabled(False)
         else:
-            self.status.setText("CommStat " + self.catalog.app_version + " · Help " + self.catalog.help_revision + " · Pilot topics")
+            self.status.setText("CommStat " + self.catalog.app_version + " · Help " + self.catalog.help_revision + " · Offline Help")
             self._populate()
             self.navigate(None)
 
@@ -274,7 +282,7 @@ class HelpWindow(QtWidgets.QDialog):
         self.browser.document().setDefaultStyleSheet(f"body {{ font-family: Roboto; font-size: {self._text_size}pt; color: {p['input_text']}; }} a {{ color: {p['link']}; }} h1 {{ font-size: 19pt; }} h2 {{ font-size: 15pt; }} h3 {{ font-size: 13pt; }} table {{ border-collapse: collapse; }} td, th {{ border: 1px solid {p['border']}; padding: 5px; }}")
         if self.current_topic is None:
             notice = "<p>The requested topic is unavailable. Choose a topic below.</p>" if unknown else ""
-            body = "<h1>CommStat Help</h1>" + notice + "<p>This pilot covers JS8 Connectors/RF Ack, Status Report and Themes, plus their setup dependencies. Use About for the full illustrated manual.</p><ul>"
+            body = "<h1>CommStat Help</h1>" + notice + "<p>Choose a topic below or search for the window, setting or task you need. Use About for the full illustrated manual.</p><ul>"
             body += "".join('<li><a href="help:' + escape(topic.id) + '">' + escape(topic.title) + "</a></li>" for topic in self.catalog.topics)
             body += "</ul>"
         else:
@@ -337,7 +345,7 @@ class HelpWindow(QtWidgets.QDialog):
             row["html"] = (self._topic_links("Before you begin", topic.prerequisites) if topic.prerequisites else "") + row["html"] + (self._topic_links("Related help", topic.related) if topic.related else "")
             rows.append(row)
         from help_export import export_help_pdf
-        scope = "All pilot Help topics" if all_topics else "Current topic" + (" with prerequisites" if include_prerequisites else "")
+        scope = "All Help topics" if all_topics else "Current topic" + (" with prerequisites" if include_prerequisites else "")
         return export_help_pdf(rows, destination, {"app_version": self.catalog.app_version, "help_revision": self.catalog.help_revision, "attribution": self.catalog.attribution, "scope": scope}, paper_size=paper_size, overwrite=overwrite)
 
     def _choose_export(self):
@@ -345,7 +353,7 @@ class HelpWindow(QtWidgets.QDialog):
         dialog.setWindowTitle("Export Help to PDF")
         layout = QtWidgets.QFormLayout(dialog)
         scope = QtWidgets.QComboBox()
-        scope.addItems(["Current topic", "All Help topics (pilot bundle)"])
+        scope.addItems(["Current topic", "All Help topics"])
         if self.current_topic is None:
             scope.setCurrentIndex(1)
             scope.model().item(0).setEnabled(False)
@@ -368,7 +376,7 @@ class HelpWindow(QtWidgets.QDialog):
         include = prerequisites.isChecked() and not all_topics
         paper_size = paper.currentText()
         dialog.deleteLater()
-        name = "CommStat-Help-" + ("pilot" if all_topics else self.current_topic) + ".pdf"
+        name = "CommStat-Help-" + ("All" if all_topics else self.current_topic) + ".pdf"
         target, _ = QtWidgets.QFileDialog.getSaveFileName(self, "Export Help to PDF", name, "PDF files (*.pdf)", options=QtWidgets.QFileDialog.DontConfirmOverwrite)
         if not target:
             return

@@ -131,12 +131,12 @@ with patch.object(sqlite3,'connect',side_effect=forbidden), patch.object(socket.
  from help_center import HelpWindow
  window=HelpWindow()
  assert window.catalog is not None
- for topic in ['setup.js8-connectors','setup.js8-connectors.rf-ack','transmit.status-report','settings.themes']:
+ for topic in window.catalog.by_id:
   window.navigate(topic)
  window.export_to('candidate-help.pdf',all_topics=True)
  assert 'constants' not in sys.modules
  assert 'PyQt5.QtPrintSupport' not in sys.modules
-print('Packaged Help opened all pilot contexts and exported offline; platform=' + app.platformName())
+print('Packaged Help opened all bundled topics and exported offline; platform=' + app.platformName())
 '''
 
 
@@ -189,10 +189,10 @@ def validate(output, python=sys.executable, native_validator=None, expected_plat
                            '--output', str(output / (kind + '-native')), '--expected-platform', expected_platform]
                 native = subprocess.run(command, cwd=install,
                                         env=dict(os.environ, PYTHONDONTWRITEBYTECODE='1'),
-                                        text=True, capture_output=True, timeout=180)
+                                        text=True, capture_output=True, timeout=300)
                 if native.returncode:
                     raise RuntimeError('Packaged native validation failed: ' + native.stdout + native.stderr)
-                native_result = 'pass: actual packaged pilot dialogs on ' + expected_platform
+                native_result = 'pass: actual packaged Help dialogs on ' + expected_platform
                 for name in ['config.ini', 'traffic.db3']:
                     if (install / name).read_bytes() != b'synthetic station sentinel':
                         raise ValueError('Native validation changed station sentinel')

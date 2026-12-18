@@ -10,6 +10,7 @@ Editing is done inline directly in the table row.
 
 from typing import Optional
 
+from help_center import with_context_help
 from PyQt5 import QtGui, QtWidgets
 from PyQt5.QtCore import Qt
 from PyQt5.QtWidgets import (
@@ -78,7 +79,7 @@ class GroupsDialog(QDialog):
 
         # ── Title ─────────────────────────────────────────────────────────────
         title_lbl = make_title_strip("Groups")
-        body.addWidget(title_lbl)
+        body.addWidget(with_context_help(self, title_lbl, "setup.groups"))
 
         # ── Table ─────────────────────────────────────────────────────────────
         self.table = QTableWidget(0, len(_TABLE_COLS))

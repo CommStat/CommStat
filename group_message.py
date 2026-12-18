@@ -30,6 +30,7 @@ from db_utils import db_connect
 from id_utils import generate_time_based_id
 from split_message import HELP_HTML as SPLIT_HELP_HTML, SplitMessageEditor
 from transmit_base import RigDialogMixin
+from help_center import with_context_help
 from ui_helpers import (show_error, show_info, get_internet_user_settings, make_title_strip,
     make_button, apply_standard_dialog_chrome, connect_single, show_help_dialog,
     make_combobox, make_input,
@@ -178,7 +179,7 @@ class GroupMessageDialog(RigDialogMixin, QDialog):
 
         # Title
         title_lbl = make_title_strip("Group Message")
-        body.addWidget(title_lbl)
+        body.addWidget(with_context_help(self, title_lbl, "transmit.group-message"))
 
         # Settings row: Rig | Mode | Freq | Delivery
         settings_row = QHBoxLayout()

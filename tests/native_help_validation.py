@@ -251,6 +251,67 @@ def run(output, expected):
                 owner.deleteLater()
                 QtCore.QCoreApplication.sendPostedEvents(None, QtCore.QEvent.DeferredDelete)
                 events()
+        # Full-app entry points share these real-form factories with offscreen
+        # regressions. The factories substitute station services only, not Help.
+        from test_help_settings_integration import settings_forms
+        from test_help_transmit_integration import transmit_forms, state
+        from test_help_workspace_integration import workspace_forms
+        for factory in (settings_forms, transmit_forms, workspace_forms):
+            with factory() as extended:
+                for owner, topic in extended:
+                    stem = type(owner).__name__ + "-" + topic
+                    module = sys.modules[type(owner).__module__]
+                    if getattr(module, "__file__", None) and not type(owner).__module__.startswith("PyQt5"):
+                        assert Path(module.__file__).resolve().is_relative_to(ROOT), 'Wrong packaged module: ' + stem
+                    for editor in owner.findChildren(QtWidgets.QPlainTextEdit):
+                        if not editor.isReadOnly():
+                            editor.setPlainText('Unsaved synthetic message')
+                    before = state(owner)
+                    owner.setWindowModality(QtCore.Qt.ApplicationModal)
+                    activate(owner)
+                    buttons = [button for button in owner.findChildren(QtWidgets.QToolButton)
+                               if button.property('helpTopic')]
+                    assert buttons, stem
+                    for button in buttons:
+                        target_topic = button.property('helpTopic')
+                        QtTest.QTest.mouseClick(button, QtCore.Qt.LeftButton)
+                        events()
+                        window = owner._commstat_help_window
+                        assert window.current_topic == target_topic, (stem, target_topic)
+                        activate(window)
+                        assert not window.isModal()
+                        assert app.activeModalWidget() is owner
+                        window.search.setFocus()
+                        QtTest.QTest.keyClicks(window.search, 'setup')
+                        assert window.search.text() == 'setup'
+                        activate(owner)
+                        button.setFocus()
+                        assert button.hasFocus(), stem
+                        assert window.isVisible(), stem
+                        assert state(owner) == before, stem
+                        window.close()
+                        events()
+                        QtCore.QCoreApplication.sendPostedEvents(None, QtCore.QEvent.DeferredDelete)
+                        activate(owner)
+                        button.setFocus()
+                        QtTest.QTest.keyClick(button, QtCore.Qt.Key_F1)
+                        events()
+                        window = owner._commstat_help_window
+                        assert window.current_topic == target_topic, (stem, 'F1', target_topic)
+                        assert state(owner) == before, stem
+                        assert owner.grab().save(str(output / (stem + '-form.png')))
+                        assert window.grab().save(str(output / (stem + '-help.png')))
+                        window.close()
+                        events()
+                        QtCore.QCoreApplication.sendPostedEvents(None, QtCore.QEvent.DeferredDelete)
+                    assert state(owner) == before, stem
+                    report['forms'].append({'window': stem, 'topic': topic,
+                                            'native_exposed_and_active': True, 'application_modal': True,
+                                            'help_and_form_focus': True, 'unsaved_state': 'preserved',
+                                            'contextual_f1': True, 'full_app_factory': factory.__name__,
+                                            'entry_points': len(buttons)})
+                    owner.hide()
+                    print('CHECK', stem, 'full-app pass', flush=True)
         host.deleteLater()
         assert not list(Path(folder).iterdir()), 'Unexpected application files in isolated cwd'
     assert Path.cwd() == original_cwd
@@ -273,7 +334,7 @@ def main():
     sys.path.insert(0, str(ROOT))
     output = args.output.resolve()
     assert not output.is_relative_to(ROOT), 'Keep evidence outside the application installation'
-    faulthandler.dump_traceback_later(45, exit=True)
+    faulthandler.dump_traceback_later(180, exit=True)
     try:
         run(output, args.expected_platform)
     except Exception as error:

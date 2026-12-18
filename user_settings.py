@@ -11,6 +11,7 @@ Editing is done inline directly in the table row.
 
 from typing import Optional
 
+from help_center import with_context_help
 from PyQt5 import QtGui
 from PyQt5.QtCore import Qt
 from PyQt5.QtWidgets import (
@@ -125,7 +126,7 @@ class UserSettingsDialog(QDialog):
 
         # ── Title ─────────────────────────────────────────────────────────────
         title_lbl = make_title_strip("User Settings")
-        body.addWidget(title_lbl)
+        body.addWidget(with_context_help(self, title_lbl, "setup.user"))
 
         # ── Table ─────────────────────────────────────────────────────────────
         self.table = QTableWidget(0, len(_TABLE_COLS))

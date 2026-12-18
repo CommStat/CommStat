@@ -53,7 +53,7 @@ def forbidden(*args, **kwargs):
 with patch.object(sqlite3, 'connect', side_effect=forbidden), patch.object(socket.socket, 'connect', side_effect=forbidden):
     from help_center import HelpWindow
     window = HelpWindow()
-    assert window.catalog is not None and len(window.catalog.topics) == 9
+    assert window.catalog is not None and {'setup.js8-connectors', 'transmit.status-report', 'rfi.watch-floor', 'tools.maintenance', 'contacts.qrz'}.issubset(window.catalog.by_id)
     window.navigate('transmit.status-report')
     window.export_to('offline-help.pdf', all_topics=True)
     assert 'constants' not in __import__('sys').modules

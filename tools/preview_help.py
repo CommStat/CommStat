@@ -21,7 +21,7 @@ def main():
         QFontDatabase.addApplicationFont(str(font_dir / name))
     app.setFont(QFont("Roboto", 10))
     window = HelpWindow()
-    window.setWindowTitle("CommStat Help — isolated pilot preview")
+    window.setWindowTitle("CommStat Help — isolated full-app preview")
     window.navigate(args.topic)
     window.show()
     return app.exec_()

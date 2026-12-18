@@ -21,6 +21,7 @@ import urllib.error
 import xml.etree.ElementTree as ET
 from typing import Optional, Tuple
 
+from help_center import with_context_help
 from PyQt5 import QtGui, QtWidgets
 from PyQt5.QtCore import Qt, QObject, pyqtSignal
 from PyQt5.QtWidgets import (
@@ -204,7 +205,7 @@ class QRZSettingsDialog(QDialog):
 
         # ── Title ─────────────────────────────────────────────────────────────
         title_lbl = make_title_strip("QRZ Subscription Settings")
-        body.addWidget(title_lbl)
+        body.addWidget(with_context_help(self, title_lbl, "settings.qrz"))
 
         # ── Table ─────────────────────────────────────────────────────────────
         self.table = QTableWidget(0, len(_TABLE_COLS))
