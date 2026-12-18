@@ -99,6 +99,16 @@ class FullHelpCoverageTests(unittest.TestCase):
                                     if len(text) >= 60}
                     self.assertFalse(instructions.intersection(overview.blocks))
 
+    def test_source_callout_labels_are_semantic_headings_with_their_text(self):
+        qrz = self.topics['settings.qrz']['html']
+        alert = self.topics['news.feed-alerts']['html']
+        self.assertIn('<h4>Note</h4>', qrz)
+        self.assertIn('The QRZ password is shown in plain text', qrz)
+        self.assertIn('<h4>Feature availability</h4>', alert)
+        self.assertIn('Some earlier copies also show version 6.2', alert)
+        for body in (qrz, alert):
+            self.assertNotRegex(body, r'<b>(?:Note|Feature availability)</b><br>')
+
     def test_news_keyword_and_alert_instructions_have_distinct_boundaries(self):
         keywords = self.topics['settings.news-keywords']['html']
         alerts = self.topics['news.feed-alerts']['html']

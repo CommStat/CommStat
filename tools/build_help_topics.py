@@ -76,6 +76,22 @@ def build():
                 parent = node.getparent()
                 if parent is not None:
                     parent.remove(node)
+        # Preserve source callout labels as semantic headings so both the
+        # viewer and PDF keep "Note"/"Feature availability" with their text.
+        for node in list(container.xpath('.//div[contains(concat(" ", normalize-space(@class), " "), " note ")]')):
+            children = list(node)
+            if len(children) >= 2 and children[0].tag in ('b', 'strong') and children[1].tag == 'br':
+                label, line_break = children[:2]
+                heading = html.Element('h4')
+                heading.text = plain_text(label)
+                body = html.Element('p')
+                body.text = line_break.tail or ''
+                for child in children[2:]:
+                    body.append(child)
+                node.remove(label)
+                node.remove(line_break)
+                node.append(heading)
+                node.append(body)
         for node in list(container.iterdescendants()):
             if not isinstance(node.tag, str):
                 continue
