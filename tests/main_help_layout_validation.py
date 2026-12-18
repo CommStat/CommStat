@@ -124,8 +124,8 @@ async def run(output, expected=None):
             win.activateWindow()
             await QtDelay(20)
             return
-        win.raise_(); win.activateWindow()
         await wait_for(lambda: win.windowHandle() and win.windowHandle().isExposed(), 'MainWindow not exposed')
+        win.raise_(); win.activateWindow()
         if app.platformName() == 'xcb':
             executable = shutil.which('xdotool')
             if not executable:

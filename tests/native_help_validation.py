@@ -101,14 +101,14 @@ async def run(output, expected):
             # and activate them, preserving their existing modal lifecycle.
             if not widget.isVisible():
                 widget.show()
-            widget.raise_()
-            widget.activateWindow()
-            # Mapping is asynchronous on X11. Ensure the native window exists
-            # before asking the window manager to select it.
+            # Mapping is asynchronous. Activate only once the native window is
+            # exposed, so Cocoa/X11 cannot discard a premature focus request.
             exposed_deadline = time.monotonic() + 5
             while not widget.windowHandle().isExposed() and time.monotonic() < exposed_deadline:
                 await QtDelay(20)
             assert widget.windowHandle().isExposed(), 'Window not exposed'
+            widget.raise_()
+            widget.activateWindow()
             if actual == 'xcb':
                 # Model the user explicitly choosing a window. Openbox may
                 # reject an application's later activation request as focus
@@ -128,7 +128,7 @@ async def run(output, expected):
                 if widget.windowHandle().isExposed() and widget.isActiveWindow():
                     break
             assert widget.windowHandle().isExposed(), 'Window not exposed'
-            assert widget.isActiveWindow(), 'Window not active'
+            assert widget.isActiveWindow(), 'Window not active: ' + type(widget).__name__
             await events()
         host = QtWidgets.QWidget()
         host.setWindowTitle('Synthetic validation host')
