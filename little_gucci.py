@@ -759,7 +759,7 @@ class ClickableLabel(QtWidgets.QLabel):
 
 
 from help_center import show_context_help, bind_context_help, make_context_help_button, with_context_help
-from ui_helpers import UpperCaseLineEdit, message_tooltip, plain_tooltip
+from ui_helpers import UpperCaseLineEdit, message_tooltip, plain_tooltip, make_title_strip
 
 
 class _FilterHeader(QtWidgets.QHeaderView):
@@ -3622,7 +3622,9 @@ class MainWindow(QtWidgets.QMainWindow):
             (self.contacts_widget, self.contacts_table, "contacts.qrz", "Contacts"),
         ):
             table.setProperty("helpTopic", topic)
-            container.layout().insertWidget(0, with_context_help(self, QtWidgets.QLabel(label), topic))
+            heading = make_title_strip(label, self.config.get_color('title_bar_background'),
+                                       self.config.get_color('title_bar_foreground'))
+            container.layout().insertWidget(0, with_context_help(self, heading, topic))
         bind_context_help(self, "tour.main")
         self._section_help_buttons = []
         self.map_widget.setProperty("helpTopic", "map.overlays")

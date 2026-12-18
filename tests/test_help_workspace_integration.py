@@ -69,9 +69,11 @@ def workspace_forms():
         tree = ast.parse((Path(floor.__file__).parent / 'little_gucci.py').read_text(encoding='utf-8'))
         main = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == 'MainWindow')
         method = next(n for n in main.body if isinstance(n, ast.FunctionDef) and n.name == '_setup_context_help')
-        scope = dict(bind_context_help=bind_context_help, make_context_help_button=make_context_help_button, with_context_help=with_context_help, QtWidgets=QtWidgets)
+        from ui_helpers import make_title_strip
+        scope = dict(make_title_strip=make_title_strip, bind_context_help=bind_context_help, make_context_help_button=make_context_help_button, with_context_help=with_context_help, QtWidgets=QtWidgets)
         exec(compile(ast.Module(body=[method], type_ignores=[]), 'little_gucci.py', 'exec'), scope)
         shell = QtWidgets.QMainWindow()
+        shell.config = types.SimpleNamespace(get_color=lambda role: {'title_bar_background': '#101010', 'title_bar_foreground': '#FFFFFF'}.get(role, constants.DEFAULT_COLORS.get(role)))
         central = QtWidgets.QWidget(shell)
         shell.setCentralWidget(central)
         layout = QtWidgets.QVBoxLayout(central)
@@ -94,6 +96,12 @@ def workspace_forms():
         for widget in (shell.map_widget, shell.feed_text, shell.custom_filter_bar, shell.network_toggle_btn, shell.feed_combo): layout.addWidget(widget)
         shell.statusbar = shell.statusBar()
         scope['_setup_context_help'](shell)
+        from PyQt5.QtGui import QPalette
+        for container in (shell.statrep_container, shell.message_container, shell.contacts_widget):
+            heading = container.layout().itemAt(0).widget().findChild(QtWidgets.QLabel)
+            heading.ensurePolished()
+            assert heading.palette().color(QPalette.WindowText).name() == '#ffffff'
+            assert heading.palette().color(QPalette.Window).name() == '#101010'
         cases.append((shell, 'tour.main'))
         for name in ('read_rfi_rows', 'read_presence_rows', 'read_notices', 'load_roster', 'read_rfi_signature'):
             guards.enter_context(patch.object(floor, name, side_effect=forbidden))
