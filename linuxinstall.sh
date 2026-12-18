@@ -47,25 +47,42 @@ echo ""
 
 python3 install.py
 
+# Resolve the directory without losing trailing newlines in legal Linux paths.
+SCRIPT_DIR="${0%/*}"
+if [[ "$SCRIPT_DIR" == "$0" ]]; then
+    SCRIPT_DIR=.
+elif [[ -z "$SCRIPT_DIR" ]]; then
+    SCRIPT_DIR=/
+fi
+INSTALL_DIR="$(CDPATH= cd -- "$SCRIPT_DIR" && printf '%s.' "$PWD")"
+INSTALL_DIR="${INSTALL_DIR%.}"
 echo ""
 echo "Installing application icon..."
-sudo cp "$(dirname "$0")/radiation-32.png" /usr/share/pixmaps/radiation-32.png
+sudo cp -- "$INSTALL_DIR/radiation-32.png" /usr/share/pixmaps/radiation-32.png
 
 echo ""
 echo "Creating desktop shortcut..."
-INSTALL_DIR="$(cd "$(dirname "$0")" && pwd)"
 chmod +x "$INSTALL_DIR/linuxlauncher.sh"
 mkdir -p "$HOME/Desktop"
+
+# Keep the path out of Exec (where field codes and shell-like quoting apply).
+# Escape it as a Desktop Entry string instead; preserve whitespace and backslashes.
+DESKTOP_PATH="${INSTALL_DIR//\\/\\\\}"
+DESKTOP_PATH="${DESKTOP_PATH//$'\n'/\\n}"
+DESKTOP_PATH="${DESKTOP_PATH//$'\r'/\\r}"
+DESKTOP_PATH="${DESKTOP_PATH//$'\t'/\\t}"
+DESKTOP_PATH="${DESKTOP_PATH// /\\s}"
+
 cat > "$HOME/Desktop/CommStat.desktop" << EOF
 [Desktop Entry]
 Type=Application
 Name=CommStat
 Comment=Run CommStat
-Exec=$INSTALL_DIR/linuxlauncher.sh
-Icon=radiation-32.png
+Exec=/bin/bash ./linuxlauncher.sh
+Icon=/usr/share/pixmaps/radiation-32.png
 Terminal=false
 StartupNotify=true
-Path=$INSTALL_DIR
+Path=$DESKTOP_PATH
 EOF
 chmod +x "$HOME/Desktop/CommStat.desktop"
 echo "Desktop shortcut created at $HOME/Desktop/CommStat.desktop"
