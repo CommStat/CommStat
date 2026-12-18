@@ -171,8 +171,13 @@ def run_modal_exec(output, expected_platform, application_root):
                 def focus_f1(target):
                     # Finish the previous Tab/native focus event before asking
                     # the registered control to receive the F1 key.
+                    request(owner)
+                    wait(owner.isActiveWindow, lambda: focus_f1_control(target),
+                         type(owner).__name__ + ': origin inactive before F1')
+                def focus_f1_control(target):
                     target.setFocus()
-                    wait(target.hasFocus, lambda: send_f1(target), 'F1 target did not receive native focus')
+                    wait(target.hasFocus, lambda: send_f1(target),
+                         type(owner).__name__ + ': F1 target did not receive native focus')
                 def send_f1(target):
                     assert target.hasFocus()
                     QtTest.QTest.keyClick(target, QtCore.Qt.Key_F1)
