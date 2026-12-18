@@ -1339,7 +1339,7 @@ class _ColumnFilterBar(QWidget):
 class _ThemedDialog(QDialog):
     """Modal dialog with the Watch Floor's colors and title strip."""
 
-    def __init__(self, title: str, colors: dict, parent=None):
+    def __init__(self, title: str, colors: dict, parent=None, help_topic="rfi.watch-floor"):
         super().__init__(parent)
         self.colors = colors
         apply_standard_dialog_chrome(self, title)
@@ -1350,10 +1350,10 @@ class _ThemedDialog(QDialog):
         # Retain the detailed legacy Help's own navigation; working dialogs
         # receive the shared viewer without changing their modal operation.
         title_strip = make_title_strip(title, colors["prog_bg"], colors["prog_fg"])
-        if title == "RFI Watch Floor Help":
+        if help_topic is None:
             self.body.addWidget(title_strip)
         else:
-            self.body.addWidget(with_context_help(self, title_strip, "rfi.watch-floor"))
+            self.body.addWidget(with_context_help(self, title_strip, help_topic))
 
     def label(self, text: str, bold: bool = False, muted: bool = False) -> QLabel:
         return _make_label(text, _MUTED_FG if muted else self.colors["panel_fg"], bold)
@@ -1787,7 +1787,7 @@ class WatchFloorHelpDialog(_ThemedDialog):
     """Help with a searchable topic list on the left."""
 
     def __init__(self, colors: dict, parent=None):
-        super().__init__("RFI Watch Floor Help", colors, parent)
+        super().__init__("RFI Watch Floor Help", colors, parent, help_topic=None)
         self.resize(860, 600)
         # Plain text of each topic, so Search also finds words inside the pages.
         self._plain = [(title + " " + html.unescape(re.sub(r"<[^>]+>", "", page))).lower()

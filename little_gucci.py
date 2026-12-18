@@ -9555,9 +9555,9 @@ window.commstatBouncePin = function(srid) {
 
         Same dialog as QRZ Lookup; only the window/strip title differs so it
         matches the menu item that opened it."""
-        self._open_qrz_dialog("Direct Message")
+        self._open_qrz_dialog("Direct Message", help_topic="transmit.direct-message")
 
-    def _open_qrz_dialog(self, title: str = "QRZ Lookup") -> None:
+    def _open_qrz_dialog(self, title: str = "QRZ Lookup", help_topic: str = "contacts.qrz") -> None:
         QRZLookupDialogCls = self._resolve_dialog_class("qrz_lookup", "QRZLookupDialog")
         dlg = QRZLookupDialogCls(
             module_background=self.config.get_color('module_background'),
@@ -9567,6 +9567,7 @@ window.commstatBouncePin = function(srid) {
             refresh_callback=self._load_message_data,
             parent=self,
             title=title,
+            help_topic=help_topic,
         )
         dlg.exec_()
         dlg.deleteLater()  # parented to the main window; free it once closed

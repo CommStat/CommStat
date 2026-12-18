@@ -49,7 +49,7 @@ def create_transmit_cases(manager, guards, QtCore, QtWidgets):
                      (qrz_lookup.MessageDetailDialog,'_fetch_message_details')]:
         guards.enter_context(patch.object(cls,name,return_value=None))
     cases.extend([(qrz_lookup.QRZLookupDialog(),'contacts.qrz'),
-                  (qrz_lookup.QRZLookupDialog(title='Direct Message',initial_message='Unsaved synthetic direct message'),'transmit.direct-message'),
+                  (qrz_lookup.QRZLookupDialog(title='Compose a private message',help_topic='transmit.direct-message',initial_message='Unsaved synthetic direct message'),'transmit.direct-message'),
                   (qrz_lookup.StatRepDetailDialog('fixture','SAMPLE',internet_available=False),'receive.status-report'),
                   (qrz_lookup.MessageDetailDialog('fixture','SAMPLE','Synthetic received message',internet_available=False),'receive.messages')])
     return cases

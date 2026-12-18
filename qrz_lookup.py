@@ -1098,10 +1098,12 @@ class QRZLookupDialog(QDialog):
                  initial_message: str = "",
                  refresh_callback=None,
                  parent=None,
-                 title: str = "QRZ Lookup"):
+                 title: str = "QRZ Lookup",
+                 help_topic: str = "contacts.qrz"):
         super().__init__(parent)
         apply_standard_dialog_chrome(self, title)
         self._title = title
+        self._help_topic = help_topic
         self.setModal(True)
         self.setMinimumSize(825, 500)
         self.resize(902, 580)
@@ -1142,8 +1144,7 @@ class QRZLookupDialog(QDialog):
 
         # Title
         self.title_strip = make_title_strip(self._title, self._program_bg, self._program_fg)
-        main.addWidget(with_context_help(self, self.title_strip,
-                                               "transmit.direct-message" if self._title == "Direct Message" else "contacts.qrz"))
+        main.addWidget(with_context_help(self, self.title_strip, self._help_topic))
 
         row = QHBoxLayout()
         # Callsign box: favorites dropdown ("CALLSIGN, Name, Address, City,
