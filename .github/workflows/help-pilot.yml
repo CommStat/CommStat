@@ -49,6 +49,10 @@ jobs:
       - name: Pin validated macOS Qt runtime
         if: runner.os == 'macOS'
         run: python -m pip install PyQt5-Qt5==5.15.18
+      - name: Use Windows native font and paint backend for isolated tests
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: '"QT_QPA_PLATFORM=windows" >> $env:GITHUB_ENV'
       - name: Install Linux desktop regression dependencies
         if: runner.os == 'Linux'
         run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends desktop-file-utils libglib2.0-bin

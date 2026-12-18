@@ -97,7 +97,7 @@ class PDFExportTests(unittest.TestCase):
                 page = pdf[0]
                 text = page.get_textpage()
                 match = text.search('Offline instructions').get_next()
-                self.assertIsNotNone(match, 'Instruction text missing from PDF')
+                self.assertIsNotNone(match, 'Instruction text missing from PDF: ' + repr(text.get_text_range()))
                 count = text.count_rects(*match)
                 self.assertGreater(count, 0)
                 rectangles = [text.get_rect(index) for index in range(count)]

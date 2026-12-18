@@ -146,8 +146,11 @@ def run_modal_exec(output, expected_platform, application_root):
                 def focus_owner():
                     modal()
                     assert live['help'].isVisible()
-                    QtTest.QTest.mouseClick(field, QtCore.Qt.LeftButton)
-                    if isinstance(field, QtWidgets.QComboBox): field.hidePopup()
+                    # A combo click opens a native popup, whose delayed close
+                    # can restore focus after the next step. Use keyboard focus
+                    # for Themes, which has no editable draft field.
+                    if not isinstance(field, QtWidgets.QComboBox):
+                        QtTest.QTest.mouseClick(field, QtCore.Qt.LeftButton)
                     field.setFocus(QtCore.Qt.TabFocusReason)
                     wait(field.hasFocus, edit_owner, 'Origin field cannot focus with Help visible')
                 def edit_owner():
@@ -164,7 +167,9 @@ def run_modal_exec(output, expected_platform, application_root):
                     else:
                         # Themes has no editable draft text field. Verify native
                         # keyboard focus without altering its unsaved palette.
-                        QtTest.QTest.keyClick(field, QtCore.Qt.Key_Tab)
+                        previous_index = field.currentIndex()
+                        QtTest.QTest.keyClick(field, QtCore.Qt.Key_Home)
+                        assert field.currentIndex() == previous_index
                     preserved()
                     target = connectors._iw_rf_ack if owner is connectors else field
                     later(lambda: focus_f1(target))
