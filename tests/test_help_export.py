@@ -46,6 +46,28 @@ class PDFExportTests(unittest.TestCase):
                 help_export.export_help_pdf([dict(id='x', title='x', html=body)], self.path, META)
         self.assertFalse(self.path.exists())
 
+    def test_adjacent_heading_breaks_do_not_strand_the_topic_title(self):
+        from PyQt5.QtGui import QTextDocument, QTextCursor, QTextFormat
+        from PyQt5.QtCore import QSizeF
+        doc = QTextDocument()
+        doc.setPageSize(QSizeF(600, 700))
+        doc.setHtml('<h1>Topic title</h1><h3>Before you begin</h3><ul><li>Required setup</li></ul><p>Instructions</p>')
+        second = doc.begin().next()
+        fmt = second.blockFormat()
+        fmt.setPageBreakPolicy(QTextFormat.PageBreak_AlwaysBefore)
+        QTextCursor(second).setBlockFormat(fmt)
+        doc.documentLayout().documentSize()
+        help_export._keep_headings_with_following(doc, 700)
+        pages = []
+        block = doc.begin()
+        while block.isValid():
+            if block.text().strip():
+                rect = doc.documentLayout().blockBoundingRect(block)
+                line = block.layout().lineAt(0)
+                pages.append(int((rect.top() + line.y()) / 700))
+            block = block.next()
+        self.assertEqual(len(set(pages[:3])), 1, pages)
+
     def test_symlink_and_directory_rejected(self):
         target = self.root/'original'; target.write_text('keep')
         self.path.symlink_to(target)

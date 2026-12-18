@@ -291,8 +291,8 @@ class HelpWindow(QtWidgets.QDialog):
             if topic.prerequisites:
                 body += self._topic_links("Before you begin", topic.prerequisites)
             body += topic.html
-            if topic.related:
-                body += self._topic_links("Related help", topic.related)
+            if topic.additional_related:
+                body += self._topic_links("Related help", topic.additional_related)
         body += "<hr><p><small>" + escape(self.catalog.attribution) + "</small></p>"
         self.browser.setHtml("<html><body>" + body + "</body></html>")
         position = self._scroll_positions.get(self.current_topic, 0)
@@ -342,7 +342,7 @@ class HelpWindow(QtWidgets.QDialog):
         rows = []
         for topic in topics:
             row = topic.as_dict()
-            row["html"] = (self._topic_links("Before you begin", topic.prerequisites) if topic.prerequisites else "") + row["html"] + (self._topic_links("Related help", topic.related) if topic.related else "")
+            row["html"] = (self._topic_links("Before you begin", topic.prerequisites) if topic.prerequisites else "") + row["html"] + (self._topic_links("Related help", topic.additional_related) if topic.additional_related else "")
             rows.append(row)
         from help_export import export_help_pdf
         scope = "All Help topics" if all_topics else "Current topic" + (" with prerequisites" if include_prerequisites else "")

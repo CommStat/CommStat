@@ -177,7 +177,17 @@ def _keep_headings_with_following(document, height):
         while block.isValid():
             if block.blockFormat().headingLevel() > 0:
                 following = block.next()
-                while following.isValid() and not following.text().strip():
+                # Consecutive headings form one group (topic title, then
+                # Before you begin). A prior pass may have moved the second
+                # heading; clear that artificial break and keep the whole
+                # chain with its first body line instead of splitting titles.
+                while following.isValid() and (not following.text().strip() or following.blockFormat().headingLevel() > 0):
+                    if following.blockFormat().headingLevel() > 0:
+                        fmt = following.blockFormat()
+                        if fmt.pageBreakPolicy() & QTextFormat.PageBreak_AlwaysBefore:
+                            fmt.setPageBreakPolicy(QTextFormat.PageBreak_Auto)
+                            QTextCursor(following).setBlockFormat(fmt)
+                            document.documentLayout().documentSize()
                     following = following.next()
                 if following.isValid():
                     layout = document.documentLayout()

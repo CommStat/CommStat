@@ -77,6 +77,13 @@ class HelpTopic:
     def text(self):
         return plain_text(self.html)
 
+    @property
+    def additional_related(self):
+        """Related metadata not already linked within the topic body."""
+        links = _Links()
+        links.feed(self.html)
+        return tuple(key for key in self.related if key not in links.targets)
+
     def as_dict(self):
         return {"id": self.id, "title": self.title, "html": self.html,
                 "keywords": list(self.keywords), "prerequisites": list(self.prerequisites),

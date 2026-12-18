@@ -35,6 +35,13 @@ class HelpContentTests(unittest.TestCase):
         self.assertIn("Prepared with assistance from Claude", catalog.attribution)
         self.assertNotIn("co-authored", catalog.attribution)
 
+    def test_related_links_already_in_body_are_not_repeated(self):
+        data = fixture()
+        data['topics'][2]['related'] = ['setup.first', 'setup.second']
+        topic = HelpCatalog(data).by_id['work']
+        self.assertEqual(topic.additional_related, ('setup.second',))
+        self.assertEqual(topic.related, ('setup.first', 'setup.second'))
+
     def test_real_bundle_search_synonyms_reach_expected_topics(self):
         catalog = HelpCatalog.load()
         for query, target in [("StatRep", "transmit.status-report"),
