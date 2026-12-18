@@ -25,8 +25,9 @@ USER_AGENT = f"CommStat/{VERSION}"
 COMMSRVR_URL = base64.b64decode("aHR0cHM6Ly9jb21tc3RhdC5hcHA=").decode()
 DATAFEED_URL = COMMSRVR_URL + "/datafeed-808585.php"
 
-# Invite link shown in the menu-bar Help dialog.
+# Links shown in the menu-bar About dialog.
 TELEGRAM_INVITE_URL = "https://t.me/+3k3n7O8a1yI1N2E5"
+USER_MANUAL_URL = COMMSRVR_URL + "/help.php"
 
 # When True, MainWindow._resolve_dialog_class() re-imports a dialog's module
 # from disk every time it's opened, instead of reusing the cached import —

@@ -10,27 +10,25 @@ Allows creating and transmitting AMRRON Status Reports via JS8Call.
 
 import re
 import sqlite3
-from typing import Optional, Dict, TYPE_CHECKING
+from typing import Dict, TYPE_CHECKING
 
-from PyQt5 import QtCore, QtGui, QtWidgets
+from PyQt5 import QtCore, QtWidgets
 from PyQt5.QtCore import QDateTime, Qt
 from PyQt5.QtWidgets import QDialog, QComboBox
 
-from constants import COLOR_COUNTER_TEXT
-from constants import COLOR_INPUT_BG
 from constants import (
     SPEED_OPTIONS, INTERNET_RIG,
     COMMSRVR_URL,
-    DEFAULT_COLORS, COLOR_INPUT_TEXT, COLOR_INPUT_BORDER,
-    COLOR_BTN_GREEN, COLOR_BTN_BLUE, COLOR_BTN_CYAN, COLOR_BTN_HELP, COLOR_BTN_RED,
+    DEFAULT_COLORS,
+    COLOR_BTN_GREEN, COLOR_BTN_BLUE, COLOR_BTN_CYAN, COLOR_BTN_HELP,
     RIG_FETCH_DELAY_MS, RIG_FREQ_DELAY_MS,
     SCOPE_OPTIONS, scope_code_for_text, scope_db_text_for_code,
 )
 from db_utils import db_connect
-from spell_check import attach_spell_check
 from id_utils import generate_time_based_id
+from split_message import HELP_HTML as SPLIT_HELP_HTML, SplitMessageEditor
 from transmit_base import RigDialogMixin
-from ui_helpers import (show_error, show_info, get_internet_user_settings, make_title_strip, make_button, label_font, mono_font, apply_standard_dialog_chrome,
+from ui_helpers import (show_error, show_info, get_internet_user_settings, make_title_strip, make_button, label_font, apply_standard_dialog_chrome,
                         connect_single, show_help_dialog, make_combobox, make_input,
                         make_group_combo, make_callsign_combo, link_group_and_callsign,
                         make_or_label, mark_callsign_favorite, set_group_or_callsign)
@@ -115,12 +113,7 @@ the saved copy is deleted.</p>
 <tr><td><b>Ultra</b></td><td>&nbsp;&nbsp;60 WPM&nbsp;&nbsp;<b>(Use only for JS8Call 3.0.1 or greater)</b></td></tr>
 </table>
 
-<h3 style="color:#555555;">Delivery</h3>
-<ul>
-<li><b>Maximum Reach</b> &mdash; RF + Internet</li>
-<li><b>Limited Reach</b> &mdash; RF Only</li>
-</ul>
-
+{SPLIT_HELP_HTML}
 <h3 style="color:#555555;">Group or Callsign</h3>
 <p>Send the report to a <b>Group</b> or to a single station's
 <b>Callsign</b>. Use one or the other: choosing a group clears the
@@ -154,9 +147,10 @@ the <b>Contacts</b> table.</li>
 
 
 WINDOW_WIDTH = 700
-WINDOW_HEIGHT = 670
-WINDOW_HEIGHT_FORWARD = WINDOW_HEIGHT - 180  # Shorter: no editable status grid to fit
-REMARKS_MAX = 500
+# Window height without the OTA/OTI fields, which change with the delivery method
+BASE_HEIGHT = 490
+BASE_HEIGHT_FORWARD = BASE_HEIGHT - 180  # Shorter: no editable status grid to fit
+OTI_HEIGHT = 106  # keeps the window near 700 px for small laptop screens
 NEWLINE_PLACEHOLDER = "||"
 
 _DATA_BG    = DEFAULT_COLORS.get("data_background",     "#F8F6F4")
@@ -166,7 +160,6 @@ _COL_CANCEL = "#555555"
 _COL_GRAY   = "#6c757d"
 _COL_PURPLE = "#6f42c1"
 _COL_PINK   = COLOR_BTN_HELP
-_COL_COUNTER = COLOR_COUNTER_TEXT  # muted but legible counter text; follows the theme
 
 
 # =============================================================================
@@ -228,7 +221,7 @@ class StatRepDialog(RigDialogMixin, QDialog):
         self.module_background = module_background
         self.data_background = data_background
 
-        apply_standard_dialog_chrome(self, "Status Report", WINDOW_WIDTH, WINDOW_HEIGHT)
+        apply_standard_dialog_chrome(self, "Status Report")
 
 
         # Configuration
@@ -258,6 +251,7 @@ class StatRepDialog(RigDialogMixin, QDialog):
 
         # Load rigs and select default
         self._load_rigs()
+        self._update_message_fields()
 
     def _get_default_remarks(self) -> str:
         """Get default remarks with state from the selected rig's connector.
@@ -273,55 +267,17 @@ class StatRepDialog(RigDialogMixin, QDialog):
                     return state
         return ""
 
-    def _get_remarks_text(self) -> str:
-        """Get remarks text from the remarks box."""
-        return self.remarks_edit.toPlainText().strip()
-
-    def _set_remarks_text(self, text: str) -> None:
-        """Set remarks text on the remarks box."""
-        self.remarks_edit.setPlainText(text)
+    def _update_message_fields(self, _text: str = "") -> None:
+        """Show the OTA/OTI fields for the selected rig and delivery, and fit the window."""
+        base = BASE_HEIGHT_FORWARD if getattr(self, '_forward_origin', None) else BASE_HEIGHT
+        needed = self.editor.update_fields(self.rig_combo.currentText(), self.delivery_combo.currentText())
+        self.setFixedSize(WINDOW_WIDTH, base + needed)
 
     def _clean_remarks(self, text: str) -> str:
         """Replace newlines with the storage/transmission placeholder and strip
         characters outside the allowed transmit charset."""
         cleaned = text.replace('\r\n', NEWLINE_PLACEHOLDER).replace('\n', NEWLINE_PLACEHOLDER).replace('\r', NEWLINE_PLACEHOLDER)
         return re.sub(r"[^A-Za-z0-9*\-\s|.?!'/:()#@+=&]+", " ", cleaned)
-
-    def _on_remarks_text_changed(self) -> None:
-        """Hard-cap remarks at the character limit (measured post-cleaning,
-        with newlines expanded to "||", same as _validate/_build_message) and
-        refresh the counter."""
-        max_len = REMARKS_MAX
-        raw = self.remarks_edit.toPlainText()
-        cleaned = self._clean_remarks(raw)
-        if len(cleaned) > max_len:
-            cursor = self.remarks_edit.textCursor()
-            pos = cursor.position()
-            # Pre-trim to the limit so a large paste doesn't loop char-by-char
-            # over thousands of characters
-            raw = raw[:max_len]
-            while raw and len(self._clean_remarks(raw)) > max_len:
-                raw = raw[:-1]
-            cleaned = self._clean_remarks(raw)
-            self.remarks_edit.blockSignals(True)
-            self.remarks_edit.setPlainText(raw)
-            self.remarks_edit.blockSignals(False)
-            cursor = self.remarks_edit.textCursor()
-            cursor.setPosition(min(pos, len(raw)))
-            self.remarks_edit.setTextCursor(cursor)
-        self._update_remarks_count_label(len(cleaned), max_len)
-
-    def _update_remarks_count_label(self, count: Optional[int] = None, max_len: Optional[int] = None) -> None:
-        """Refresh the 'N of MAX' counter next to the Remarks label."""
-        if not hasattr(self, 'remarks_count_label'):
-            return
-        if max_len is None:
-            max_len = REMARKS_MAX
-        if count is None:
-            count = len(self._clean_remarks(self.remarks_edit.toPlainText()))
-        self.remarks_count_label.setText(f"{count} of {max_len}")
-        color = COLOR_BTN_RED if count >= max_len else _COL_COUNTER
-        self.remarks_count_label.setStyleSheet(f"color: {color};")
 
     def _get_all_groups_from_db(self) -> list:
         """Get all groups from the database."""
@@ -361,6 +317,7 @@ class StatRepDialog(RigDialogMixin, QDialog):
                 self._grid_auto_populating = False
             if hasattr(self, 'freq_field'):
                 self.freq_field.setText("")
+            self._update_message_fields()
             return
 
         is_internet = (rig_name == INTERNET_RIG)
@@ -372,7 +329,7 @@ class StatRepDialog(RigDialogMixin, QDialog):
                 self.delivery_combo.addItem("Limited Reach")
             self.delivery_combo.blockSignals(False)
 
-        self._update_remarks_count_label()
+        self._update_message_fields()
 
         if rig_name == INTERNET_RIG:
             callsign, grid, state = get_internet_user_settings()
@@ -395,7 +352,7 @@ class StatRepDialog(RigDialogMixin, QDialog):
                 self.mode_combo.setEnabled(False)
                 self.mode_combo.setCurrentIndex(-1)
             if state and not getattr(self, '_forward_origin', None) and not self._saved_draft:
-                self._set_remarks_text(state)
+                self.editor.auto_fill(state)
             return
 
         # Re-enable mode combo for real rig
@@ -407,7 +364,7 @@ class StatRepDialog(RigDialogMixin, QDialog):
         # Update remarks with state from connector (skip if forwarding - preserve forwarded remarks)
         state = get_state_from_connector(self.connector_manager, rig_name)
         if state and not getattr(self, '_forward_origin', None) and not self._saved_draft:
-            self._set_remarks_text(state)
+            self.editor.auto_fill(state)
 
         if not self.tcp_pool:
             print("[StatRep] No TCP pool available")
@@ -469,9 +426,10 @@ class StatRepDialog(RigDialogMixin, QDialog):
                 self._grid_auto_populating = True
                 self.grid_field.setText(grid)
                 self._grid_auto_populating = False
-            # Only auto-populate remarks if the user hasn't typed anything yet
-            if not self._get_remarks_text():
-                self._set_remarks_text(self._get_default_remarks())
+            # auto_fill leaves the text alone once the user has typed anything
+            default_remarks = self._get_default_remarks()
+            if default_remarks:
+                self.editor.auto_fill(default_remarks)
 
     def _on_from_field_changed(self, text: str) -> None:
         """Handle user editing the From (callsign) field."""
@@ -541,6 +499,7 @@ class StatRepDialog(RigDialogMixin, QDialog):
         self.delivery_combo = make_combobox(
             [("Maximum Reach", None), ("Limited Reach", None)], list_popup=True
         )
+        self.delivery_combo.currentTextChanged.connect(self._update_message_fields)
         rig_row.addLayout(_labeled_col("Delivery:", self.delivery_combo), 3)
 
         self.scope_combo = make_combobox(list(SCOPE_OPTIONS), list_popup=True)
@@ -612,34 +571,12 @@ class StatRepDialog(RigDialogMixin, QDialog):
         self.status_grid_widget.setLayout(status_grid)
         layout.addWidget(self.status_grid_widget)
 
-        # Remarks
-        remarks_row = QtWidgets.QHBoxLayout()
-        remarks_label = QtWidgets.QLabel("Remarks:")
-        remarks_label.setFont(label_font())
-        remarks_row.addWidget(remarks_label)
-        remarks_row.addStretch()
-        self.remarks_count_label = QtWidgets.QLabel()
-        self.remarks_count_label.setFont(mono_font())
-        remarks_row.addWidget(self.remarks_count_label)
-        layout.addLayout(remarks_row)
-
-        self.remarks_edit = QtWidgets.QPlainTextEdit()
-        attach_spell_check(self.remarks_edit)
-        self.remarks_edit.setFont(mono_font())
-        self.remarks_edit.setFixedHeight(160)
-        self.remarks_edit.setPlaceholderText(
-            f"Optional - max {REMARKS_MAX} characters, multiple lines allowed"
+        # Remarks: OTA (radio) and OTI (Internet)
+        self.editor = SplitMessageEditor(
+            self._clean_remarks, OTI_HEIGHT, "Optional remarks, multiple lines allowed"
         )
-        self.remarks_edit.setStyleSheet(
-            f"background-color: {COLOR_INPUT_BG}; color: {COLOR_INPUT_TEXT};"
-            f" border: 1px solid {COLOR_INPUT_BORDER}; border-radius: 4px; padding: 2px 4px;"
-            " font-family: 'Kode Mono'; font-size: 13px;"
-        )
-        self.remarks_edit.textChanged.connect(self._on_remarks_text_changed)
-        _, _, initial_state = get_internet_user_settings()
-        self.remarks_edit.setPlainText(initial_state)
-        layout.addWidget(self.remarks_edit)
-        self._update_remarks_count_label()
+        self.editor.auto_fill(get_internet_user_settings()[2])
+        layout.addWidget(self.editor)
 
         layout.addStretch()
 
@@ -766,14 +703,6 @@ class StatRepDialog(RigDialogMixin, QDialog):
             self.grid_field.setFocus()
             return False
 
-        # Check remarks length (measured post-cleaning, with newlines expanded
-        # to the 2-char "||" placeholder — that's what is transmitted/stored)
-        remarks = self._clean_remarks(self._get_remarks_text())
-        max_len = REMARKS_MAX
-        if len(remarks) > max_len:
-            show_error(self, f"Remarks too long (max {max_len} characters)")
-            return False
-
         return True
 
     def _get_status_values(self) -> Dict[str, str]:
@@ -833,7 +762,7 @@ class StatRepDialog(RigDialogMixin, QDialog):
 
         comments = (data.get("comments") or "").replace("||", "\n")
         self._forward_original_remarks = comments
-        self.remarks_edit.setPlainText(comments)
+        self.editor.load(comments)
 
         if data.get("sr_id"):
             self.statrep_id = data["sr_id"]
@@ -847,8 +776,8 @@ class StatRepDialog(RigDialogMixin, QDialog):
                 self._forward_mode_label.show()
             if hasattr(self, 'btn_save'):
                 self.btn_save.setEnabled(False)
-            self.setFixedSize(WINDOW_WIDTH, WINDOW_HEIGHT_FORWARD)
             self._lock_for_forward_mode()
+            self._update_message_fields()
 
         # If a rig is already selected (e.g. Internet Only pre-selected at open),
         # update remarks now since _on_rig_changed fired before prefill set _forward_origin.
@@ -872,7 +801,7 @@ class StatRepDialog(RigDialogMixin, QDialog):
         self._saved_draft = True
         self._grid_user_edited = True
         self.prefill({k: v for k, v in data.items() if k not in ("sr_id", "origin_callsign")})
-        self.remarks_edit.setPlainText(self.remarks_edit.toPlainText().rstrip())
+        self.editor.load(self.editor.oti_edit.toPlainText().rstrip())
         set_group_or_callsign(self.group_combo, self.callsign_combo, data.get("target", ""))
 
     def _lock_for_forward_mode(self) -> None:
@@ -884,7 +813,7 @@ class StatRepDialog(RigDialogMixin, QDialog):
         status dropdowns are hidden outright (their values are still read
         and transmitted from the background combos) so the dialog reads as a
         report rather than an editable form, matching the Group Incident
-        forward view. The dialog is also resized shorter (WINDOW_HEIGHT_FORWARD)
+        forward view. The dialog is also resized shorter (BASE_HEIGHT_FORWARD)
         since there's no 12-dropdown grid left to fit.
         """
         if hasattr(self, 'grid_field'):
@@ -893,22 +822,17 @@ class StatRepDialog(RigDialogMixin, QDialog):
             self.scope_combo.setEnabled(False)
         if hasattr(self, 'status_grid_widget'):
             self.status_grid_widget.hide()
-        if hasattr(self, 'remarks_edit'):
-            self.remarks_edit.setReadOnly(True)
+        self.editor.set_read_only(True)
         for attr in ('btn_ag', 'btn_gray', 'btn_brev', 'btn_gf'):
             btn = getattr(self, attr, None)
             if btn:
                 btn.setEnabled(False)
 
     def _update_forward_remarks_field(self, callsign: str) -> None:
-        """Update the remarks fields to show 'original_remarks Forwarded By: {callsign}'."""
+        """Show the original remarks + " - Forwarded By: CALL" in both fields."""
         if not getattr(self, '_forward_origin', None) or not callsign:
             return
-        base = getattr(self, '_forward_original_remarks', "")
-        suffix = f" - Forwarded By: {callsign}"
-        full = (base + suffix) if base else suffix.lstrip()
-        if hasattr(self, 'remarks_edit'):
-            self.remarks_edit.setPlainText(full)
+        self.editor.load_forward(self._forward_original_remarks, f" - Forwarded By: {callsign}")
 
     def _set_all_status(self, status_name: str) -> None:
         """Set all status dropdowns to the specified status."""
@@ -971,11 +895,7 @@ class StatRepDialog(RigDialogMixin, QDialog):
 
     def _on_brevity_code_selected(self, code: str) -> None:
         """Insert selected brevity code into the remarks field and close Brevity."""
-        padded = f" {code} "
-        cursor = self.remarks_edit.textCursor()
-        cursor.movePosition(QtGui.QTextCursor.End)
-        self.remarks_edit.setTextCursor(cursor)
-        self.remarks_edit.insertPlainText(padded)
+        self.editor.insert_at_end(f" {code} ")
         if hasattr(self, '_brevity_window'):
             self._brevity_window.close()
 
@@ -1006,12 +926,12 @@ class StatRepDialog(RigDialogMixin, QDialog):
         self._map_pin_overridden = False
         self._set_all_status("Unknown")
 
-    def _build_message(self) -> str:
-        """Build the StatRep message string for transmission."""
+    def _build_message(self, remarks: str) -> str:
+        """Build the StatRep message string for transmission.
+
+        remarks: cleaned text, from the editor's ota_text() (radio) or oti_text() (Internet)."""
         values = self._get_status_values()
         scope_code = self.scope_combo.currentData()
-        # Replace newlines with || and clean to the transmit charset
-        remarks = self._clean_remarks(self._get_remarks_text())
 
         # Build status string (all 12 values concatenated)
         status_str = "".join([
@@ -1058,7 +978,7 @@ class StatRepDialog(RigDialogMixin, QDialog):
             Dict of pre-captured values ready for _save_to_database().
         """
         values = self._get_status_values()
-        remarks = self._clean_remarks(self._get_remarks_text())
+        remarks = self.editor.record_text()
 
         now = QDateTime.currentDateTimeUtc()
         return {
@@ -1168,7 +1088,7 @@ class StatRepDialog(RigDialogMixin, QDialog):
             self._pending_save_data = self._capture_save_data(0)
             self._pending_save_data['source'] = 0
             self._save_to_database()
-            message = self._build_message()
+            message = self._build_message(self.editor.record_text())
 
             # Print to terminal
             now = QDateTime.currentDateTimeUtc().toString("yyyy-MM-dd HH:mm:ss")
@@ -1209,7 +1129,7 @@ class StatRepDialog(RigDialogMixin, QDialog):
                 )
                 return
             self.callsign = callsign
-            self._pending_message = self._build_message()
+            self._pending_message = self._build_message(self.editor.oti_text())
             if not getattr(self, '_forward_origin', None):
                 self._pending_save_data = self._capture_save_data(0)
 
@@ -1219,6 +1139,7 @@ class StatRepDialog(RigDialogMixin, QDialog):
                         self._refresh_and_close()
 
                 submit_to_commsrvr(self, 0, self.callsign, self._pending_message,
+                                   self._pending_save_data['date'],
                                    on_complete=_on_internet_commsrvr_complete)
             else:
                 submit_to_commsrvr(self, 0, self.callsign, self._pending_message)
@@ -1242,8 +1163,9 @@ class StatRepDialog(RigDialogMixin, QDialog):
         if client is None:
             return
 
-        # Store the message to transmit
-        self._pending_message = self._build_message()
+        # OTA goes out over the radio, OTI to the server: same ID, different remarks
+        self._pending_message = self._build_message(self.editor.ota_text())
+        self._pending_internet_message = self._build_message(self.editor.oti_text())
 
         # First check if a call is selected in JS8Call
         self._begin_rf_transmit(client)
@@ -1267,11 +1189,12 @@ class StatRepDialog(RigDialogMixin, QDialog):
                     def _on_radio_commsrvr_complete(global_id: int) -> None:
                         self._save_to_database(frequency, global_id)
                         self._refresh_and_close()
-                    submit_to_commsrvr(self, frequency, self.callsign, self._pending_message,
+                    submit_to_commsrvr(self, frequency, self.callsign, self._pending_internet_message,
+                                       self._pending_save_data['date'],
                                        on_complete=_on_radio_commsrvr_complete)
             elif self.delivery_combo.currentText() != "Limited Reach":
                 # Forwarding path — still submit to commsrvr, no DB write
-                submit_to_commsrvr(self, frequency, self.callsign, self._pending_message)
+                submit_to_commsrvr(self, frequency, self.callsign, self._pending_internet_message)
 
             # Print to terminal
             now = QDateTime.currentDateTimeUtc().toString("yyyy-MM-dd HH:mm:ss")

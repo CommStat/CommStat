@@ -8,7 +8,8 @@ The styled widget factories (make_button, make_input, make_combobox,
 make_checkbox_cell, UpperCaseLineEdit), the shared dialog scaffolding
 (apply_standard_dialog_chrome, make_title_strip, DIALOG_TABLE_QSS, wrap_fixed),
 the message boxes (show_error, show_info, confirm, confirm_delete_record,
-prompt_text), the help dialogs (make_help_dialog, show_help_dialog), the
+prompt_text), the tooltips (plain_tooltip, message_tooltip), the help dialogs
+(make_help_dialog, show_help_dialog), the
 popup focus helpers (get_foreground_window, restore_foreground_window,
 accept_and_restore_foreground) and the Off-Grid-aware link opener
 (open_external_url).
@@ -675,6 +676,20 @@ def make_button_cell(button: QPushButton) -> QWidget:
     layout.setContentsMargins(6, 4, 10, 4)
     layout.addWidget(button)
     return cell
+
+
+# ── Tooltips ───────────────────────────────────────────────────────────────────
+
+def plain_tooltip(text: str) -> str:
+    """A tooltip that always shows `text` as typed, with long lines wrapped. Qt renders a
+    tooltip as rich text when it merely looks like markup, and messages can contain "<"."""
+    return Qt.convertFromPlainText(str(text), Qt.WhiteSpaceNormal)
+
+
+def message_tooltip(message: str) -> str:
+    """The full text of a stored message ("||" = new line) as a tooltip, "" if empty."""
+    text = str(message or "").replace("||", "\n").strip()
+    return plain_tooltip(text) if text else ""
 
 
 # ── Fonts ──────────────────────────────────────────────────────────────────────

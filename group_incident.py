@@ -21,21 +21,19 @@ from PyQt5 import QtCore, QtWidgets
 from PyQt5.QtCore import QDateTime, Qt
 from PyQt5.QtWidgets import QDialog
 
-from constants import COLOR_COUNTER_TEXT
-from constants import COLOR_INPUT_BG
 from constants import (
     SPEED_OPTIONS, INTERNET_RIG,
-    DEFAULT_COLORS, COLOR_INPUT_TEXT, COLOR_INPUT_BORDER,
-    COLOR_BTN_GREEN, COLOR_BTN_BLUE, COLOR_BTN_CYAN, COLOR_BTN_HELP, COLOR_BTN_RED,
+    DEFAULT_COLORS,
+    COLOR_BTN_GREEN, COLOR_BTN_BLUE, COLOR_BTN_CYAN, COLOR_BTN_HELP,
     RIG_FREQ_DELAY_MS,
 )
 from db_utils import db_connect
-from spell_check import attach_spell_check
 from id_utils import generate_time_based_id
+from split_message import HELP_HTML as SPLIT_HELP_HTML, SplitMessageEditor
 from statrep import STATUS_EVENT, STATUS_ATTACK, make_uppercase
 from transmit_base import RigDialogMixin
 from ui_helpers import (show_error, show_info, get_internet_user_settings, make_title_strip,
-    make_button, label_font, mono_font, apply_standard_dialog_chrome,
+    make_button, label_font, apply_standard_dialog_chrome,
     connect_single, show_help_dialog, make_combobox, make_input,
 )
 from commsrvr_client import submit_to_commsrvr
@@ -48,7 +46,7 @@ if TYPE_CHECKING:
 # ── Help content ──────────────────────────────────────────────────────────────
 # Lives beside the feature it documents. Chrome comes from ui_helpers.
 
-_HELP_HTML = """
+_HELP_HTML = f"""
 <div style="font-family: Roboto; font-size: 13px; color: #333333;">
 
 <p>An Incident is either an <b>Event</b> or an <b>Attack</b>. Choose the
@@ -104,7 +102,7 @@ Status Report table in magenta so they stand apart from Events (purple).</p>
 <p>If the situation progresses to a Zombie Apocalypse, Alien Invasion, World
 War, collapse of civilization, or another minor inconvenience of similar
 magnitude, create a Status Report instead.</p>
-
+{SPLIT_HELP_HTML}
 </div>
 """
 
@@ -115,10 +113,10 @@ magnitude, create a Status Report instead.</p>
 
 
 WINDOW_WIDTH = 700
-WINDOW_HEIGHT = 564
-WINDOW_HEIGHT_FORWARD = 584  # Room for the "Forward Mode" banner above the buttons
+# Window height without the OTA/OTI fields, which change with the delivery method
+BASE_HEIGHT = 376
+BASE_HEIGHT_FORWARD = BASE_HEIGHT + 36  # Room for the "Forward Mode" banner above the buttons
 MESSAGE_MIN = 35
-MESSAGE_MAX = 500
 NEWLINE_PLACEHOLDER = "||"
 
 _DATA_BG    = DEFAULT_COLORS.get("data_background",     "#F8F6F4")
@@ -126,7 +124,6 @@ _PANEL_BG   = DEFAULT_COLORS.get("module_background",   "#DDDDDD")
 _PANEL_FG   = DEFAULT_COLORS.get("module_foreground",   "#000000")
 _COL_CANCEL = "#555555"
 _COL_PINK   = COLOR_BTN_HELP
-_COL_COUNTER = COLOR_COUNTER_TEXT  # muted but legible counter text; follows the theme
 
 # All 12 statrep condition columns, all forced to the Incident type's status code.
 _CONDITION_COLUMNS = [
@@ -173,7 +170,7 @@ class GroupIncidentDialog(RigDialogMixin, QDialog):
         self.module_background = module_background
         self.data_background = data_background
 
-        apply_standard_dialog_chrome(self, "Incident", WINDOW_WIDTH, WINDOW_HEIGHT)
+        apply_standard_dialog_chrome(self, "Incident")
 
 
         self.callsign = ""
@@ -185,6 +182,7 @@ class GroupIncidentDialog(RigDialogMixin, QDialog):
 
         self._setup_ui()
         self._load_rigs()
+        self._update_message_fields()
 
     def _get_all_groups_from_db(self) -> list:
         try:
@@ -213,37 +211,11 @@ class GroupIncidentDialog(RigDialogMixin, QDialog):
             selected = self.type_combo.currentText()
             self.subtitle.setText(INCIDENT_TYPES[selected][2] if selected in INCIDENT_TYPES else "")
 
-    def _enforce_message_limit(self) -> None:
-        """Hard-cap the message at the character limit (measured post-cleaning,
-        same as _validate/_build_message) and refresh the counter."""
-        max_len = MESSAGE_MAX
-        raw = self.message_edit.toPlainText()
-        cleaned = self._clean_message(raw)
-        if len(cleaned) > max_len:
-            cursor = self.message_edit.textCursor()
-            pos = cursor.position()
-            while raw and len(self._clean_message(raw)) > max_len:
-                raw = raw[:-1]
-            cleaned = self._clean_message(raw)
-            self.message_edit.blockSignals(True)
-            self.message_edit.setPlainText(raw)
-            self.message_edit.blockSignals(False)
-            cursor = self.message_edit.textCursor()
-            cursor.setPosition(min(pos, len(raw)))
-            self.message_edit.setTextCursor(cursor)
-        self._update_message_count_label(len(cleaned), max_len)
-
-    def _update_message_count_label(self, count: int = None, max_len: int = None) -> None:
-        """Refresh the 'N of MAX' counter next to the Message label."""
-        if not hasattr(self, 'message_count_label'):
-            return
-        if max_len is None:
-            max_len = MESSAGE_MAX
-        if count is None:
-            count = len(self._clean_message(self.message_edit.toPlainText()))
-        self.message_count_label.setText(f"{count} of {max_len}")
-        color = COLOR_BTN_RED if count >= max_len else _COL_COUNTER
-        self.message_count_label.setStyleSheet(f"color: {color};")
+    def _update_message_fields(self, _text: str = "") -> None:
+        """Show the OTA/OTI fields for the selected rig and delivery, and fit the window."""
+        base = BASE_HEIGHT_FORWARD if getattr(self, '_forward_origin', None) else BASE_HEIGHT
+        needed = self.editor.update_fields(self.rig_combo.currentText(), self.delivery_combo.currentText())
+        self.setFixedSize(WINDOW_WIDTH, base + needed)
 
     def _is_commsrvr_enabled(self) -> bool:
         """True when the global Off-Grid/Online switch is Online."""
@@ -262,6 +234,7 @@ class GroupIncidentDialog(RigDialogMixin, QDialog):
                     self.grid_field.setText("")
             if hasattr(self, 'freq_field'):
                 self.freq_field.setText("")
+            self._update_message_fields()
             return
 
         is_internet = (rig_name == INTERNET_RIG)
@@ -273,7 +246,7 @@ class GroupIncidentDialog(RigDialogMixin, QDialog):
                 self.delivery_combo.addItem("Limited Reach")
             self.delivery_combo.blockSignals(False)
 
-        self._update_message_count_label()
+        self._update_message_fields()
 
         if rig_name == INTERNET_RIG:
             # Grid is intentionally left as whatever the operator has typed —
@@ -365,7 +338,7 @@ class GroupIncidentDialog(RigDialogMixin, QDialog):
 
         message = (data.get("comments") or "").replace("||", "\n")
         self._forward_original_message = message
-        self.message_edit.setPlainText(message)
+        self.editor.load(message)
 
         if data.get("sr_id"):
             self.event_id = data["sr_id"]
@@ -382,8 +355,8 @@ class GroupIncidentDialog(RigDialogMixin, QDialog):
                 self._forward_mode_label.show()
             if hasattr(self, 'btn_save'):
                 self.btn_save.setEnabled(False)
-            self.setFixedSize(WINDOW_WIDTH, WINDOW_HEIGHT_FORWARD)
             self._lock_for_forward_mode()
+            self._update_message_fields()
 
         # If a rig is already selected (e.g. Internet Only pre-selected at open),
         # update the message now since _on_rig_changed fired before prefill set
@@ -423,20 +396,15 @@ class GroupIncidentDialog(RigDialogMixin, QDialog):
             self.grid_field.setReadOnly(True)
         if hasattr(self, 'pin_combo'):
             self.pin_combo.setEnabled(False)
-        if hasattr(self, 'message_edit'):
-            self.message_edit.setReadOnly(True)
+        self.editor.set_read_only(True)
         if hasattr(self, 'btn_gf'):
             self.btn_gf.setEnabled(False)
 
     def _update_forward_message_field(self, callsign: str) -> None:
-        """Update the message field to show 'original_message - Forwarded By: {callsign}'."""
+        """Show the original message + " - Forwarded By: CALL" in both fields."""
         if not getattr(self, '_forward_origin', None) or not callsign:
             return
-        base = getattr(self, '_forward_original_message', "")
-        suffix = f" - Forwarded By: {callsign}"
-        full = (base + suffix) if base else suffix.lstrip()
-        if hasattr(self, 'message_edit'):
-            self.message_edit.setPlainText(full)
+        self.editor.load_forward(self._forward_original_message, f" - Forwarded By: {callsign}")
 
     def _setup_ui(self) -> None:
         """Build the user interface."""
@@ -484,6 +452,7 @@ class GroupIncidentDialog(RigDialogMixin, QDialog):
         self.delivery_combo = make_combobox(
             [("Maximum Reach", None), ("Limited Reach", None)], list_popup=True
         )
+        self.delivery_combo.currentTextChanged.connect(self._update_message_fields)
         rig_row.addLayout(_labeled_col("Delivery:", self.delivery_combo))
 
         rig_row.addStretch()
@@ -542,32 +511,11 @@ class GroupIncidentDialog(RigDialogMixin, QDialog):
         )
         layout.addWidget(self.subtitle)
 
-        # Message body
-        message_row = QtWidgets.QHBoxLayout()
-        message_label = QtWidgets.QLabel("Message:")
-        message_label.setFont(label_font())
-        message_row.addWidget(message_label)
-        message_row.addStretch()
-        self.message_count_label = QtWidgets.QLabel()
-        self.message_count_label.setFont(mono_font())
-        message_row.addWidget(self.message_count_label)
-        layout.addLayout(message_row)
-
-        self.message_edit = QtWidgets.QPlainTextEdit()
-        attach_spell_check(self.message_edit)
-        self.message_edit.setFont(mono_font())
-        self.message_edit.setFixedHeight(160)
-        self.message_edit.setPlaceholderText(
-            f"MIN {MESSAGE_MIN} - MAX {MESSAGE_MAX} characters, multiple lines allowed"
+        # Message body: OTA (radio) and OTI (Internet)
+        self.editor = SplitMessageEditor(
+            self._clean_message, hint=f"{MESSAGE_MIN} characters minimum, multiple lines allowed"
         )
-        self.message_edit.setStyleSheet(
-            f"background-color: {COLOR_INPUT_BG}; color: {COLOR_INPUT_TEXT};"
-            f" border: 1px solid {COLOR_INPUT_BORDER}; border-radius: 4px; padding: 2px 4px;"
-            " font-family: 'Kode Mono'; font-size: 13px;"
-        )
-        self.message_edit.textChanged.connect(self._enforce_message_limit)
-        layout.addWidget(self.message_edit)
-        self._update_message_count_label()
+        layout.addWidget(self.editor)
 
         layout.addStretch()
 
@@ -651,20 +599,14 @@ class GroupIncidentDialog(RigDialogMixin, QDialog):
             self.grid_field.setFocus()
             return False
 
-        # Measure the cleaned message (newlines expanded to the 2-char "||"
-        # placeholder) — that's what actually gets transmitted/stored, and it
-        # can run longer than the raw textbox contents.
-        message = self._clean_message(self.message_edit.toPlainText().strip())
-        max_len = MESSAGE_MAX
-        if len(message) > max_len:
-            show_error(self, f"Message too long (max {max_len} characters)")
-            return False
         # Forwarded incidents keep the original message verbatim, so don't
         # block them on a minimum the original sender may not have enforced.
-        if enforce_min and not getattr(self, "_forward_origin", None) and len(message) < MESSAGE_MIN:
-            show_error(self, f"Message too short (min {MESSAGE_MIN} characters)")
-            self.message_edit.setFocus()
-            return False
+        if enforce_min and not getattr(self, "_forward_origin", None):
+            for name, edit, message in self.editor.visible_fields():
+                if len(message) < MESSAGE_MIN:
+                    show_error(self, f"{name} message too short (min {MESSAGE_MIN} characters)")
+                    edit.setFocus()
+                    return False
 
         return True
 
@@ -690,8 +632,10 @@ class GroupIncidentDialog(RigDialogMixin, QDialog):
         if hasattr(self, '_grid_finder'):
             self._grid_finder.close()
 
-    def _build_message(self) -> str:
+    def _build_message(self, message: str) -> str:
         """Build the Group Incident message string for transmission.
+
+        message: cleaned text, from the editor's ota_text() (radio) or oti_text() (Internet).
 
         Format: CALLSIGN: @GROUP ,GRID,TYPE,ID,PIN,MESSAGE,{##}
         Forwarded: ORIGIN_CALL: @GROUP ,GRID,TYPE,ID,PIN,MESSAGE,{F#}
@@ -700,7 +644,6 @@ class GroupIncidentDialog(RigDialogMixin, QDialog):
         single Pin-to-Map digit ("1"/"0").
         """
         type_code = self._status_code()
-        message = self._clean_message(self.message_edit.toPlainText().strip())
         pin_flag = "1" if self.pin_combo.currentText() == "Yes" else "0"
         group = f"@{self.to_combo.currentText()}"
         if getattr(self, "_forward_origin", None):
@@ -711,7 +654,7 @@ class GroupIncidentDialog(RigDialogMixin, QDialog):
 
     def _capture_save_data(self, frequency: int) -> dict:
         """Capture all widget state needed for DB insert on the main thread."""
-        message = self._clean_message(self.message_edit.toPlainText().strip())
+        message = self.editor.record_text()
         now = QDateTime.currentDateTimeUtc()
         data = {
             'frequency': frequency,
@@ -804,7 +747,7 @@ class GroupIncidentDialog(RigDialogMixin, QDialog):
             self._pending_save_data = self._capture_save_data(0)
             self._pending_save_data['source'] = 0
             self._save_to_database()
-            message = self._build_message()
+            message = self._build_message(self.editor.record_text())
 
             now = QDateTime.currentDateTimeUtc().toString("yyyy-MM-dd HH:mm:ss")
             print(f"\n{'='*60}")
@@ -850,7 +793,7 @@ class GroupIncidentDialog(RigDialogMixin, QDialog):
                 )
                 return
             self.callsign = callsign
-            self._pending_message = self._build_message()
+            self._pending_message = self._build_message(self.editor.oti_text())
             if not getattr(self, '_forward_origin', None):
                 self._pending_save_data = self._capture_save_data(0)
 
@@ -860,6 +803,7 @@ class GroupIncidentDialog(RigDialogMixin, QDialog):
                         self._refresh_and_close()
 
                 submit_to_commsrvr(self, 0, self.callsign, self._pending_message,
+                                   self._pending_save_data['date'],
                                    on_complete=_on_internet_commsrvr_complete)
             else:
                 submit_to_commsrvr(self, 0, self.callsign, self._pending_message)
@@ -884,7 +828,9 @@ class GroupIncidentDialog(RigDialogMixin, QDialog):
         if client is None:
             return
 
-        self._pending_message = self._build_message()
+        # OTA goes out over the radio, OTI to the server: same ID, different text
+        self._pending_message = self._build_message(self.editor.ota_text())
+        self._pending_internet_message = self._build_message(self.editor.oti_text())
 
         self._begin_rf_transmit(client)
 
@@ -903,11 +849,12 @@ class GroupIncidentDialog(RigDialogMixin, QDialog):
                     def _on_radio_commsrvr_complete(global_id: int) -> None:
                         self._save_to_database(frequency, global_id)
                         self._refresh_and_close()
-                    submit_to_commsrvr(self, frequency, self.callsign, self._pending_message,
+                    submit_to_commsrvr(self, frequency, self.callsign, self._pending_internet_message,
+                                       self._pending_save_data['date'],
                                        on_complete=_on_radio_commsrvr_complete)
             elif self.delivery_combo.currentText() != "Limited Reach":
                 # Forwarding path — still submit to commsrvr, no DB write
-                submit_to_commsrvr(self, frequency, self.callsign, self._pending_message)
+                submit_to_commsrvr(self, frequency, self.callsign, self._pending_internet_message)
 
             now = QDateTime.currentDateTimeUtc().toString("yyyy-MM-dd HH:mm:ss")
             freq_mhz = frequency / 1000000.0 if frequency else 0

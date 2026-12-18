@@ -557,6 +557,11 @@ def map_f301_digits_to_fields(digits: str) -> dict:
     return f304_fields
 
 
+# ACK notes that _append_statrep_comment added at the end of a statrep's comments:
+# " ACK sent to @GROUP by CALL" and "||ACK CALL", any number of them.
+_ACK_NOTES_RE = re.compile(r"(?:\|\|ACK [A-Z0-9/]+| ACK sent to \S+ by [A-Z0-9/]+)+$", re.IGNORECASE)
+
+
 def _append_statrep_comment(row_id: int, addition: str, retries: int = 3) -> bool:
     """
     Atomically append text to a statrep row's comments column.
@@ -753,7 +758,7 @@ class ClickableLabel(QtWidgets.QLabel):
         super().mousePressEvent(event)
 
 
-from ui_helpers import UpperCaseLineEdit
+from ui_helpers import UpperCaseLineEdit, message_tooltip, plain_tooltip
 
 
 class _FilterHeader(QtWidgets.QHeaderView):
@@ -1213,10 +1218,12 @@ class ConfigManager:
             'hide_internet_feed': False, 'hide_live_feed': False,
             'save_all_alerts': False, 'save_all_videos': False,
             'selected_rss_feed': list(DEFAULT_RSS_FEEDS.keys())[0],
+            'news_keywords': '',
             'apply_text_normalization': True,
             'unchecked_groups': '',
             'sound_alert_enabled': True,   'sound_alert_file':   sound['alert'],
             'sound_message_enabled': True, 'sound_message_file': sound['message'],
+            'sound_news_enabled': True,    'sound_news_file':    sound['news'],
             'sound_rfi_enabled': True,     'sound_rfi_file':     sound['rfi'],
             'sound_statrep_enabled': True, 'sound_statrep_file': sound['statrep'],
             'weather_radar': False,
@@ -1271,7 +1278,7 @@ class ConfigManager:
         except ValueError:
             legacy = None
         if legacy is not None:
-            for event in ("alert", "message", "rfi", "statrep"):
+            for event in ("alert", "message", "news", "rfi", "statrep"):
                 defaults[f"sound_{event}_enabled"] = legacy
 
         self.directed_config = {
@@ -1298,6 +1305,7 @@ class ConfigManager:
         return {
             'alert':   pick('alarm', 'alert'),
             'message': pick('bell', 'ding'),
+            'news':    pick('double', 'alert'),
             'rfi':     pick('marimbic', 'glass', 'ding'),
             'statrep': pick('ping', 'triple', 'dit'),
         }
@@ -1492,16 +1500,18 @@ class ConfigManager:
     def set_selected_rss_feed(self, feed_name: str) -> None:
         self._save_setting('selected_rss_feed', feed_name)
 
+    def get_news_keywords(self) -> List[str]:
+        """Key words watched for in the news feed (Settings > News Feed Key Words)."""
+        raw = self.directed_config.get('news_keywords', '')
+        return [k.strip() for k in raw.split(',') if k.strip()]
+
+    def set_news_keywords(self, keywords: List[str]) -> None:
+        self._save_setting('news_keywords', ','.join(keywords))
+
 
 # =============================================================================
 # RSSFetcher - Fetches and parses RSS news feeds
 # =============================================================================
-
-def _plain_tooltip(text: str) -> str:
-    """A tooltip that always shows `text` as typed. Qt renders a tooltip as rich text when
-    it merely looks like markup, and remarks/memos can contain "<" characters."""
-    return QtCore.Qt.convertFromPlainText(str(text))
-
 
 def _guard_slot(func):
     """Decorator for UI slots that open dialogs: an exception escaping a Qt slot aborts
@@ -3163,7 +3173,8 @@ class _PersistentCheckMenu(_MenuBarMenu):
 
 class SoundPlayer:
     """
-    Plays short notification sounds for inbound StatRep / Message / RFI / Alert events.
+    Plays short notification sounds for inbound StatRep / Message / RFI / Alert events
+    and for News Feed Alerts.
 
     Per-event filename and enable flag live in ConfigManager; the dialog can
     call reload(event) to swap files at runtime without restarting the app.
@@ -3171,7 +3182,7 @@ class SoundPlayer:
     doesn't get GC'd mid-play. Missing files are tolerated silently.
     """
 
-    EVENTS = ("statrep", "message", "rfi", "alert")
+    EVENTS = ("statrep", "message", "rfi", "alert", "news")
     VOLUME = 0.8
 
     def __init__(self, config: "ConfigManager", sounds_dir: str = SOUNDS_DIR):
@@ -4092,6 +4103,7 @@ class MainWindow(QtWidgets.QMainWindow):
             ("js8_connectors",    "JS8 Connectors",    self._on_js8_connectors),
             ("qrz_enable",     "QRZ Settings",    self._on_qrz_enable),
             ("sound_settings", "Sound Settings",  self._on_sound_settings),
+            ("news_keywords",  "News Feed Key Words", self._on_news_keywords),
             ("manage_watchlists", "Manage Watchlists", self._on_manage_watchlists),
             ("themes",            "Themes Manager",    self._on_themes),
         ]
@@ -6488,7 +6500,8 @@ class MainWindow(QtWidgets.QMainWindow):
         row_id: int,
         stored_callsign: str,
         incoming_callsign: str,
-        incoming_global_id: int = 0
+        incoming_global_id: int = 0,
+        full_text: dict = None
     ) -> None:
         """
         Carry the richer values from a discarded duplicate onto the row we keep.
@@ -6496,7 +6509,9 @@ class MainWindow(QtWidgets.QMainWindow):
         Prefers the suffixed callsign: if the stored row has the bare base (N0DDK)
         and the duplicate carries the suffix the operator transmitted (N0DDK/P),
         promote the stored row so the fuller callsign survives no matter which copy
-        arrived first. Also backfills global_id when the stored row lacks one.
+        arrived first. Also backfills global_id when the stored row lacks one, and
+        with it the full text: a record copied by radio holds only the short OTA
+        text, while the server's copy has the complete OTI text (split_message.py).
 
         Args:
             table: Table name
@@ -6504,6 +6519,7 @@ class MainWindow(QtWidgets.QMainWindow):
             stored_callsign: from_callsign currently on that row
             incoming_callsign: from_callsign of the duplicate being discarded
             incoming_global_id: global_id from the duplicate (0 when absent/unsupported)
+            full_text: columns to copy from a server duplicate, from _server_text()
         """
         if "/" in (incoming_callsign or "") and "/" not in (stored_callsign or ""):
             try:
@@ -6519,17 +6535,47 @@ class MainWindow(QtWidgets.QMainWindow):
             except sqlite3.Error:
                 pass
 
-        if incoming_global_id:
-            try:
-                with db_connect() as conn:
-                    conn.execute(
-                        f"UPDATE {table} SET global_id = ? "
-                        f"WHERE id = ? AND (global_id IS NULL OR global_id = 0)",
-                        (incoming_global_id, row_id)
-                    )
-                    conn.commit()
-            except sqlite3.Error:
-                pass
+        if not incoming_global_id:
+            return
+        assignments, values = ["global_id = ?"], [incoming_global_id]
+        try:
+            with db_connect() as conn:
+                for column, value in (full_text or {}).items():
+                    if column == "comments":
+                        # Replace the sender's text but keep the ACK notes after it. The
+                        # notes are cut from the live column inside the UPDATE, so one
+                        # appended at this very moment is kept too.
+                        row = conn.execute(f"SELECT comments FROM {table} WHERE id = ?", (row_id,)).fetchone()
+                        stored = (row[0] if row else "") or ""
+                        notes = _ACK_NOTES_RE.search(stored)
+                        text_len = notes.start() if notes else len(stored)
+                        assignments.append("comments = ? || substr(COALESCE(comments, ''), ?)")
+                        values += [value, text_len + 1]
+                    else:
+                        assignments.append(f"{column} = ?")
+                        values.append(value)
+                cur = conn.execute(
+                    f"UPDATE {table} SET {', '.join(assignments)} "
+                    f"WHERE id = ? AND (global_id IS NULL OR global_id = 0)",
+                    (*values, row_id)
+                )
+                conn.commit()
+            if full_text and cur.rowcount:
+                # Tells _handle_commsrvr_data_messages to reload the table
+                self._insert_state.updated_type = "statrep" if table == "statrep" else "message"
+        except sqlite3.Error as e:
+            # The server sends a record once, so have the feed send this one again
+            self._insert_state.failed = True
+            print(f"{ConsoleColors.ERROR}ERROR: Could not update {table} {row_id} from the server copy: {e}{ConsoleColors.RESET}")
+
+    @staticmethod
+    def _server_text(table: str, data: dict) -> dict:
+        """The text columns a server copy (source 2 or 3) may update on a record we
+        already have. Empty for radio copies, which never replace text."""
+        if data.get('source') not in (2, 3):
+            return {}
+        columns = {"statrep": ("comments",), "messages": ("message", "rfi")}.get(table, ())
+        return {c: data[c] for c in columns if c in data}
 
     def _insert_message_data(
         self,
@@ -6539,7 +6585,8 @@ class MainWindow(QtWidgets.QMainWindow):
         id_field: str,
         msg_type: str,
         from_callsign: str,
-        extra_info: str = ""
+        extra_info: str = "",
+        update_text: bool = True
     ) -> str:
         """
         Generic database insert with standardized error handling.
@@ -6552,11 +6599,14 @@ class MainWindow(QtWidgets.QMainWindow):
             msg_type: Return value on success (e.g., "statrep", "message")
             from_callsign: Sender callsign for logging
             extra_info: Optional extra info for success message (e.g., " (FORWARDED)")
+            update_text: let a server copy replace the text of a record we already have
+                (False for forwarded copies, whose text has "Forwarded By" added)
 
         Returns:
             msg_type on success, empty string on failure
         """
         self._insert_state.last_row_id = None   # set below once a row was inserted
+        full_text = self._server_text(table, data) if update_text else {}
         # Suffix-insensitive duplicate check. The UNIQUE indexes key on the literal
         # from_callsign, so a record saved locally as N0DDK/P and returned by the
         # commsrvr as N0DDK does not collide and would be written twice. Compare the
@@ -6573,7 +6623,7 @@ class MainWindow(QtWidgets.QMainWindow):
                 print(f"[{rig_name}] Skipping duplicate {msg_type.upper()} {data.get(id_field, '')} from {from_callsign} — already received (Global ID: {incoming_global_id})")
                 self._upgrade_duplicate_row(
                     table, _ex_id, _ex_call, data['from_callsign'],
-                    incoming_global_id if 'global_id' in data else 0
+                    incoming_global_id if 'global_id' in data else 0, full_text
                 )
                 return ""
 
@@ -6614,18 +6664,14 @@ class MainWindow(QtWidgets.QMainWindow):
                 incoming_global_id = data.get('global_id', 0)
                 print(f"[{rig_name}] Skipping duplicate {msg_type.upper()} {data.get(id_field, '')} from {from_callsign} — already received (Global ID: {incoming_global_id})")
                 if incoming_global_id and 'date' in data and 'from_callsign' in data:
-                    # The 3-character id repeats every day and across senders: match the
-                    # whole UNIQUE key (date, id, from_callsign) so only the colliding row is touched.
-                    try:
-                        with db_connect() as conn:
-                            conn.execute(
-                                f"UPDATE {table} SET global_id = ? WHERE date = ? AND {id_field} = ? "
-                                f"AND from_callsign = ? AND (global_id IS NULL OR global_id = 0)",
-                                (incoming_global_id, data['date'], id_val, data['from_callsign'])
-                            )
-                            conn.commit()
-                    except sqlite3.Error:
-                        pass
+                    # The row was added between the check above and this insert
+                    existing = self._find_callsign_duplicate(
+                        table, id_field, data['date'], id_val, data['from_callsign']
+                    )
+                    if existing:
+                        self._upgrade_duplicate_row(
+                            table, *existing, data['from_callsign'], incoming_global_id, full_text
+                        )
             else:
                 print(f"{ConsoleColors.WARNING}[{rig_name}] WARNING: Database constraint violation: {e}{ConsoleColors.RESET}")
         except sqlite3.Error as e:
@@ -6899,6 +6945,7 @@ class MainWindow(QtWidgets.QMainWindow):
 
                     # Parse using unified parser (source=2 for Internet)
                     self._insert_state.failed = False
+                    self._insert_state.updated_type = None
                     msg_type, _ = self._parse_commstat_message(
                         "COMMSRVR", from_callsign, message_value, target, "", freq, db, utc, source=2, global_id=data_id
                     )
@@ -6911,6 +6958,9 @@ class MainWindow(QtWidgets.QMainWindow):
                     if msg_type:
                         processed_count += 1
                         data_types_processed.add(msg_type)
+                    elif self._insert_state.updated_type:
+                        # A record we copied by radio now has its full text: show it
+                        data_types_processed.add(self._insert_state.updated_type)
 
                 except Exception as e:
                     print(f"Error parsing data line (ID {data_id}): {e}")
@@ -7602,7 +7652,7 @@ class MainWindow(QtWidgets.QMainWindow):
                 elif col == _MEMO_COL:
                     item = QTableWidgetItem(str(raw))
                     if raw:
-                        item.setToolTip(_plain_tooltip(raw))
+                        item.setToolTip(plain_tooltip(raw))
                 else:
                     item = QTableWidgetItem(str(raw))
 
@@ -9536,6 +9586,9 @@ window.commstatBouncePin = function(srid) {
         self.newsfeed_text = ""
         self.newsfeed_chars = 0
         self.rss_fetcher = RSSFetcher()
+        self._news_alert_seen: Set[str] = set()   # titles already reported this session
+        self._news_alert_pending: list = []       # matches waiting to be shown
+        self._news_alert_dialog = None            # the open News Feed Alert, if any
         self.headline_index = 0
         self.headlines: List[str] = []
 
@@ -9714,6 +9767,41 @@ window.commstatBouncePin = function(srid) {
         self.headlines = self.rss_fetcher.get_headlines(feed_url)
         self.headline_index = 0
         self._display_current_headline()
+        self._check_news_keywords()
+
+    def _check_news_keywords(self) -> None:
+        """Report headlines that contain one of the user's key words. Each story is
+        reported once per session; an empty key word list turns this off."""
+        keywords = self.config.get_news_keywords()
+        if not keywords:
+            return
+        from news_alerts import find_matches
+        stories = find_matches(
+            self.headlines, self.rss_fetcher.links, keywords, self._news_alert_seen)
+        if not stories:
+            return
+        self._news_alert_pending.extend(stories)
+        self._queue_notification_sound("news")
+        QTimer.singleShot(0, self._show_news_alert)   # the popup waits for the user
+
+    def _show_news_alert(self) -> None:
+        """Show the waiting stories in the News Feed Alert popup, or add them to the
+        one that is already open."""
+        stories, self._news_alert_pending = self._news_alert_pending, []
+        if not stories:
+            return
+        if self._news_alert_dialog is not None:
+            self._news_alert_dialog.add_stories(stories)
+            return
+        Cls = self._resolve_dialog_class("news_alerts", "NewsAlertDialog")
+        dlg = Cls(self, **self._help_theme_colors())
+        dlg.add_stories(stories)
+        self._news_alert_dialog = dlg
+        try:
+            dlg.exec_()
+        finally:
+            self._news_alert_dialog = None
+            dlg.deleteLater()
 
     def _refresh_rss_feed(self) -> None:
         """Refresh RSS feed periodically."""
@@ -10415,15 +10503,11 @@ window.commstatBouncePin = function(srid) {
             # Decode || newline placeholders in statrep remarks and messages
             raw_message = None
             if is_statrep_table and col_num == StatRepCol.COMMENTS and "||" in display_value:
-                decoded_remarks = display_value.replace("||", "\n")
                 display_value = display_value.replace("||", " ")
             elif is_message_table and col_num == 7:
                 if "||" in display_value:
                     raw_message = display_value      # preserve real body for detail dialog
                 display_value = display_value.replace("||", " ")
-                decoded_remarks = None
-            else:
-                decoded_remarks = None
 
             # Handle SNR (db) column (first column)
             if (is_statrep_table or is_message_table) and col_num == 0:
@@ -10520,9 +10604,9 @@ window.commstatBouncePin = function(srid) {
             elif (is_statrep_table and col_num in (StatRepCol.FREQ, StatRepCol.FROM_CALLSIGN, StatRepCol.GLOBAL_ID, StatRepCol.SR_ID)) or (is_message_table and col_num in (2, 3, 5, 6)):
                 item.setFont(QtGui.QFont("Roboto", -1))
 
-            # Add tooltip for multi-line remarks
-            if decoded_remarks:
-                item.setToolTip(_plain_tooltip(decoded_remarks))
+            # Full text on hover: StatRep comments and messages
+            if (is_statrep_table and col_num == StatRepCol.COMMENTS) or (is_message_table and col_num == 7):
+                item.setToolTip(message_tooltip(value))
 
             # Store raw message text (with ||) so detail dialog can show newlines
             if raw_message is not None and is_message_table and col_num == 7:
@@ -11317,7 +11401,7 @@ window.commstatBouncePin = function(srid) {
         date_only, _ = parse_message_datetime(utc)
 
         # Commsrvr duplicate detection: if we already have this record, only update
-        # global_id. Callsigns are matched on their base form so the copy returned by
+        # global_id and the comments. Callsigns are matched on their base form so the copy returned by
         # the server (N0DDK) still matches the one we stored locally (N0DDK/P).
         if source == 2:
             _existing = self._find_callsign_duplicate(
@@ -11326,7 +11410,8 @@ window.commstatBouncePin = function(srid) {
             if _existing:
                 _ex_id, _ex_call = _existing
                 self._upgrade_duplicate_row(
-                    "statrep", _ex_id, _ex_call, from_callsign, global_id
+                    "statrep", _ex_id, _ex_call, from_callsign, global_id,
+                    {} if is_forwarded else {"comments": comments}
                 )
                 print(f"[{rig_name}] Skipping duplicate STATREP {sr_id} from {from_callsign} — already received (Global ID: {global_id})")
                 return ("", None)
@@ -11361,7 +11446,8 @@ window.commstatBouncePin = function(srid) {
 
         fwd_marker = " (FORWARDED)" if is_forwarded else ""
         result = self._insert_message_data(
-            rig_name, "statrep", data, "sr_id", "statrep", from_callsign, fwd_marker
+            rig_name, "statrep", data, "sr_id", "statrep", from_callsign, fwd_marker,
+            update_text=not is_forwarded
         )
         if result:
             self._defer_grid_upgrade(from_callsign, statrep_grid)
@@ -11615,7 +11701,8 @@ window.commstatBouncePin = function(srid) {
 
         fwd_marker = " (FORWARDED)" if is_forwarded else ""
         result = self._insert_message_data(
-            rig_name, "statrep", data, "sr_id", "statrep", from_callsign, fwd_marker
+            rig_name, "statrep", data, "sr_id", "statrep", from_callsign, fwd_marker,
+            update_text=not is_forwarded
         )
         if result:
             self._defer_grid_upgrade(from_callsign, event_grid)
@@ -12349,6 +12436,14 @@ window.commstatBouncePin = function(srid) {
         dlg = Cls(self.config, self._sound_player, parent=self)
         dlg.exec_()
 
+    def _on_news_keywords(self) -> None:
+        """Open News Feed Key Words, then check the current headlines against the list."""
+        Cls = self._resolve_dialog_class("news_alerts", "NewsKeywordsDialog")
+        dlg = Cls(self.config, parent=self)
+        dlg.exec_()
+        dlg.deleteLater()
+        self._check_news_keywords()
+
     def _show_image_dialog(
         self,
         title: str,
@@ -12495,6 +12590,8 @@ def main() -> None:
 
     QtWidgets.QApplication.setAttribute(Qt.AA_EnableHighDpiScaling, True)
     QtWidgets.QApplication.setAttribute(Qt.AA_UseHighDpiPixmaps, True)
+    # No "?" button in dialog title bars (Windows adds one by default)
+    QtWidgets.QApplication.setAttribute(Qt.AA_DisableWindowContextHelpButton, True)
     app = QtWidgets.QApplication(sys.argv)
     theme.apply_to_app(app, DEFAULT_COLORS)   # Linux: Fusion style + theme palette
     theme.watch_title_bars(app)               # Windows: title bars for dark/medium themes

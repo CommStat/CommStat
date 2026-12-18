@@ -12,14 +12,21 @@ The dialog chrome (title strip, body, Close button) comes from
 ui_helpers.show_help_dialog; everything below is content.
 """
 
+import os
+
 from PyQt5 import QtWidgets
 from PyQt5.QtCore import Qt, QUrl
+from PyQt5.QtGui import QDesktopServices
 
 import theme
-from constants import DEFAULT_COLORS, COLOR_BTN_CLOSE, COLOR_LINK, COLOR_GRID_LINE, TELEGRAM_INVITE_URL
+from constants import DEFAULT_COLORS, COLOR_BTN_CLOSE, COLOR_LINK, COLOR_GRID_LINE, TELEGRAM_INVITE_URL, USER_MANUAL_URL
 from ui_helpers import (
-    make_button, make_title_strip, apply_standard_dialog_chrome, show_help_dialog, open_external_url,
+    make_button, make_title_strip, apply_standard_dialog_chrome, show_help_dialog, open_external_url, show_error,
 )
+
+# The copy of the manual installed with CommStat, readable with no Internet.
+_LOCAL_MANUAL_PDF = os.path.join(
+    os.path.dirname(os.path.abspath(__file__)), "docs", "user-manual", "CommStat-User-Manual.pdf")
 
 
 _PROG_BG  = DEFAULT_COLORS.get("menu_background", "#000000")
@@ -33,14 +40,14 @@ _PANEL_FG = DEFAULT_COLORS.get("module_foreground",  "#000000")
 # card, not a help document, and a scrolling body frame would look wrong here.
 
 class AboutDialog(QtWidgets.QDialog):
-    """Menu-bar About: who develops CommStat, credits, then the Telegram
-    community link (the help).
+    """Menu-bar About: who develops CommStat, credits, then the two
+    help sections (Telegram community, user manual).
 
     The colors default to DEFAULT_COLORS; the main window passes the live theme."""
 
     def __init__(self, parent=None, panel_bg=None, panel_fg=None, prog_bg=None, prog_fg=None):
         super().__init__(parent)
-        apply_standard_dialog_chrome(self, "About", 680, 450)
+        apply_standard_dialog_chrome(self, "About", 680, 560)
         self._panel_bg = panel_bg or _PANEL_BG
         self._panel_fg = panel_fg or _PANEL_FG
         self._prog_bg = prog_bg or _PROG_BG
@@ -93,38 +100,45 @@ class AboutDialog(QtWidgets.QDialog):
             "been invaluable. CommStat would not be where it is today without his "
             "contributions. Thank you, Rich!"))
 
-        rule = QtWidgets.QFrame()
-        rule.setFixedHeight(1)
-        rule.setStyleSheet(f"background-color: {COLOR_GRID_LINE}; border: none;")
-        layout.addWidget(rule)
-
-        layout.addWidget(text("Help", heading_style))
-
-        msg = QtWidgets.QLabel("Click this link to join the Telegram community.")
-        msg.setStyleSheet(body_style)
-        msg.setAlignment(Qt.AlignCenter)
-        msg.setWordWrap(True)
-        layout.addWidget(msg)
-
-        layout.addSpacing(2)
-
         # The theme's link color (a QLabel link otherwise takes Qt's default
         # blue), nudged only if it cannot be read on the panel background.
         link_color = theme.readable_on(COLOR_LINK, self._panel_bg, theme.MIN_TEXT_CONTRAST)
-        link = QtWidgets.QLabel(
-            f'<a href="{TELEGRAM_INVITE_URL}" style="color:{link_color};">{TELEGRAM_INVITE_URL}</a>'
-        )
-        link.setTextInteractionFlags(Qt.TextBrowserInteraction)
-        link.linkActivated.connect(
-            lambda url: open_external_url(
-                self, QUrl(url),
-                panel_bg=self._panel_bg, prog_bg=self._prog_bg, prog_fg=self._prog_fg,
+
+        def add_section(heading: str, content: str, url: str) -> None:
+            """A dividing line, then a heading, its text and a clickable link."""
+            rule = QtWidgets.QFrame()
+            rule.setFixedHeight(1)
+            rule.setStyleSheet(f"background-color: {COLOR_GRID_LINE}; border: none;")
+            layout.addWidget(rule)
+            layout.addWidget(text(heading, heading_style))
+            layout.addWidget(text(content))
+            link = text(f'<a href="{url}" style="color:{link_color};">{url}</a>')
+            link.setTextInteractionFlags(Qt.TextBrowserInteraction)
+            link.linkActivated.connect(
+                lambda clicked: open_external_url(
+                    self, QUrl(clicked),
+                    panel_bg=self._panel_bg, prog_bg=self._prog_bg, prog_fg=self._prog_fg,
+                )
             )
-        )
-        link.setStyleSheet(body_style)
-        link.setAlignment(Qt.AlignCenter)
-        link.setWordWrap(True)
-        layout.addWidget(link)
+            layout.addWidget(link)
+
+        add_section(
+            "Online Community Help",
+            "Join the CommStat community on Telegram to ask questions and get help "
+            "from other users.",
+            TELEGRAM_INVITE_URL)
+        add_section(
+            "User Manual",
+            "An online user guide is available at the CommStat website, along with "
+            "a downloadable PDF version.",
+            USER_MANUAL_URL)
+
+        pdf_link = text(
+            f'<a href="local-manual" style="color:{link_color};">'
+            "Open the PDF manual on this computer</a> (no Internet needed)")
+        pdf_link.setTextInteractionFlags(Qt.TextBrowserInteraction)
+        pdf_link.linkActivated.connect(lambda _href: self._open_local_manual())
+        layout.addWidget(pdf_link)
 
         layout.addStretch()
 
@@ -135,6 +149,13 @@ class AboutDialog(QtWidgets.QDialog):
         close_btn.clicked.connect(self.reject)
         btn_row.addWidget(close_btn)
         layout.addLayout(btn_row)
+
+    def _open_local_manual(self) -> None:
+        """Open the installed PDF manual. A local file, so Off-Grid Mode does not apply."""
+        if not os.path.isfile(_LOCAL_MANUAL_PDF):
+            show_error(self, f"The PDF manual was not found on this computer:\n{_LOCAL_MANUAL_PDF}")
+        elif not QDesktopServices.openUrl(QUrl.fromLocalFile(_LOCAL_MANUAL_PDF)):
+            show_error(self, f"Could not open the PDF manual:\n{_LOCAL_MANUAL_PDF}")
 
 
 # ── Settings menu ▸ Alerts, Msgs & Videos ▸ Help ───────────────────────────────
