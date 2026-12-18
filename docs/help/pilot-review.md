@@ -52,7 +52,7 @@ python tools/preview_help.py
 python tools/preview_help.py --topic rfi.watch-floor
 ```
 
-Checks (Python/PyQt5, pandas and development-only lxml):
+Checks (Python/PyQt5, pandas and development-only lxml/pypdfium2):
 
 ```
 python tools/build_help_topics.py --check

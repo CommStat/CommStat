@@ -82,29 +82,39 @@ class PDFExportTests(unittest.TestCase):
         self.assertEqual(clean, '<p>See Related setup.</p>')
 
     def test_print_body_stays_visible_with_a_white_system_text_palette(self):
-        from PyQt5.QtCore import QRectF, QSizeF
-        from PyQt5.QtGui import QPalette, QColor, QImage, QPainter, QTextDocument, QFont
+        # Inspect the actual PDF's instruction glyphs through an independent
+        # renderer. QImage text rendering is not the production print backend.
+        import pypdfium2
+        from PyQt5.QtGui import QPalette, QColor
         original = APP.palette()
         dark = QPalette(original)
         dark.setColor(QPalette.Text, QColor('white'))
         dark.setColor(QPalette.WindowText, QColor('white'))
         APP.setPalette(dark)
         try:
-            image = QImage(500, 500, QImage.Format_ARGB32)
-            image.fill(QColor('white'))
-            document = QTextDocument()
-            document.documentLayout().setPaintDevice(image)
-            document.setDefaultFont(QFont('Sans Serif', 10))
-            document.setPageSize(QSizeF(500, 500))
-            document.setHtml('<h1>Readable Help body</h1><p>Visible instructions on white paper.</p>')
-            document.documentLayout().documentSize()  # Match the PDF layout pass before painting.
-            self.assertGreater(document.begin().layout().lineCount(), 0)
-            painter = QPainter(image)
-            help_export._draw_document_page(document, painter, QRectF(0, 0, 500, 500))
-            painter.end()
-            dark_pixels = sum(image.pixelColor(x, y).lightness() < 128
-                              for y in range(500) for x in range(500))
-            self.assertGreater(dark_pixels, 100, 'Help text disappeared under the dark application palette; lines=' + str(document.begin().layout().lineCount()) + ', foreground=' + document.begin().charFormat().foreground().color().name())
+            help_export.export_help_pdf(TOPICS, self.path, META)
+            with pypdfium2.PdfDocument(self.path) as pdf:
+                page = pdf[0]
+                text = page.get_textpage()
+                match = text.search('Offline instructions').get_next()
+                self.assertIsNotNone(match, 'Instruction text missing from PDF')
+                count = text.count_rects(*match)
+                self.assertGreater(count, 0)
+                rectangles = [text.get_rect(index) for index in range(count)]
+                left = min(rect[0] for rect in rectangles)
+                bottom = min(rect[1] for rect in rectangles)
+                right = max(rect[2] for rect in rectangles)
+                top = max(rect[3] for rect in rectangles)
+                bitmap = page.render(scale=2)
+                pixels = bitmap.to_numpy()
+                height = page.get_height()
+                crop = pixels[int((height-top)*2):int((height-bottom)*2)+1,
+                              int(left*2):int(right*2)+1, :3]
+                dark_pixels = (crop.min(axis=2) < 128).sum()
+                self.assertGreater(dark_pixels, 100, 'PDF instruction glyphs disappeared under the dark application palette')
+                bitmap.close()
+                text.close()
+                page.close()
         finally:
             APP.setPalette(original)
 
