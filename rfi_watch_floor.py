@@ -19,13 +19,14 @@ WINDOW_TITLE = "RFI Watch Floor by KD9DSS"
 """
 RFI Watch Floor for CommStat.
 
-Lists every RFI (messages.rfi = 1) and RFI reply (rfi = 2), groups each reply
-under the RFI it answers, and gives every RFI a status:
+Lists every RFI and RFI reply (messages.rfi = 2), groups each reply under the RFI
+it answers, and shows every RFI's status. The status is stored in the RFI's own
+messages.rfi and kept up to date by rfi_status.py:
 
-    New         no replies yet
-    In Process  only claim replies ("I got this", "checking", ...)
-    Answered    at least one real reply
-    Closed      a reply says the RFI is closed / complete
+    New (1)         no replies yet
+    In Process (5)  only claim replies ("I got this", "checking", ...)
+    Answered (6)    at least one real reply
+    Closed (7)      a reply says the RFI is closed / complete
 
 The right-hand Presence panel (from Rich's V1.7) shows who is on the Watch
 Floor ("{IN}" / "{OUT}" messages to the WATCHER group) and the
@@ -59,7 +60,14 @@ from text_utils import base_callsign
 import theme
 from spell_check import attach_spell_check
 from constants import COLOR_MUTED_TEXT, COLOR_LINK, COLOR_DISABLED_TEXT, COLOR_GRID_LINE, COLOR_SELECTION_BG, COLOR_SELECTION_FG, COLOR_TOOLTIP_BG, COLOR_TOOLTIP_FG
-from constants import COLOR_INPUT_BG, RFI_WATCHER_REPORT
+from constants import (
+    COLOR_INPUT_BG, RFI_ANSWERED, RFI_CLOSED, RFI_IN_PROCESS, RFI_NEW, RFI_REPLY, RFI_REQUESTS,
+    RFI_WATCHER_REPORT,
+)
+from rfi_status import (
+    QUOTE_SEPARATOR, REPORT_TRIGGER, _REPLY_PREFIX_RE, has_report_trigger, is_claim, is_close,
+    is_report, match_all,
+)
 from constants import (
     CONFIG_FILE, DATABASE_FILE, DEFAULT_COLORS, FONT_MONO, FONT_ROBOTO, FONT_ROBOTO_STACK,
     COLOR_BTN_BLUE, COLOR_BTN_GREEN, COLOR_BTN_GRAY, COLOR_BTN_RED, COLOR_BTN_HELP,
@@ -103,54 +111,27 @@ _DEFAULT_PRESENCE_WINDOW = "Last 24 hours"
 _ROSTER_STAR = "★"
 _URL_RE = re.compile(r"https?://[^\s<>\]\)\"'|]+")
 
-# Only a reply's OWN text is ever checked: the text after the "RFI <id> Reply - "
-# label and before the "----------" that starts the quoted RFI.
-
-# A claim is a reply that STARTS with one of these (whole words) and is short.
-CLAIM_PHRASES = [
-    "i got this", "got this", "i got it", "got it", "i have this", "i have it",
-    "checking", "i will respond", "i will reply", "will reply", "on it",
-]
-CLAIM_MAX_LEN = 80
-_CLAIM_RE = re.compile(
-    r"^(?:" + "|".join(re.escape(p) for p in sorted(CLAIM_PHRASES, key=len, reverse=True)) + r")\b",
-    re.IGNORECASE,
-)
-
-# A close is a reply that IS one of these, ignoring case and punctuation
-# ("Closed*", "Closed.", "RFI complete", "Has been answered, thank you").
-_CLOSE_RE = re.compile(
-    r"^(?:rfi )?(?:closed|complete|completed|is closed|is complete|has been answered"
-    r"|answered thank you|answered thanks)(?: thank you| thanks)?$"
-)
-
-# "RFI 3810 Reply - ", "RFI Y24 Reply - ", or "RFI Reply - "
-_REPLY_PREFIX_RE = re.compile(r"^\s*RFI(?:\s+[A-Z0-9]+)?\s+Reply\s*[-:]?\s*", re.IGNORECASE)
-# The Global ID in a reply's label, else anywhere (e.g. in the quoted RFI).
-_GID_LABEL_RE = re.compile(r"^\s*RFI\s+(\d+)\s+Reply\b", re.IGNORECASE)
-_GID_ANY_RE = re.compile(r"\bRFI\s+(\d+)\b", re.IGNORECASE)
-QUOTE_SEPARATOR = "----------"
-REPORT_TRIGGER = "RFI Watcher Report*"
-_OLD_REPORT_TRIGGER = "RFI Watch Floor Report*"
 REPORT_LIMIT = 1500          # CommStat's message limit (split_message.OTI_MAX)
 
 AUTO_REFRESH_MS = 30000
 
-STATUSES = ("New", "In Process", "Answered", "Closed")
-NOT_CLOSED = "Not Closed"          # filter: New + In Process + Answered
-FILTER_BUTTONS = ("New", "In Process", NOT_CLOSED, "Closed")
+# An RFI's messages.rfi value -> its status. Each status has a filter button.
+STATUS_NAMES = {
+    RFI_NEW: "New", RFI_IN_PROCESS: "In Process", RFI_ANSWERED: "Answered", RFI_CLOSED: "Closed",
+}
+STATUSES = tuple(STATUS_NAMES.values())
 
 # Filter button colors.
 STATUS_BTN_COLORS = {
     "New":        "#c62828",
     "In Process": "#ef6c00",
-    NOT_CLOSED:   COLOR_BTN_GREEN,
+    "Answered":   COLOR_BTN_GREEN,
     "Closed":     COLOR_BTN_GRAY,
 }
 STATUS_DESCRIPTIONS = {
     "New":        "no replies",
     "In Process": "claimed",
-    NOT_CLOSED:   "still open",
+    "Answered":   "answered, not closed yet",
     "Closed":     "finished",
 }
 _SELECTED_BTN_BG = "#90ee90"
@@ -191,7 +172,7 @@ _GID_COL = COLUMNS.index("GID")
 # Message cell colors by messages.rfi, the same as CommStat's Messages table:
 # RFI pink, reply gray, Watcher Report green, at the theme's status level.
 _RFI_ROW_COLORS = theme.rfi_row_colors()
-_MESSAGE_CELL_BG = {1: _RFI_ROW_COLORS["rfi"], 2: _RFI_ROW_COLORS["reply"],
+_MESSAGE_CELL_BG = {**dict.fromkeys(RFI_REQUESTS, _RFI_ROW_COLORS["rfi"]), RFI_REPLY: _RFI_ROW_COLORS["reply"],
                     RFI_WATCHER_REPORT: _RFI_ROW_COLORS["report"]}
 _MESSAGE_CELL_FG = _RFI_ROW_COLORS["text"]
 _SEPARATOR_ROW_H = 8         # the empty row between reports and RFI groups
@@ -221,7 +202,7 @@ RFI traffic arrives. Dates and times are <b>UTC</b>.</p>
 <tr><th>Part</th><th>What it is for</th></tr>
 <tr><td><b>RFI list</b></td><td>Every RFI and its replies. Click a row to see the full
 message below. Click the From callsign to open the message with its QRZ details.</td></tr>
-<tr><td><b>Status filters</b></td><td>New, In Process, Not Closed, Closed. The number
+<tr><td><b>Status filters</b></td><td>New, In Process, Answered, Closed. The number
 under each button is its count. Click again to show everything.</td></tr>
 <tr><td><b>Date filters</b></td><td>From Date and To Date limit the list. The From Date
 is remembered between sessions.</td></tr>
@@ -235,7 +216,7 @@ Create Watcher Report.</td></tr>
 <h3>A typical watch</h3>
 <ol>
 <li>Open the Watch Floor. Presence is shown by default for new users.</li>
-<li>Click <b>Not Closed</b> to see everything that still needs attention.</li>
+<li>Check <b>New</b>, <b>In Process</b>, then <b>Answered</b> for RFIs that still need attention.</li>
 <li>Check In if you can look at CommStat at least once an hour.</li>
 <li>Claim an RFI with <b>I Got This</b>, then <b>Answer</b> it.</li>
 <li>Check Out when you leave.</li>
@@ -251,15 +232,16 @@ checked, never the RFI quoted beneath it.</p>
 answered yet. A claim is a short reply that starts with "I got this", "Got it",
 "Checking", ...</td></tr>
 <tr><td bgcolor="#d4edda"><b>Answered</b></td><td>At least one reply contains a real
-answer.</td></tr>
+answer, but nobody has closed it yet.</td></tr>
 <tr><td bgcolor="#e9ecef"><b>Closed</b></td><td>A reply that is only "Closed" (or
 "Closed*", "Complete", "RFI closed") was sent.</td></tr>
 </table>
-<p>A reply such as "Highway 12 is closed" is an answer, not a close.</p>
+<p>A reply such as "Highway 12 is closed" is an answer, not a close. A status only moves
+forward: a later reply never reopens a closed RFI.</p>
 <h3>Filters</h3>
 <p>Click a filter to show only those RFIs; click it again to show everything.
-<b>Not Closed</b> shows New, In Process and Answered RFIs: start a shift there to see
-everything that still needs attention.</p>
+Start a shift with <b>New</b>, then <b>In Process</b>, then <b>Answered</b>: together they
+are everything that still needs attention.</p>
 """),
     ("Working with RFIs", """
 <h3>Creating</h3>
@@ -370,7 +352,7 @@ the first check-in to today. Today is measured against the hours that have passe
 """),
     ("Tips and best practice", """
 <ul>
-<li>Start a shift on <b>Not Closed</b> so you see everything that still needs attention.</li>
+<li>Start a shift by checking <b>New</b>, <b>In Process</b> and <b>Answered</b>: those RFIs are still open.</li>
 <li>Claim an RFI with I Got This only if you can answer it.</li>
 <li>Put the real answer in Answer. Let the station that sent the RFI close it.</li>
 <li>Check In when you are available and Check Out when you leave.</li>
@@ -394,64 +376,6 @@ def gid_number(gid: str) -> Optional[int]:
         return None
 
 
-def own_text(message: str) -> str:
-    """A reply's own words: the text before the quoted RFI ("----------"), with
-    stored newlines ("||") as spaces and the "RFI <id> Reply - " label removed."""
-    text = (message or "").split(QUOTE_SEPARATOR, 1)[0]
-    text = text.replace("||", " ")
-    text = _REPLY_PREFIX_RE.sub("", text)
-    text = re.sub(r"\s+", " ", text)
-    return text.strip(" -—|")
-
-
-def _plain(text: str) -> str:
-    """Lowercase with punctuation removed: "Closed*" -> "closed"."""
-    return re.sub(r"\s+", " ", re.sub(r"[^a-z0-9 ]+", " ", text.lower())).strip()
-
-
-def is_close(message: str) -> bool:
-    """True when the reply's own text is only a close ("Closed", "Closed*", "RFI complete")."""
-    return bool(_CLOSE_RE.match(_plain(own_text(message))))
-
-
-def is_claim(message: str) -> bool:
-    """True when the reply only claims the RFI: it starts with a claim phrase
-    and is short. An empty reply counts as a claim."""
-    text = own_text(message)
-    if not _plain(text):
-        return True
-    return len(text) <= CLAIM_MAX_LEN and bool(_CLAIM_RE.match(text))
-
-
-def has_report_trigger(text: str) -> bool:
-    """True when text contains a Watcher Report trigger (current or older form)."""
-    upper = (text or "").upper()
-    return REPORT_TRIGGER.upper() in upper or _OLD_REPORT_TRIGGER.upper() in upper
-
-
-def is_report(message: str) -> bool:
-    """True when the message's OWN text is a Watcher Report (the trigger may sit
-    after the "RFI <id> Reply - " label). A message that only quotes a report
-    is not one."""
-    return has_report_trigger(own_text(message))
-
-
-def is_answer(message: str) -> bool:
-    return not is_report(message) and not is_claim(message) and not is_close(message)
-
-
-def compute_status(items: List[dict]) -> str:
-    # A report is neither a claim, an answer nor a close: it never moves a status.
-    replies = [m for m in items if m["rfi"] == 2 and not is_report(m["full"])]
-    if not replies:
-        return "New"
-    if any(is_close(rep["full"]) for rep in replies):
-        return "Closed"
-    if any(is_answer(rep["full"]) for rep in replies):
-        return "Answered"
-    return "In Process"
-
-
 def _reply_kind(message: str) -> str:
     """"close", "claim" or "" (an answer), for highlighting in the detail pane."""
     if is_close(message):
@@ -461,88 +385,11 @@ def _reply_kind(message: str) -> str:
     return ""
 
 
-def build_rfi_maps(rows: List[dict]):
-    """(rfis, gid_to_key) for the RFI rows (rfi = 1).
-
-    Every RFI is keyed by its database row id, never by its message ID: message
-    IDs come from the time of day and repeat, so two RFIs can share one.
-    rfis: {row id: {"mid", "day", "target", "message"}}; gid_to_key: {global id: row id}."""
-    rfis: Dict[int, dict] = {}
-    gid_to_key: Dict[str, int] = {}
-    for r in rows:
-        if r["rfi"] != 1:
-            continue
-        rfis[r["id"]] = {
-            "mid": (r["msg_id"] or "").upper(),
-            "day": (r["datetime"] or "")[:10],
-            "target": (r["target"] or "").upper(),
-            "message": r["message"] or "",
-        }
-        if r["global_id"]:
-            gid_to_key[str(r["global_id"])] = r["id"]
-    return rfis, gid_to_key
-
-
-def match_reply_to_rfi(reply: dict, rfis, gid_to_key) -> Tuple[Optional[int], bool]:
-    """Return (RFI row id, forced) for a reply, or (None, False) when unmatched.
-
-    forced is True for a match made only from the quoted RFI text."""
-    full = reply["message"] or ""
-    reply_day = (reply["datetime"] or "")[:10]
-    reply_target = (reply["target"] or "").upper()
-
-    def same_group(key: int) -> bool:
-        return rfis[key]["target"] == reply_target
-
-    # 1. Global ID: from the "RFI <gid> Reply" label, else any "RFI <gid>" (the quote).
-    label = _GID_LABEL_RE.match(full)
-    gids = [label.group(1)] if label else []
-    gids += [g for g in _GID_ANY_RE.findall(full) if g not in gids]
-    for gid in gids:
-        key = gid_to_key.get(gid)
-        if key is not None and same_group(key):
-            return key, False
-
-    # 2. Older "RFI <message ID>" label (IDs repeat, so same day and group only,
-    #    and only when exactly one RFI fits).
-    fits = [key for key, info in rfis.items()
-            if info["mid"] and info["day"] == reply_day and same_group(key)
-            and re.search(rf"\bRFI\s+{re.escape(info['mid'])}\b", full, re.IGNORECASE)]
-    if len(fits) == 1:
-        return fits[0], False
-
-    # 3. The quoted RFI text, when it fits exactly one RFI.
-    if QUOTE_SEPARATOR in full:
-        quoted = full.split(QUOTE_SEPARATOR, 1)[1].strip(" |")[:60].upper()
-        if quoted:
-            fits = [key for key, info in rfis.items()
-                    if quoted in info["message"].upper() and same_group(key)]
-            if len(fits) == 1:
-                return fits[0], True
-
-    return None, False
-
-
-def match_all(rows: List[dict]) -> Dict[int, Tuple[Optional[int], bool]]:
-    """{row id: (RFI row id, forced)} for every row. An RFI maps to itself;
-    rows that are not RFI traffic (stand-alone reports, rfi = 0) match nothing."""
-    maps = build_rfi_maps(rows)
-    result = {}
-    for r in rows:
-        if r["rfi"] == 1:
-            result[r["id"]] = (r["id"], False)
-        elif r["rfi"] == 2:
-            result[r["id"]] = match_reply_to_rfi(r, *maps)
-        else:
-            result[r["id"]] = (None, False)
-    return result
-
-
 def build_view(rows: List[dict], matches: Dict[int, Tuple[Optional[int], bool]], filters: dict):
     """Filter, group and order the rows for the table.
 
     filters keys: id, from, target, gid, text, date_from, date_to, status
-    (one of STATUSES, NOT_CLOSED, or "").
+    (one of STATUSES, or "").
 
     Returns (entries, status_counts, unmatched_count). Each entry
     is a row dict, {"note": text}, or {"separator": True}. Replies that match
@@ -559,7 +406,8 @@ def build_view(rows: List[dict], matches: Dict[int, Tuple[Optional[int], bool]],
     date_to = filters.get("date_to", "")
     want = filters.get("status", "")
 
-    rfi_mid = {r["id"]: (r["msg_id"] or "").upper() for r in rows if r["rfi"] == 1}
+    rfi_mid = {r["id"]: (r["msg_id"] or "").upper() for r in rows if r["rfi"] in RFI_REQUESTS}
+    rfi_status = {r["id"]: STATUS_NAMES[r["rfi"]] for r in rows if r["rfi"] in RFI_REQUESTS}
     matched = []
     for r in rows:
         gid = str(r["global_id"] or "")
@@ -591,7 +439,7 @@ def build_view(rows: List[dict], matches: Dict[int, Tuple[Optional[int], bool]],
     standalone, kept = [], []
     for m in matched:
         attached = m["rfi"] == 2 and m["key"] is not None
-        if m["rfi"] == 1 or attached:
+        if m["rfi"] in RFI_REQUESTS or attached:
             kept.append(m)
         elif m["rfi"] == RFI_WATCHER_REPORT:
             m["standalone"] = True
@@ -617,18 +465,14 @@ def build_view(rows: List[dict], matches: Dict[int, Tuple[Optional[int], bool]],
         standalone = [m for m in standalone if ftext in searchable(m)]
 
     status_counts = {s: 0 for s in STATUSES}
-    group_status: Dict[int, str] = {}
     for rid, items in groups.items():
-        st = compute_status(items)
-        group_status[rid] = st
+        st = rfi_status[rid]
         for it in items:
             it["status"] = st
         status_counts[st] += 1
 
     if want in STATUSES:
-        groups = {rid: items for rid, items in groups.items() if group_status[rid] == want}
-    elif want == NOT_CLOSED:
-        groups = {rid: items for rid, items in groups.items() if group_status[rid] != "Closed"}
+        groups = {rid: items for rid, items in groups.items() if rfi_status[rid] == want}
     if want:
         standalone = []             # reports have no status
 
@@ -636,11 +480,11 @@ def build_view(rows: List[dict], matches: Dict[int, Tuple[Optional[int], bool]],
         # Newest first inside a group, as in CommStat's Messages table: replies
         # by newest GID (one with no GID yet on top), then the RFI itself.
         n = gid_number(it["gid"])
-        return (1 if it["rfi"] == 1 else 0, 0 if n is None else 1, -(n or 0))
+        return (1 if it["rfi"] in RFI_REQUESTS else 0, 0 if n is None else 1, -(n or 0))
 
     def group_key(rid_items):
         # Groups whose RFI is missing (or has no GID) first, then newest GID first.
-        nums = [gid_number(it["gid"]) for it in rid_items[1] if it["rfi"] == 1]
+        nums = [gid_number(it["gid"]) for it in rid_items[1] if it["rfi"] in RFI_REQUESTS]
         if not nums or None in nums:
             return (0, 0)
         return (1, -max(nums))
@@ -867,10 +711,10 @@ def activity_counts(rows: List[dict], date_from: str = "", date_to: str = "",
         if not cs:
             continue
         message = r.get("message") or ""
-        if r.get("rfi") not in (1, 2) and not is_report(message):
+        if r.get("rfi") not in (*RFI_REQUESTS, RFI_REPLY) and not is_report(message):
             continue                # only quotes a report: not this station's activity
         rec = rec_for(cs)
-        if r.get("rfi") == 1:
+        if r.get("rfi") in RFI_REQUESTS:
             rec["created"] += 1
         elif r.get("rfi") == 2:
             if is_close(message) or is_report(message):
@@ -918,8 +762,8 @@ def _connect_ro(path: str) -> sqlite3.Connection:
     return conn
 
 
-# messages.rfi values the Watch Floor lists: RFI (1), reply (2), Watcher Report (4).
-_RFI_WHERE = f"rfi IN (1, 2, {RFI_WATCHER_REPORT})"
+# messages.rfi values the Watch Floor lists: every RFI, reply and Watcher Report.
+_RFI_WHERE = f"rfi IN {(*RFI_REQUESTS, RFI_REPLY, RFI_WATCHER_REPORT)}"
 
 
 def read_rfi_rows(path: str) -> List[dict]:
@@ -937,17 +781,18 @@ def read_rfi_rows(path: str) -> List[dict]:
     return [dict(r) for r in rows]
 
 
-def read_rfi_signature(path: str) -> Tuple[int, int]:
-    """(row count, highest id) of the RFI traffic and Watcher Reports: changes
-    when any arrives or is deleted."""
+def read_rfi_signature(path: str) -> Tuple[int, int, int]:
+    """(row count, highest id, sum of the rfi values) of the RFI traffic and Watcher
+    Reports: changes when any arrives, is deleted or moves to another status."""
     conn = _connect_ro(path)
     try:
-        count, max_id = conn.execute(
-            "SELECT COUNT(*), COALESCE(MAX(id), 0) FROM messages WHERE " + _RFI_WHERE,
+        count, max_id, rfi_sum = conn.execute(
+            "SELECT COUNT(*), COALESCE(MAX(id), 0), COALESCE(SUM(rfi), 0)"
+            " FROM messages WHERE " + _RFI_WHERE,
         ).fetchone()
     finally:
         conn.close()
-    return count, max_id
+    return count, max_id, rfi_sum
 
 
 def read_presence_rows(path: str) -> List[dict]:
@@ -1895,7 +1740,7 @@ class RFIWatchFloorWindow(QDialog):
         self._filter_timer.setInterval(FILTER_DELAY_MS)
         self._filter_timer.timeout.connect(self._render)
 
-        self._signature: Optional[Tuple[int, int]] = None
+        self._signature: Optional[Tuple[int, int, int]] = None
         self._poll_timer = QTimer(self)
         self._poll_timer.setInterval(AUTO_REFRESH_MS)
         self._poll_timer.timeout.connect(self._poll_for_changes)
@@ -2059,7 +1904,7 @@ class RFIWatchFloorWindow(QDialog):
         grid.setVerticalSpacing(2)
         self._status_btns = {}
         self._status_counts = {}
-        for col, name in enumerate(FILTER_BUTTONS):
+        for col, name in enumerate(STATUSES):
             btn = make_button(name, STATUS_BTN_COLORS[name], 105)
             btn.setStyleSheet(_status_btn_qss(name, False))
             btn.setToolTip(STATUS_DESCRIPTIONS[name])
@@ -2074,18 +1919,18 @@ class RFIWatchFloorWindow(QDialog):
         # Hide Presence to the right of the Closed filter, separated by ~1 inch
         spacer = QWidget()
         spacer.setFixedWidth(50)
-        grid.addWidget(spacer, 0, len(FILTER_BUTTONS))
+        grid.addWidget(spacer, 0, len(STATUSES))
 
         self.presence_toggle_btn = make_button("Hide Presence", COLOR_BTN_BLUE, 120)
         self.presence_toggle_btn.setToolTip("Hide or show the Watch Floor Presence panel")
         self.presence_toggle_btn.clicked.connect(self._toggle_presence)
-        grid.addWidget(self.presence_toggle_btn, 0, len(FILTER_BUTTONS) + 1)
+        grid.addWidget(self.presence_toggle_btn, 0, len(STATUSES) + 1)
 
         # Refresh DB directly below Hide Presence
         self.refresh_btn = make_button("Refresh DB", COLOR_BTN_GREEN, 120)
         self.refresh_btn.setToolTip("Re-read the database now")
         self.refresh_btn.clicked.connect(self.reload)
-        grid.addWidget(self.refresh_btn, 1, len(FILTER_BUTTONS) + 1)
+        grid.addWidget(self.refresh_btn, 1, len(STATUSES) + 1)
 
         status_col.addLayout(grid)
         row.addLayout(status_col)
@@ -2395,8 +2240,8 @@ class RFIWatchFloorWindow(QDialog):
         self._refresh_presence()
 
     def _poll_for_changes(self) -> None:
-        """Auto-refresh: reload the RFI list only when RFI traffic was added or
-        removed; the presence panel is redrawn every tick (Last Seen moves on)."""
+        """Auto-refresh: reload the RFI list only when RFI traffic was added,
+        removed or changed status; the presence panel is redrawn every tick (Last Seen moves on)."""
         if not self.isVisible():
             return
         try:
@@ -2524,9 +2369,8 @@ class RFIWatchFloorWindow(QDialog):
         self.table.blockSignals(False)
         self.table.setUpdatesEnabled(True)
 
-        for name in ("New", "In Process", "Closed"):
+        for name in STATUSES:
             self._status_counts[name].setText(str(counts[name]))
-        self._status_counts[NOT_CLOSED].setText(str(sum(counts[s] for s in STATUSES if s != "Closed")))
         summary = (f"Showing {shown} of {len(self._rows)}  |  "
                    + " · ".join(f"{counts[s]} {s}" for s in STATUSES))
         if unmatched:
@@ -2781,7 +2625,7 @@ class RFIWatchFloorWindow(QDialog):
         if entry is None:
             show_info(self, "Select an RFI first.", "RFI Watch Floor")
             return
-        if entry["rfi"] != 1:
+        if entry["rfi"] not in RFI_REQUESTS:
             show_info(self, "Select the original RFI (not a reply) to send a reply.", "RFI Watch Floor")
             return
 

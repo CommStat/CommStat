@@ -356,11 +356,20 @@ DEFAULT_RSS_FEEDS: Dict[str, str] = {
 # The Watch Floor's Check In / Check Out / Watcher Notice / Watcher Report go out
 # as plain group messages. Watcher Reports are saved with rfi = 4, the rest with
 # rfi = 3, so Data Manager's "Delete RFI Messages" (rfi > 0) clears them along
-# with RFIs (1) and replies (2).
+# with RFIs (1, 5, 6, 7) and replies (2).
 # rfi_watch_floor.py reads check-ins and check-outs back with watch_presence().
 
 RFI_SYSTEM_MESSAGE = 3
 RFI_WATCHER_REPORT = 4
+
+# An original RFI carries its own status in messages.rfi. It is sent and received
+# as RFI_NEW; rfi_status.update_rfi_statuses() moves it on as replies arrive.
+RFI_NEW = 1
+RFI_REPLY = 2
+RFI_IN_PROCESS = 5          # claimed, not answered yet
+RFI_ANSWERED = 6
+RFI_CLOSED = 7
+RFI_REQUESTS = (RFI_NEW, RFI_IN_PROCESS, RFI_ANSWERED, RFI_CLOSED)   # every original RFI
 
 WATCH_FLOOR_GROUP = "WATCHER"
 WATCH_CHECKIN_TAG = "{IN}"
