@@ -2672,6 +2672,18 @@ class DatabaseManager:
             return kept_columns, rows
         return self._execute(op, ([], []))
 
+    def get_messages_export_data(self) -> Tuple[List[str], List[Tuple]]:
+        """Return (column_names, rows) for every messages row, for CSV export.
+        Excludes the memo column, if the table has one."""
+        def op(cursor, conn):
+            cursor.execute("SELECT * FROM messages ORDER BY datetime DESC")
+            columns = [d[0] for d in cursor.description]
+            keep_indices = [i for i, c in enumerate(columns) if c != "memo"]
+            kept_columns = [columns[i] for i in keep_indices]
+            rows = [tuple(row[i] for i in keep_indices) for row in cursor.fetchall()]
+            return kept_columns, rows
+        return self._execute(op, ([], []))
+
     def get_qrz_export_data(self) -> Tuple[List[str], List[Tuple]]:
         """Return (column_names, rows) for every qrz row, for CSV export.
 
@@ -4392,6 +4404,7 @@ class MainWindow(QtWidgets.QMainWindow):
 
         # Export section - dump database tables to CSV
         add_section_header(self.tools_menu, "Export")
+        create_action(self.tools_menu, "Messages", "export_messages", self._on_export_messages)
         create_action(self.tools_menu, "QRZ Contacts", "export_contacts", self._on_export_contacts)
         create_action(self.tools_menu, "Status Reports", "export_statreps", self._on_export_statreps)
         create_action(self.tools_menu, "Watchlist Callsigns", "export_watchlist_callsigns", self._on_export_watchlist_callsigns)
@@ -9383,6 +9396,10 @@ window.commstatBouncePin = function(srid) {
         """Export all qrz table rows to a CSV file (Tools > Export menu)."""
         self._export_csv("Export QRZ Contacts", "qrz_contacts", self.db.get_qrz_export_data)
 
+    def _on_export_messages(self) -> None:
+        """Export all messages table rows to a CSV file (Tools > Export menu)."""
+        self._export_csv("Export Messages", "messages", self.db.get_messages_export_data)
+
     def _on_export_statreps(self) -> None:
         """Export all statrep table rows to a CSV file (Tools > Export menu)."""
         self._export_csv("Export Status Reports", "status_reports", self.db.get_statrep_export_data)
@@ -10054,10 +10071,15 @@ window.commstatBouncePin = function(srid) {
         dialog.exec_()
         dialog.deleteLater()  # parented to the main window; free it once closed
 
+    def _on_video_shared(self) -> None:
+        """Show the operator's own video once it is saved, as receivers see it."""
+        self._update_video_button_indicator()
+        self._trigger_show_videos()
+
     def _on_share_video(self) -> None:
         """Open Share Video window."""
         Cls = self._resolve_dialog_class("video", "VideoDialog")
-        dialog = Cls(self._update_video_button_indicator, parent=self)
+        dialog = Cls(self._on_video_shared, parent=self)
         dialog.exec_()
         dialog.deleteLater()  # parented to the main window; free it once closed
 
