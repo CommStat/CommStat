@@ -133,7 +133,6 @@ def reuse_help_button(owner, button, detailed_callback=None):
     """Wire one existing Help button; retain its richer legacy guidance explicitly."""
     topic = owner.property("helpTopic")
     button.setProperty("helpTopic", topic)
-    button.setAutoDefault(False)
     button.setToolTip("Help (F1)")
     button.setAccessibleName("Help")
     if detailed_callback is not None:

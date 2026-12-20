@@ -39,7 +39,7 @@ from id_utils import generate_time_based_id
 from qrz_client import get_qrz_cached
 from text_utils import base_callsign
 from transmit_base import RigDialogMixin
-from help_center import reuse_help_button, with_context_help
+from help_center import bind_context_help, reuse_help_button
 from ui_helpers import (show_error, make_title_strip, make_button,
                         connect_single, show_help_dialog, make_combobox, make_input,
                         apply_standard_dialog_chrome)
@@ -241,7 +241,8 @@ class JS8DirectMessageDialog(RigDialogMixin, QDialog):
 
         # Title
         title = make_title_strip("JS8 Direct Message")
-        layout.addWidget(with_context_help(self, title, "transmit.js8-direct", add_button=False))
+        bind_context_help(self, 'transmit.js8-direct')
+        layout.addWidget(title)
         layout.addSpacing(4)
 
         # Row 1: Rig / Mode / Freq

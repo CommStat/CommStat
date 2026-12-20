@@ -32,7 +32,7 @@ from id_utils import generate_time_based_id
 from split_message import HELP_HTML as SPLIT_HELP_HTML, SplitMessageEditor
 from statrep import STATUS_EVENT, STATUS_ATTACK, make_uppercase
 from transmit_base import RigDialogMixin
-from help_center import reuse_help_button, with_context_help
+from help_center import bind_context_help, reuse_help_button
 from ui_helpers import (show_error, show_info, get_internet_user_settings, make_title_strip,
     make_button, label_font, apply_standard_dialog_chrome,
     connect_single, show_help_dialog, make_combobox, make_input,
@@ -419,7 +419,8 @@ class GroupIncidentDialog(RigDialogMixin, QDialog):
         layout.setContentsMargins(15, 15, 15, 15)
 
         title = make_title_strip("Group Incident")
-        layout.addWidget(with_context_help(self, title, "transmit.incident", add_button=False))
+        bind_context_help(self, 'transmit.incident')
+        layout.addWidget(title)
 
         # ── Settings row: Rig | Mode | Freq | Delivery ──────────────────
         def _labeled_col(lbl_text, ctrl):

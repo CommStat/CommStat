@@ -36,7 +36,7 @@ def prepare_output(output):
     return output
 
 
-async def run(output, expected=None):
+async def run(output, expected=None, geometry_only=False, geometry_reference=None):
     output = prepare_output(output)
     from PyQt5 import QtCore, QtGui, QtTest, QtWidgets
     from qt_native_runner import QtDelay
@@ -89,9 +89,10 @@ async def run(output, expected=None):
 
     def capture(win, path):
         assert not any(b.text() == '?' for b in win.findChildren(QtWidgets.QAbstractButton))
-        for container, table in ((win.statrep_container, win.statrep_table), (win.message_container, win.message_table), (win.contacts_widget, win.contacts_table)):
+        for container, table in ((win.statrep_container, win.statrep_table), (win.contacts_widget, win.contacts_table)):
             assert not any(label.text() in ('Received status reports', 'Received messages', 'Contacts') for label in container.findChildren(QtWidgets.QLabel)), 'Help added a table heading'
             assert container.layout().indexOf(table) >= 0
+        assert win.bottom_splitter.indexOf(win.message_table) >= 0, 'Message table must retain production splitter placement'
         settings = next(a.menu() for a in win.menuBar().actions() if a.text().replace('&', '') == 'Settings')
         assert not any('help' in a.text().lower() for a in settings.actions())
         assert win.grab().save(str(path)), 'Could not save screenshot: ' + str(path)
@@ -217,7 +218,12 @@ async def run(output, expected=None):
         stack.enter_context(patch.dict(sys.modules, {'PyQt5.QtWebEngineWidgets': web_widgets,
                             'PyQt5.QtWebEngineCore': web_core, 'PyQt5.QtMultimedia': multimedia, 'folium': folium_stub, 'maidenhead': maidenhead_stub}))
         import little_gucci as gui
-        import help_center
+        if geometry_only:
+            help_center = None
+        else:
+            import help_center
+        for module in (gui, theme, config_utils, db_utils):
+            assert Path(module.__file__).resolve().is_relative_to(ROOT), 'Wrong application root: ' + module.__name__
         assert Path(gui.__file__).resolve() == ROOT/'little_gucci.py'
         for name in ('_BackgroundWriter', 'SoundPlayer', 'ConnectorManager', 'TCPConnectionPool'):
             stack.enter_context(patch.object(gui, name, Service))
@@ -236,7 +242,7 @@ async def run(output, expected=None):
         sentinel = hashlib.sha256(config_path.read_bytes()).hexdigest()
         windows = []
         try:
-            for mode in ('dark', 'light'):
+            for mode in (('classic', 'dark') if geometry_only else ('dark', 'light')):
                 config = gui.ConfigManager(str(config_path))
                 if mode == 'dark':
                     config.colors.update(program_background='#171C22', program_foreground='#F5F5F5',
@@ -271,6 +277,33 @@ async def run(output, expected=None):
                         table.setItem(0, col, QtWidgets.QTableWidgetItem('SYNTHETIC' if col else '1'))
                     table.blockSignals(False)
                 win.feed_text.setPlainText('Synthetic traffic — Help must preserve this text.')
+                if geometry_only:
+                    win.custom_filter_bar.show()
+                    win._map_filter_state = 'custom'
+                    references = json.loads(Path(geometry_reference).read_text())['geometry'] if geometry_reference else []
+                    for name, width in [('normal', 1500), ('minimum', win.minimumSizeHint().width())]:
+                        requested = next((item['owner_size'] for item in references if item['theme'] == mode and item['view'] == name), [width, 900])
+                        win.resize(*requested); await settled(win)
+                        button = win._cf_help_btn
+                        point = button.mapTo(win, QtCore.QPoint(0, 0))
+                        policy = button.sizePolicy()
+                        palette = button.palette()
+                        record = {'theme': mode, 'view': name, 'owner_size': [win.width(), win.height()],
+                                  'requested_size': requested,
+                                  'rect': [point.x(), point.y(), button.width(), button.height()],
+                                  'min': [button.minimumWidth(), button.minimumHeight()],
+                                  'max': [button.maximumWidth(), button.maximumHeight()],
+                                  'policy': [policy.horizontalPolicy(), policy.verticalPolicy()],
+                                  'font': button.font().toString(), 'qss': button.styleSheet(),
+                                  'palette': {str(role): palette.color(role).name() for role in (QtGui.QPalette.Button, QtGui.QPalette.ButtonText, QtGui.QPalette.Window, QtGui.QPalette.WindowText)},
+                                  'auto_default': button.autoDefault(), 'default': button.isDefault(),
+                                  'bar_qss': win.custom_filter_bar.styleSheet()}
+                        if geometry_reference:
+                            assert record['owner_size'] == requested, 'Minimum size changed: ' + repr(record)
+                        report.setdefault('geometry', []).append(record)
+                        assert win.grab().save(str(output/f'{mode}-{name}-production-location.png'))
+                    win.hide()
+                    continue
                 for width_name, width in [('normal', 1500), ('minimum', win.minimumSizeHint().width())]:
                     win.resize(width, 900); await settled(win)
                     path = output/f'{mode}-{width_name}-main.png'; capture(win, path)
@@ -364,7 +397,7 @@ async def run(output, expected=None):
             # Close only owned windows before ExitStack restores service and
             # persistence methods, including assertion/coroutine failures.
             for helpwin in list(app.topLevelWidgets()):
-                if isinstance(helpwin, help_center.HelpWindow) and any(
+                if help_center is not None and isinstance(helpwin, help_center.HelpWindow) and any(
                         helpwin.parent() is owner for owner in windows):
                     for timer in helpwin.findChildren(QtCore.QTimer):
                         timer.stop()
@@ -379,17 +412,25 @@ async def run(output, expected=None):
             # while the guards are installed, without yielding or pumping input.
             QtCore.QCoreApplication.sendPostedEvents(None, QtCore.QEvent.DeferredDelete)
     assert not report.get('forbidden_operation_attempts'), 'A guarded operation was attempted'
-    report['source_sha256'] = {str(p.relative_to(ROOT)): hashlib.sha256(p.read_bytes()).hexdigest() for p in [ROOT/'little_gucci.py', ROOT/'help_center.py', ROOT/'docs/help/topics.json', ROOT/'tests/qt_native_runner.py', Path(__file__).resolve()]}
+    source_paths = [ROOT/'little_gucci.py', ROOT/'ui_helpers.py', ROOT/'help_center.py', ROOT/'docs/help/topics.json', Path(__file__).with_name('qt_native_runner.py'), Path(__file__).resolve()]
+    report['source_sha256'] = {(str(p.relative_to(ROOT)) if p.is_relative_to(ROOT) else 'test-provider/'+p.name): hashlib.sha256(p.read_bytes()).hexdigest() for p in source_paths if p.exists()}
     report['passed'] = True
     (output/'result.json').write_text(json.dumps(report, indent=2)+'\n')
     return report
 
 
 def main():
+    global ROOT
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=Path, required=True)
+    parser.add_argument('--application-root', type=Path)
+    parser.add_argument('--geometry-only', action='store_true')
+    parser.add_argument('--geometry-reference', type=Path)
     parser.add_argument('--expected-platform', choices=['windows', 'xcb', 'cocoa', 'offscreen'])
     args = parser.parse_args()
+    if args.application_root:
+        ROOT = args.application_root.resolve()
+        sys.path.insert(0, str(ROOT))
     try:
         args.output = prepare_output(args.output)
     except ValueError as error:
@@ -398,7 +439,7 @@ def main():
     def failure(error):
         (args.output/'failure.json').write_text(json.dumps(
             {'passed': False, 'traceback': ''.join(traceback.format_exception(error))}, indent=2)+'\n')
-    raise SystemExit(run_qt_validation(lambda: run(args.output.resolve(), args.expected_platform),
+    raise SystemExit(run_qt_validation(lambda: run(args.output.resolve(), args.expected_platform, args.geometry_only, args.geometry_reference),
                                       on_failure=failure, timeout_seconds=180))
 
 

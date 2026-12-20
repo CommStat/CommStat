@@ -104,6 +104,8 @@ jobs:
         if: runner.os == 'Windows'
         run: |
           $env:HELP_VALIDATION_DIR = Join-Path $env:RUNNER_TEMP 'help-validation'
+          python tests/production_help_layout_validation.py --expected-platform windows --output "$env:HELP_VALIDATION_DIR/production-layout"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python tests/native_help_validation.py --expected-platform windows --output "$env:HELP_VALIDATION_DIR/native"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python tests/main_help_layout_validation.py --expected-platform windows --output "$env:HELP_VALIDATION_DIR/main-layout"
@@ -114,6 +116,7 @@ jobs:
         if: runner.os == 'macOS'
         run: |
           export HELP_VALIDATION_DIR="$RUNNER_TEMP/help-validation"
+          python tests/production_help_layout_validation.py --expected-platform cocoa --output "$HELP_VALIDATION_DIR/production-layout"
           python tests/native_help_validation.py --expected-platform cocoa --output "$HELP_VALIDATION_DIR/native"
           python tests/main_help_layout_validation.py --expected-platform cocoa --output "$HELP_VALIDATION_DIR/main-layout"
           python tools/build_help_candidate.py --ref HEAD --base 9b4223b8430878cbe70d82134f35f14f9adc2dc6 --output "$HELP_VALIDATION_DIR/packages" --validate --native-validator tests/native_help_validation.py --expected-platform cocoa
@@ -129,6 +132,7 @@ jobs:
               sleep 0.1
             done
             test "$HELP_WM_READY" = 1 || { cat "$RUNNER_TEMP/help-openbox.log"; exit 1; }
+            python tests/production_help_layout_validation.py --expected-platform xcb --output "$HELP_VALIDATION_DIR/production-layout"
             python tests/native_help_validation.py --expected-platform xcb --output "$HELP_VALIDATION_DIR/native"
             python tests/main_help_layout_validation.py --expected-platform xcb --output "$HELP_VALIDATION_DIR/main-layout"
             python tools/build_help_candidate.py --ref HEAD --base 9b4223b8430878cbe70d82134f35f14f9adc2dc6 --output "$HELP_VALIDATION_DIR/packages" --validate --native-validator tests/native_help_validation.py --expected-platform xcb

@@ -13,7 +13,7 @@ the table row.
 
 from typing import Optional
 
-from help_center import reuse_help_button, with_context_help
+from help_center import bind_context_help, reuse_help_button
 from PyQt5 import QtGui, QtWidgets
 from PyQt5.QtCore import Qt
 from PyQt5.QtWidgets import (
@@ -95,7 +95,8 @@ class WatchlistsDialog(QDialog):
 
         # ── Title ─────────────────────────────────────────────────────────────
         title_lbl = make_title_strip("Watchlists")
-        body.addWidget(with_context_help(self, title_lbl, "watchlists.manage", add_button=False))
+        bind_context_help(self, 'watchlists.manage')
+        body.addWidget(title_lbl)
 
         # ── Table ─────────────────────────────────────────────────────────────
         self.table = QTableWidget(0, len(_TABLE_COLS))

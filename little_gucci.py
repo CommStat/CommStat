@@ -7545,12 +7545,7 @@ class MainWindow(QtWidgets.QMainWindow):
         )
         self._reposition_message_filter_btn()
 
-        self.message_container = QtWidgets.QWidget(self.central_widget)
-        message_layout = QtWidgets.QVBoxLayout(self.message_container)
-        message_layout.setContentsMargins(0, 0, 0, 0)
-        message_layout.setSpacing(0)
-        message_layout.addWidget(self.message_table)
-        self.bottom_splitter.addWidget(self.message_container)
+        self.bottom_splitter.addWidget(self.message_table)
         self.bottom_splitter.setSizes([MAP_WIDTH, max(400, self.width() - MAP_WIDTH)])
         self.bottom_splitter.setStretchFactor(0, 0)  # map stays fixed on window resize
         self.bottom_splitter.setStretchFactor(1, 1)  # messages absorb all horizontal resize

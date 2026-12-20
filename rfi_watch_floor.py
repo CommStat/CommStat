@@ -66,7 +66,7 @@ from constants import (
     COLOR_BTN_CLOSE, COLOR_INPUT_TEXT, COLOR_INPUT_BORDER, COMMSRVR_URL, INTERNET_RIG,
     WATCH_CHECKIN_TAG, WATCH_CHECKOUT_TAG, WATCH_FLOOR_GROUP, watch_presence,
 )
-from help_center import reuse_help_button, with_context_help
+from help_center import bind_context_help, reuse_help_button, with_context_help
 
 from ui_helpers import (
     make_button, make_input, UpperCaseLineEdit, make_title_strip, make_combobox,
@@ -2013,7 +2013,8 @@ class RFIWatchFloorWindow(QDialog):
         left_lay = QVBoxLayout(left)
         left_lay.setContentsMargins(0, 0, 0, 0)
         left_lay.setSpacing(10)
-        left_lay.addWidget(with_context_help(self, make_title_strip("RFI Watch Floor", self.prog_bg, self.prog_fg), "rfi.watch-floor", add_button=False))
+        bind_context_help(self, 'rfi.watch-floor')
+        left_lay.addWidget(make_title_strip("RFI Watch Floor", self.prog_bg, self.prog_fg))
         left_lay.addLayout(self._build_controls())
         left_lay.addWidget(splitter, 1)
         self.main_splitter.addWidget(left)
@@ -2214,9 +2215,7 @@ class RFIWatchFloorWindow(QDialog):
         lay.setSpacing(6)
 
         # Matching heading over the Presence section
-        presence_heading = QHBoxLayout()
-        presence_heading.addWidget(make_title_strip("Watch Floor Presence", self.prog_bg, self.prog_fg), 1)
-        lay.addLayout(presence_heading)
+        lay.addWidget(make_title_strip("Watch Floor Presence", self.prog_bg, self.prog_fg))
         panel.setProperty("helpTopic", "rfi.watch-floor")
         top = QHBoxLayout()
         top.setSpacing(6)

@@ -54,7 +54,7 @@ from spell_check import attach_spell_check
 # Single source of truth for mouse-wheel zoom dampening — see little_gucci.py
 from little_gucci import MAP_WHEEL_PX_PER_ZOOM, _LINK_COLOR
 from ssl_utils import create_verified_ssl_context
-from help_center import reuse_help_button, with_context_help
+from help_center import bind_context_help, reuse_help_button, with_context_help
 from ui_helpers import (
     apply_standard_dialog_chrome, connect_single, make_button, make_input, make_title_strip,
     show_help_dialog, open_external_url, make_callsign_combo, mark_callsign_favorite,
@@ -1144,7 +1144,8 @@ class QRZLookupDialog(QDialog):
 
         # Title
         self.title_strip = make_title_strip(self._title, self._program_bg, self._program_fg)
-        main.addWidget(with_context_help(self, self.title_strip, self._help_topic, add_button=False))
+        bind_context_help(self, self._help_topic)
+        main.addWidget(self.title_strip)
 
         row = QHBoxLayout()
         # Callsign box: favorites dropdown ("CALLSIGN, Name, Address, City,
@@ -2790,9 +2791,7 @@ class MessageDetailDialog(_DetailDialogBase):
         main = QVBoxLayout(self)
         main.setContentsMargins(10, 10, 10, 10)
         main.setSpacing(8)
-        main.addWidget(with_context_help(
-            self, make_title_strip(self.windowTitle(), self._program_bg, self._program_fg),
-            "receive.messages", add_button=False))
+        bind_context_help(self, "receive.messages")
 
         self.qrz_info = _QRZInfoSection(hdr_bg=self._program_bg, hdr_fg=self._program_fg, parent=self)
         self.contact_memo_edit = self.qrz_info.add_memo_row()

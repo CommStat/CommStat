@@ -32,7 +32,7 @@ from db_utils import db_connect
 from spell_check import attach_spell_check
 from id_utils import generate_time_based_id
 from transmit_base import RigDialogMixin
-from help_center import reuse_help_button, with_context_help
+from help_center import bind_context_help, reuse_help_button
 from ui_helpers import (show_error, get_internet_user_settings, make_button, label_font, apply_standard_dialog_chrome, connect_single,
                         make_title_strip, make_combobox, make_input,
                         make_group_combo, make_callsign_combo, link_group_and_callsign,
@@ -171,7 +171,8 @@ class AlertDialog(RigDialogMixin, QDialog):
 
         # ── Title ─────────────────────────────────────────────────────────────
         title_lbl = make_title_strip("Group Alert / Callsign Alert")
-        body.addWidget(with_context_help(self, title_lbl, "transmit.alert", add_button=False))
+        bind_context_help(self, 'transmit.alert')
+        body.addWidget(title_lbl)
 
         # ── Settings row ──────────────────────────────────────────────────────
         def _labeled_col(lbl_text, widget):
