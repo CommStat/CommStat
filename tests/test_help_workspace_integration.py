@@ -18,7 +18,7 @@ def workspace_forms():
     import sqlite3
     import types
     from PyQt5 import QtCore, QtWidgets
-    from help_center import bind_context_help, make_context_help_button, with_context_help
+    from help_center import bind_context_help, make_context_help_button, with_context_help, register_detailed_help, show_context_help
     original = Path.cwd()
     with tempfile.TemporaryDirectory() as folder, ExitStack() as guards:
         os.chdir(folder)
@@ -68,10 +68,10 @@ def workspace_forms():
         # without importing/starting its station engine, WebEngine or timers.
         tree = ast.parse((Path(floor.__file__).parent / 'little_gucci.py').read_text(encoding='utf-8'))
         main = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == 'MainWindow')
-        method = next(n for n in main.body if isinstance(n, ast.FunctionDef) and n.name == '_setup_context_help')
+        methods = [n for n in main.body if isinstance(n, ast.FunctionDef) and n.name in ('_setup_context_help', '_setup_help_menu')]
         from ui_helpers import make_title_strip
-        scope = dict(make_title_strip=make_title_strip, bind_context_help=bind_context_help, make_context_help_button=make_context_help_button, with_context_help=with_context_help, QtWidgets=QtWidgets)
-        exec(compile(ast.Module(body=[method], type_ignores=[]), 'little_gucci.py', 'exec'), scope)
+        scope = dict(make_title_strip=make_title_strip, bind_context_help=bind_context_help, make_context_help_button=make_context_help_button, with_context_help=with_context_help, _MenuBarMenu=QtWidgets.QMenu, QtWidgets=QtWidgets, register_detailed_help=register_detailed_help, show_context_help=show_context_help)
+        exec(compile(ast.Module(body=methods, type_ignores=[]), 'little_gucci.py', 'exec'), scope)
         shell = QtWidgets.QMainWindow()
         shell.config = types.SimpleNamespace(get_color=lambda role: {'title_bar_background': '#101010', 'title_bar_foreground': '#FFFFFF'}.get(role, constants.DEFAULT_COLORS.get(role)))
         central = QtWidgets.QWidget(shell)
@@ -95,13 +95,15 @@ def workspace_forms():
         shell.feed_combo = QtWidgets.QComboBox()
         for widget in (shell.map_widget, shell.feed_text, shell.custom_filter_bar, shell.network_toggle_btn, shell.feed_combo): layout.addWidget(widget)
         shell.statusbar = shell.statusBar()
+        shell.menubar = shell.menuBar()
+        shell.actions = {}
+        shell._fix_plain_menu_indent = lambda menu: None
+        shell._on_alerts_messages_help = lambda: None
+        shell._on_map_filter_details = lambda: None
         scope['_setup_context_help'](shell)
-        from PyQt5.QtGui import QPalette
-        for container in (shell.statrep_container, shell.message_container, shell.contacts_widget):
-            heading = container.layout().itemAt(0).widget().findChild(QtWidgets.QLabel)
-            heading.ensurePolished()
-            assert heading.palette().color(QPalette.WindowText).name() == '#ffffff'
-            assert heading.palette().color(QPalette.Window).name() == '#101010'
+        scope['_setup_help_menu'](shell)
+        for container, table in ((shell.statrep_container,shell.statrep_table),(shell.message_container,shell.message_table),(shell.contacts_widget,shell.contacts_table)):
+            assert container.layout().count() == 1 and container.layout().itemAt(0).widget() is table
         cases.append((shell, 'tour.main'))
         for name in ('read_rfi_rows', 'read_presence_rows', 'read_notices', 'load_roster', 'read_rfi_signature'):
             guards.enter_context(patch.object(floor, name, side_effect=forbidden))
@@ -132,15 +134,45 @@ def fixture():
             owner.show()
             app.processEvents()
             before = [(w, w.text()) for w in owner.findChildren(QtWidgets.QLineEdit)]
-            buttons = [w for w in owner.findChildren(QtWidgets.QToolButton) if w.property('helpTopic')]
-            assert buttons, type(owner).__name__
-            for button in buttons:
+            buttons = [w for w in owner.findChildren(QtWidgets.QAbstractButton) if w.property('helpTopic') and w.text() == 'Help']
+            assert len(buttons) == (0 if owner is cases[-1][0] else 1), (type(owner).__name__, len(buttons))
+            assert all(b.text() == 'Help' for b in buttons)
+            assert not any(b.text() == '?' for b in owner.findChildren(QtWidgets.QAbstractButton))
+            for button in buttons + (list(owner._help_topic_actions.values()) if owner is cases[-1][0] else []):
                 topic = button.property('helpTopic')
                 assert topic in catalog.by_id, topic
-                button.click()
+                button.trigger() if isinstance(button, QtWidgets.QAction) else button.click()
                 window = owner._commstat_help_window
                 assert window.current_topic == topic
                 assert not window.isModal()
+                if owner is cases[0][0]:
+                    # Exercise the real retained Watch Floor dialog, not a spy.
+                    observed = []
+                    errors = []
+                    def inspect_legacy_dialog():
+                        modal = app.activeModalWidget()
+                        try:
+                            assert modal is not None and modal is not owner
+                            assert modal.isVisible() and modal.isModal()
+                            assert modal.parentWidget() is owner
+                            assert 'Help' in modal.windowTitle()
+                            observed.append(modal.windowTitle())
+                        except BaseException as exc:
+                            errors.append(str(exc))
+                        finally:
+                            if modal is not None and modal is not owner:
+                                modal.reject()
+                    timer = QtCore.QTimer(owner)
+                    timer.setSingleShot(True)
+                    timer.timeout.connect(inspect_legacy_dialog)
+                    assert window.detailed_help_button.isVisible()
+                    timer.start(100)
+                    window.detailed_help_button.click()
+                    timer.stop()
+                    timer.deleteLater()
+                    assert observed and not errors, (observed, errors)
+                    assert window.current_topic == topic and window.isVisible()
+                    assert before == [(w, w.text()) for w, _ in before]
                 window.close()
                 app.processEvents()
                 QtCore.QCoreApplication.sendPostedEvents(None, QtCore.QEvent.DeferredDelete)

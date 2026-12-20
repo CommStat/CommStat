@@ -26,8 +26,12 @@ class MainWindowHelpLayoutTests(unittest.TestCase):
                 topics = {item['topic'] for item in report['actions'] if item['theme'] == mode}
                 self.assertTrue({'receive.status-report', 'receive.messages', 'contacts.qrz',
                                  'settings.news-keywords', 'modes.online-offgrid',
-                                 'map.overlays', 'map.custom-filter'} <= topics)
-            for item in report['layouts']:
+                                 'map.overlays', 'map.custom-filter', 'receive.views', 'tour.main',
+                                 'map.filters', 'news.feed-alerts', 'settings.saving', None} <= topics)
+                self.assertEqual(report['state_differences'][mode], {})
+                self.assertTrue(any(item['method'] == 'Existing Help button' for item in report['actions'] if item['theme'] == mode))
+            self.assertEqual(len(report['menu_captures']), 2)
+            for item in report['layouts'] + report['menu_captures']:
                 self.assertGreater((Path(folder)/item['screenshot']).stat().st_size, 100)
 
 

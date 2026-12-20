@@ -159,7 +159,11 @@ async def run(output, expected):
                 await activate(owner)
                 print('CHECK', stem, 'owner active', flush=True)
                 assert app.activeModalWidget() is owner
-                button = owner.findChild(QtWidgets.QToolButton)
+                buttons = [b for b in owner.findChildren(QtWidgets.QAbstractButton) if b.property('helpTopic') and b.text() == 'Help']
+                assert len(buttons) == 1 and buttons[0].text() == 'Help', type(owner).__name__
+                assert len([b for b in owner.findChildren(QtWidgets.QAbstractButton) if b.text() == 'Help']) == 1
+                assert not any(b.text() == '?' for b in owner.findChildren(QtWidgets.QAbstractButton))
+                button = buttons[0]
                 QtTest.QTest.mouseClick(button, QtCore.Qt.LeftButton)
                 await events()
                 help_window = owner._commstat_help_window
@@ -272,12 +276,19 @@ async def run(output, expected):
                     before = state(owner)
                     owner.setWindowModality(QtCore.Qt.ApplicationModal)
                     await activate(owner)
-                    buttons = [button for button in owner.findChildren(QtWidgets.QToolButton)
-                               if button.property('helpTopic')]
-                    assert buttons, stem
+                    buttons = [button for button in owner.findChildren(QtWidgets.QAbstractButton)
+                               if button.property('helpTopic') and button.text() == 'Help']
+                    menu_owner = hasattr(owner, '_help_topic_actions')
+                    assert len(buttons) == (0 if menu_owner else 1), (stem, len(buttons))
+                    assert all(b.text() == 'Help' for b in buttons), stem
+                    assert len([b for b in owner.findChildren(QtWidgets.QAbstractButton) if b.text() == 'Help']) == (0 if menu_owner else 1), stem
+                    if menu_owner:
+                        buttons = [owner._help_topic_actions['tour.main']]
+                    assert not any(b.text() == '?' for b in owner.findChildren(QtWidgets.QAbstractButton)), stem
                     for button in buttons:
                         target_topic = button.property('helpTopic')
-                        QtTest.QTest.mouseClick(button, QtCore.Qt.LeftButton)
+                        if isinstance(button, QtWidgets.QAction): button.trigger()
+                        else: QtTest.QTest.mouseClick(button, QtCore.Qt.LeftButton)
                         await events()
                         window = owner._commstat_help_window
                         assert window.current_topic == target_topic, (stem, target_topic)
@@ -288,16 +299,18 @@ async def run(output, expected):
                         QtTest.QTest.keyClicks(window.search, 'setup')
                         assert window.search.text() == 'setup'
                         await activate(owner)
-                        button.setFocus()
-                        assert button.hasFocus(), stem
+                        focus_target = owner.feed_text if isinstance(button, QtWidgets.QAction) else button
+                        focus_target.setFocus()
+                        assert focus_target.hasFocus(), stem
                         assert window.isVisible(), stem
                         assert state(owner) == before, stem
                         window.close()
                         await events()
                         QtCore.QCoreApplication.sendPostedEvents(None, QtCore.QEvent.DeferredDelete)
                         await activate(owner)
-                        button.setFocus()
-                        QtTest.QTest.keyClick(button, QtCore.Qt.Key_F1)
+                        focus_target = owner.feed_text if isinstance(button, QtWidgets.QAction) else button
+                        focus_target.setFocus()
+                        QtTest.QTest.keyClick(focus_target, QtCore.Qt.Key_F1)
                         await events()
                         window = owner._commstat_help_window
                         assert window.current_topic == target_topic, (stem, 'F1', target_topic)

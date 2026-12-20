@@ -85,7 +85,7 @@ def fixture():
             owner.show()
             with patch.object(ui_helpers, "db_connect", side_effect=forbidden), \
                  patch.object(statrep, "db_connect", side_effect=forbidden):
-                owner.findChild(QtWidgets.QToolButton).click()
+                next(b for b in owner.findChildren(QtWidgets.QAbstractButton) if b.property('helpTopic') and b.text() == 'Help').click()
                 window = owner._commstat_help_window
                 expected = "setup.js8-connectors" if owner is connectors else topic
                 assert window.current_topic == expected

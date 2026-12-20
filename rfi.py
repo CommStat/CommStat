@@ -28,7 +28,7 @@ from constants import (
 from db_utils import db_connect
 from spell_check import attach_spell_check
 from id_utils import generate_time_based_id
-from help_center import with_context_help
+from help_center import reuse_help_button, with_context_help
 from ui_helpers import (show_error, get_internet_user_settings, make_title_strip,
     make_button, apply_standard_dialog_chrome, connect_single, show_help_dialog,
     make_combobox,
@@ -216,7 +216,7 @@ class RFIDialog(QDialog):
 
         # Title
         self.title_lbl = make_title_strip("Request for Information")
-        body.addWidget(with_context_help(self, self.title_lbl, "transmit.rfi"))
+        body.addWidget(with_context_help(self, self.title_lbl, "transmit.rfi", add_button=False))
 
         note_lbl = QLabel(_INTERNET_NOTE)
         note_lbl.setAlignment(Qt.AlignCenter)
@@ -272,7 +272,7 @@ class RFIDialog(QDialog):
         btn_row.setSpacing(8)
 
         self.help_btn = make_button("Help", COLOR_BTN_HELP, 60)
-        self.help_btn.clicked.connect(self._on_help_clicked)
+        reuse_help_button(self, self.help_btn, self._on_help_clicked)
         btn_row.addWidget(self.help_btn)
 
         btn_row.addStretch()

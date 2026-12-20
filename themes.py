@@ -29,7 +29,7 @@ from constants import (
     COLOR_BTN_RED, COLOR_INPUT_BG, COLOR_INPUT_BORDER, COLOR_INPUT_TEXT,
     COLOR_MUTED_TEXT, COLOR_NOTE_TEXT, COLOR_SELECTION_BG, COLOR_SELECTION_FG,
 )
-from help_center import with_context_help, show_context_help
+from help_center import reuse_help_button, with_context_help, show_context_help
 from ui_helpers import (
     apply_standard_dialog_chrome, confirm, connect_single, make_button,
     make_combobox, make_title_strip, prompt_text, show_help_dialog,
@@ -280,7 +280,7 @@ class ThemesDialog(QDialog):
         body = QVBoxLayout(self)
         body.setContentsMargins(15, 15, 15, 15)
         body.setSpacing(10)
-        body.addWidget(with_context_help(self, make_title_strip("Themes"), "settings.themes"))
+        body.addWidget(with_context_help(self, make_title_strip("Themes"), "settings.themes", add_button=False))
 
         middle = QHBoxLayout()
         middle.setSpacing(12)
@@ -451,7 +451,7 @@ class ThemesDialog(QDialog):
         bottom = QHBoxLayout()
         bottom.setSpacing(8)
         help_btn = make_button("Help", COLOR_BTN_HELP, 80)
-        help_btn.clicked.connect(self._on_help)
+        reuse_help_button(self, help_btn)
         bottom.addWidget(help_btn)
         self.classic_btn = make_button("Restore Classic", COLOR_BTN_CLOSE, 120)
         connect_single(self.classic_btn, self._on_restore_classic)

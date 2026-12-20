@@ -88,17 +88,12 @@ async def run(output, expected=None):
             return read
 
     def capture(win, path):
-        for container in (win.statrep_container, win.message_container, win.contacts_widget):
-            if not container.isVisible():
-                continue
-            wrapper = container.layout().itemAt(0).widget()
-            label = wrapper.findChild(QtWidgets.QLabel)
-            button = wrapper.findChild(QtWidgets.QToolButton)
-            maximum = max(label.height(), button.height()) + 2
-            assert wrapper.height() <= maximum, (label.text(), wrapper.height(), maximum)
-            assert wrapper.height() >= button.height() >= 30
-            assert label.geometry().right() < button.geometry().left()
-            assert QtGui.QFontMetrics(label.font()).horizontalAdvance(label.text()) <= label.width()
+        assert not any(b.text() == '?' for b in win.findChildren(QtWidgets.QAbstractButton))
+        for container, table in ((win.statrep_container, win.statrep_table), (win.message_container, win.message_table), (win.contacts_widget, win.contacts_table)):
+            assert not any(label.text() in ('Received status reports', 'Received messages', 'Contacts') for label in container.findChildren(QtWidgets.QLabel)), 'Help added a table heading'
+            assert container.layout().indexOf(table) >= 0
+        settings = next(a.menu() for a in win.menuBar().actions() if a.text().replace('&', '') == 'Settings')
+        assert not any('help' in a.text().lower() for a in settings.actions())
         assert win.grab().save(str(path)), 'Could not save screenshot: ' + str(path)
 
     def checkpoint():
@@ -169,7 +164,10 @@ async def run(output, expected=None):
                 'directed_config': json.loads(json.dumps(config.directed_config)),
                 'content_splitter': win.content_splitter.sizes(),
                 'bottom_splitter': win.bottom_splitter.sizes(),
-                'table_rows': [table.rowCount() for table in (win.statrep_table, win.message_table, win.contacts_table)]}
+                'tables': [{'rows': table.rowCount(), 'columns': table.columnCount(),
+                            'cells': [[table.item(r,c).text() if table.item(r,c) else None
+                                       for c in range(table.columnCount())] for r in range(table.rowCount())]}
+                           for table in (win.statrep_table, win.message_table, win.contacts_table)]}
 
     original = Path.cwd()
     with tempfile.TemporaryDirectory(prefix='commstat-main-help-') as folder, ExitStack() as stack:
@@ -280,16 +278,11 @@ async def run(output, expected=None):
                 # Use the production view containers without invoking data loaders.
                 win.bottom_splitter.hide(); win.contacts_widget.show(); await settled(win)
                 path = output/f'{mode}-contacts.png'; capture(win, path)
-                contacts_button = next(b for b in win.findChildren(QtWidgets.QToolButton) if b.property('helpTopic') == 'contacts.qrz')
-                QtTest.QTest.mouseClick(contacts_button, QtCore.Qt.LeftButton); await QtDelay(20)
-                helpwin = next(w for w in app.topLevelWidgets() if isinstance(w, help_center.HelpWindow) and w.isVisible())
-                assert helpwin.current_topic == 'contacts.qrz'
-                helpwin.close(); await QtDelay(20)
                 await focus(win, win.contacts_table); QtTest.QTest.keyClick(win.contacts_table, QtCore.Qt.Key_F1); await QtDelay(20)
                 helpwin = next(w for w in app.topLevelWidgets() if isinstance(w, help_center.HelpWindow) and w.isVisible())
                 assert helpwin.current_topic == 'contacts.qrz'
                 helpwin.close(); await QtDelay(20)
-                report['actions'].extend([{'theme': mode, 'method': '? mouse click', 'topic': 'contacts.qrz'}, {'theme': mode, 'method': 'F1', 'topic': 'contacts.qrz'}])
+                report['actions'].append({'theme': mode, 'method': 'F1', 'topic': 'contacts.qrz'})
                 report['layouts'].append({'theme': mode, 'view': 'contacts', 'screenshot': path.name})
                 win.contacts_widget.hide(); win.bottom_splitter.show(); win.custom_filter_bar.show()
                 win._map_filter_state = 'custom'
@@ -298,39 +291,54 @@ async def run(output, expected=None):
                 win.resize(1500, 900); await settled(win)
                 path = output/f'{mode}-custom-filter.png'; capture(win, path)
                 report['layouts'].append({'theme': mode, 'view': 'custom-filter', 'size': [win.width(), win.height()], 'screenshot': path.name})
-                # Test actual heading rows with allocated full-window geometry.
-                for container, table in [(win.statrep_container, win.statrep_table), (win.message_container, win.message_table)]:
-                    wrapper = container.layout().itemAt(0).widget()
-                    label = wrapper.findChild(QtWidgets.QLabel)
-                    button = wrapper.findChild(QtWidgets.QToolButton)
-                    assert wrapper.height() <= max(label.height(), button.height()) + 2
-                    assert wrapper.height() >= button.height() >= 30
-                    assert label.geometry().right() < button.geometry().left()
-                    assert QtGui.QFontMetrics(label.font()).horizontalAdvance(label.text()) <= label.width()
-                    assert wrapper.geometry().bottom() < table.geometry().top()
                 await activate(win); await settled(win)
                 before = state(win, config)
                 report.setdefault('state_before', {})[mode] = before
                 checkpoint()
-                buttons = win.findChildren(QtWidgets.QToolButton)
-                expected_topics = {'receive.status-report', 'receive.messages', 'contacts.qrz',
-                                   'settings.news-keywords', 'modes.online-offgrid', 'map.overlays', 'map.custom-filter'}
-                seen = set()
-                for button in buttons:
-                    topic = button.property('helpTopic')
-                    if topic not in expected_topics: continue
-                    if topic == 'contacts.qrz':
-                        seen.add(topic); continue  # Already clicked while contacts visible.
-                    assert button.isVisible(), topic
-                    report['current_action'] = {'theme': mode, 'method': '? mouse click', 'topic': topic}
-                    checkpoint()
+                expected_topics = {'tour.main', 'receive.status-report', 'receive.messages', 'contacts.qrz',
+                                   'map.overlays', 'map.filters', 'map.custom-filter', 'receive.views', 'news.feed-alerts',
+                                   'modes.online-offgrid', 'settings.saving'}
+                assert set(win._help_topic_actions) == expected_topics
+                assert win.help_menu.menuAction() in win.menuBar().actions()
+                await activate(win)
+                menu_action = win.help_menu.menuAction()
+                menu_rect = win.menuBar().actionGeometry(menu_action)
+                assert menu_rect.isValid() and not menu_rect.isEmpty()
+                QtTest.QTest.mouseClick(win.menuBar(), QtCore.Qt.LeftButton, pos=menu_rect.center())
+                await wait_for(lambda: win.help_menu.isVisible(), 'top-level Help menu visible')
+                menu_path = output/f'{mode}-help-menu.png'
+                assert win.help_menu.grab().save(str(menu_path))
+                report.setdefault('menu_captures', []).append({'theme': mode, 'screenshot': menu_path.name})
+                overview_action = win._help_topic_actions['tour.main']
+                action_rect = win.help_menu.actionGeometry(overview_action)
+                assert action_rect.isValid() and not action_rect.isEmpty()
+                QtTest.QTest.mouseClick(win.help_menu, QtCore.Qt.LeftButton, pos=action_rect.center())
+                await QtDelay(20)
+                helpwin = next(w for w in app.topLevelWidgets() if isinstance(w, help_center.HelpWindow) and w.isVisible())
+                assert helpwin.current_topic == 'tour.main'
+                assert not win.help_menu.isVisible()
+                helpwin.close(); await QtDelay(20)
+                report['actions'].append({'theme': mode, 'method': 'Help menu mouse selection', 'topic': 'tour.main'})
+                for topic, action in win._help_topic_actions.items():
+                    assert action.property('helpTopic') == topic
                     await activate(win)
-                    QtTest.QTest.mouseClick(button, QtCore.Qt.LeftButton); await QtDelay(20)
+                    action.trigger(); await QtDelay(20)
                     helpwin = next(w for w in app.topLevelWidgets() if isinstance(w, help_center.HelpWindow) and w.isVisible())
                     assert helpwin.current_topic == topic, (helpwin.current_topic, topic)
-                    helpwin.close(); await QtDelay(20); seen.add(topic)
-                    report['actions'].append({'theme': mode, 'method': '? mouse click', 'topic': topic})
-                assert expected_topics <= seen, expected_topics-seen
+                    helpwin.close(); await QtDelay(20)
+                    report['actions'].append({'theme': mode, 'method': 'Help menu action', 'topic': topic})
+                win._help_contents_action.trigger(); await QtDelay(20)
+                helpwin = next(w for w in app.topLevelWidgets() if isinstance(w, help_center.HelpWindow) and w.isVisible())
+                assert helpwin.current_topic is None
+                helpwin.close(); await QtDelay(20)
+                report['actions'].append({'theme': mode, 'method': 'Help menu action', 'topic': None})
+                button = win._cf_help_btn
+                assert button.text() == 'Help' and button.property('helpTopic') == 'map.custom-filter'
+                QtTest.QTest.mouseClick(button, QtCore.Qt.LeftButton); await QtDelay(20)
+                helpwin = next(w for w in app.topLevelWidgets() if isinstance(w, help_center.HelpWindow) and w.isVisible())
+                assert helpwin.current_topic == 'map.custom-filter'
+                helpwin.close(); await QtDelay(20)
+                report['actions'].append({'theme': mode, 'method': 'Existing Help button', 'topic': 'map.custom-filter'})
                 for widget, topic in [(win.statrep_table, 'receive.status-report'), (win.message_table, 'receive.messages'),
                                       (win.feed_combo, 'settings.news-keywords'), (win.network_toggle_btn, 'modes.online-offgrid'),
                                       (win.custom_filter_bar, 'map.custom-filter'), (win.map_widget, 'map.overlays')]:

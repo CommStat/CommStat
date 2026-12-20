@@ -131,7 +131,12 @@ def fixture():
                 editor.setPlainText('Unsaved synthetic message')
             before=state(owner)
             owner.show();app.processEvents()
-            owner.findChild(QtWidgets.QToolButton).click();app.processEvents()
+            buttons=[b for b in owner.findChildren(QtWidgets.QAbstractButton) if b.property('helpTopic') and b.text() == 'Help']
+            assert len(buttons)==1,(type(owner).__name__,len(buttons))
+            assert buttons[0].text()=='Help'
+            assert not any(b.text()=='?' for b in owner.findChildren(QtWidgets.QAbstractButton))
+            assert len([b for b in owner.findChildren(QtWidgets.QAbstractButton) if b.text() == 'Help']) == 1
+            buttons[0].click();app.processEvents()
             window=owner._commstat_help_window
             assert window.current_topic==topic,(topic,window.current_topic)
             window.navigate('setup.user');window._move_history(-1)

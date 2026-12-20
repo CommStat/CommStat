@@ -55,14 +55,38 @@ class HelpCenterTests(unittest.TestCase):
         owner, field = self.owner()
         return owner, field, show_context_help(owner, "setup.js8-connectors")
 
-    def test_question_button_is_named_and_routes_topic(self):
+    def test_help_button_is_named_and_routes_topic(self):
         owner, _ = self.owner()
-        button = owner.findChild(QtWidgets.QToolButton)
-        self.assertEqual(button.text(), "?")
+        button = next(b for b in owner.findChildren(QtWidgets.QAbstractButton) if b.property('helpTopic') and b.text() == 'Help')
+        self.assertEqual(button.text(), "Help")
         self.assertEqual(button.accessibleName(), "Help with JS8 Connectors")
         QtTest.QTest.mouseClick(button, QtCore.Qt.LeftButton)
         events()
         self.assertEqual(owner._commstat_help_window.current_topic, "setup.js8-connectors")
+
+    def test_existing_help_button_reused_and_details_follow_current_topic(self):
+        owner = QtWidgets.QDialog()
+        self.owners.append(owner)
+        layout = QtWidgets.QVBoxLayout(owner)
+        layout.addWidget(with_context_help(owner, QtWidgets.QLabel("JS8 Connectors"), "setup.js8-connectors", add_button=False))
+        button = QtWidgets.QPushButton("Help", owner)
+        layout.addWidget(button)
+        calls = []
+        help_center.reuse_help_button(owner, button, lambda: calls.append("legacy"))
+        self.assertEqual(len([b for b in owner.findChildren(QtWidgets.QAbstractButton) if b.property("helpTopic")]), 1)
+        owner.show()
+        button.click()
+        events()
+        window = owner._commstat_help_window
+        self.assertTrue(window.detailed_help_button.isVisible())
+        window.detailed_help_button.click()
+        self.assertEqual(calls, ["legacy"])
+        window.navigate("settings.themes")
+        self.assertFalse(window.detailed_help_button.isVisible())
+        window._show_detailed_help()
+        self.assertEqual(calls, ["legacy"])
+        window.navigate("setup.js8-connectors")
+        self.assertTrue(window.detailed_help_button.isVisible())
 
     def test_f1_routes_nearest_rf_ack_context(self):
         owner, field = self.owner()

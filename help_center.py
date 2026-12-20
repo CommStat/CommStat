@@ -90,8 +90,8 @@ def bind_context_help(owner, topic_id=None):
         owner._commstat_help_keys = _HelpKeys(owner)
 
 
-def with_context_help(owner, title_widget, topic_id):
-    """Preserve the caller's title and add one consistent app-owned ? control."""
+def with_context_help(owner, title_widget, topic_id, add_button=True):
+    """Preserve the title and supply Help unless an existing button is reused."""
     bind_context_help(owner, topic_id)
     wrapper = QtWidgets.QWidget(owner)
     # A title row keeps its natural height even beside a Preferred-size table.
@@ -100,8 +100,9 @@ def with_context_help(owner, title_widget, topic_id):
     row = QtWidgets.QHBoxLayout(wrapper)
     row.setContentsMargins(0, 0, 0, 0)
     row.addWidget(title_widget, 1)
-    button = make_context_help_button(owner, topic_id, title_widget.text())
-    row.addWidget(button)
+    if add_button:
+        button = make_context_help_button(owner, topic_id, title_widget.text())
+        row.addWidget(button)
     return wrapper
 
 
@@ -109,16 +110,44 @@ def make_context_help_button(owner, topic_id, label):
     """An explicit section control; preserve the owner's default F1 context."""
     if getattr(owner, "_commstat_help_keys", None) is None:
         bind_context_help(owner)
-    button = QtWidgets.QToolButton(owner)
-    button.setText("?")
+    helper = sys.modules.get("ui_helpers")
+    constants = sys.modules.get("constants")
+    color = getattr(constants, "COLOR_BTN_HELP", "#C2185B")
+    if helper is not None:
+        button = helper.make_button("Help", color, 80)
+        button.setParent(owner)
+    else:
+        button = QtWidgets.QPushButton("Help", owner)
+        button.setMinimumWidth(80)
+        button.setStyleSheet(f"QPushButton {{ color: white; background: {color}; padding: 6px 14px; border-radius: 4px; }}")
+    button.setAutoDefault(False)
     name = "Help with " + label
     button.setToolTip(name + " (F1)")
     button.setAccessibleName(name)
     button.setProperty("helpTopic", topic_id)
-    button.setMinimumSize(30, 30)
-    button.setStyleSheet("QToolButton { color: #FFFFFF; background: #3050CC; font: bold 16px 'Roboto'; border: 1px solid #243B9B; border-radius: 4px; } QToolButton:focus { border: 3px solid #111111; }")
     button.clicked.connect(lambda: show_context_help(owner, topic_id))
     return button
+
+
+def reuse_help_button(owner, button, detailed_callback=None):
+    """Wire one existing Help button; retain its richer legacy guidance explicitly."""
+    topic = owner.property("helpTopic")
+    button.setProperty("helpTopic", topic)
+    button.setAutoDefault(False)
+    button.setToolTip("Help (F1)")
+    button.setAccessibleName("Help")
+    if detailed_callback is not None:
+        register_detailed_help(owner, topic, detailed_callback)
+    button.clicked.connect(lambda: show_context_help(owner, owner.property("helpTopic")))
+
+
+def register_detailed_help(owner, topic_id, callback):
+    """Retain legacy instructions only for the topic they actually describe."""
+    callbacks = getattr(owner, "_commstat_detailed_help", None)
+    if callbacks is None:
+        callbacks = {}
+        owner._commstat_detailed_help = callbacks
+    callbacks[topic_id] = callback
 
 
 class HelpWindow(QtWidgets.QDialog):
@@ -167,6 +196,10 @@ class HelpWindow(QtWidgets.QDialog):
         contents.clicked.connect(self._go_contents)
         for button in (self.back_button, self.forward_button, contents):
             toolbar.addWidget(button)
+        self.detailed_help_button = QtWidgets.QPushButton("Detailed Help")
+        self.detailed_help_button.setVisible(False)
+        self.detailed_help_button.clicked.connect(self._show_detailed_help)
+        toolbar.addWidget(self.detailed_help_button)
         toolbar.addStretch()
         smaller = QtWidgets.QPushButton("A−")
         larger = QtWidgets.QPushButton("A+")
@@ -225,6 +258,12 @@ class HelpWindow(QtWidgets.QDialog):
             button.setAutoDefault(False)
         self._update_history_buttons()
 
+    def _show_detailed_help(self):
+        callbacks = getattr(self.parentWidget(), "_commstat_detailed_help", {})
+        callback = callbacks.get(self.current_topic)
+        if callback is not None:
+            callback()
+
     def _populate(self, *_args):
         if not self.catalog:
             return
@@ -272,6 +311,8 @@ class HelpWindow(QtWidgets.QDialog):
                 self._history.append(topic_id)
                 self._history_index = len(self._history) - 1
         self.current_topic = topic_id
+        callbacks = getattr(self.parentWidget(), "_commstat_detailed_help", {})
+        self.detailed_help_button.setVisible(topic_id in callbacks)
         self._render(unknown)
         self._update_history_buttons()
         for i in range(self.topics.count()):

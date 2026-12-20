@@ -126,7 +126,11 @@ def run_modal_exec(output, expected_platform, application_root):
                     wait(lambda: owner.isActiveWindow() and owner.windowHandle().isExposed(), open_help, 'Origin not active')
                 def open_help():
                     modal()
-                    button = owner.findChild(QtWidgets.QToolButton)
+                    buttons = [b for b in owner.findChildren(QtWidgets.QAbstractButton) if b.property('helpTopic') and b.text() == 'Help']
+                    assert len(buttons) == 1 and buttons[0].text() == 'Help', type(owner).__name__
+                    assert len([b for b in owner.findChildren(QtWidgets.QAbstractButton) if b.text() == 'Help']) == 1
+                    assert not any(b.text() == '?' for b in owner.findChildren(QtWidgets.QAbstractButton))
+                    button = buttons[0]
                     assert button is not None
                     QtTest.QTest.mouseClick(button, QtCore.Qt.LeftButton)
                     live['help'] = owner._commstat_help_window

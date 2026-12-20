@@ -37,7 +37,7 @@ from constants import (
     COLOR_INPUT_TEXT, COLOR_INPUT_BORDER, RFI_WATCHER_REPORT,
 )
 from text_utils import base_callsign
-from help_center import with_context_help, make_context_help_button
+from help_center import reuse_help_button, with_context_help
 
 from ui_helpers import (
     make_button, make_title_strip, apply_standard_dialog_chrome, show_error,
@@ -522,7 +522,7 @@ class WatcherReportsWindow(QDialog):
         body = QVBoxLayout(self)
         body.setContentsMargins(15, 15, 15, 10)
         body.setSpacing(10)
-        body.addWidget(with_context_help(self, make_title_strip("RFI Watcher Reports", self.prog_bg, self.prog_fg), "rfi.watcher-reports"))
+        body.addWidget(with_context_help(self, make_title_strip("RFI Watcher Reports", self.prog_bg, self.prog_fg), "rfi.watcher-reports", add_button=False))
 
         self.table = QTableWidget(0, len(COLUMNS))
         self.table.setHorizontalHeaderLabels(COLUMNS)
@@ -565,7 +565,7 @@ class WatcherReportsWindow(QDialog):
         buttons = QHBoxLayout()
         buttons.setSpacing(8)
         help_btn = make_button("Help", COLOR_BTN_HELP, 80)
-        help_btn.clicked.connect(self._on_help)
+        reuse_help_button(self, help_btn, self._on_help)
         buttons.addWidget(help_btn)
         self.from_btn = make_button(self._date_from, COLOR_BTN_BLUE, 120)
         self.from_btn.setToolTip("From Date")

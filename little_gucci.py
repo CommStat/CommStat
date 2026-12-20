@@ -758,7 +758,7 @@ class ClickableLabel(QtWidgets.QLabel):
         super().mousePressEvent(event)
 
 
-from help_center import show_context_help, bind_context_help, make_context_help_button, with_context_help
+from help_center import show_context_help, bind_context_help, register_detailed_help, with_context_help
 from ui_helpers import UpperCaseLineEdit, message_tooltip, plain_tooltip, make_title_strip
 
 
@@ -3612,32 +3612,54 @@ class MainWindow(QtWidgets.QMainWindow):
         QTimer.singleShot(0, self._load_initial_data)
 
     def _setup_context_help(self) -> None:
-        """Explicit Help entry points; no data loads or operational callbacks."""
+        """Keep F1 context without adding controls to the main workspace."""
         bind_context_help(self, "tour.main")
-        # Give each data area its own layout-managed heading. Keep all column
-        # geometry and filter widgets intact; the first column is only 10px.
-        for container, table, topic, label in (
-            (self.statrep_container, self.statrep_table, "receive.status-report", "Received status reports"),
-            (self.message_container, self.message_table, "receive.messages", "Received messages"),
-            (self.contacts_widget, self.contacts_table, "contacts.qrz", "Contacts"),
+        for widget, topic in (
+            (self.statrep_table, "receive.status-report"),
+            (self.message_table, "receive.messages"),
+            (self.contacts_table, "contacts.qrz"),
+            (self.map_widget, "map.overlays"),
+            (self.feed_text, "tour.main"),
+            (self.custom_filter_bar, "map.custom-filter"),
+            (self.network_toggle_btn, "modes.online-offgrid"),
+            (self.feed_combo, "settings.news-keywords"),
         ):
-            table.setProperty("helpTopic", topic)
-            heading = make_title_strip(label, self.config.get_color('title_bar_background'),
-                                       self.config.get_color('title_bar_foreground'))
-            container.layout().insertWidget(0, with_context_help(self, heading, topic))
-        bind_context_help(self, "tour.main")
-        self._section_help_buttons = []
-        self.map_widget.setProperty("helpTopic", "map.overlays")
-        self.feed_text.setProperty("helpTopic", "tour.main")
-        self.custom_filter_bar.setProperty("helpTopic", "map.custom-filter")
-        self.network_toggle_btn.setProperty("helpTopic", "modes.online-offgrid")
-        self.feed_combo.setProperty("helpTopic", "settings.news-keywords")
-        # A map Help button beside its view controls; size matches status buttons.
-        button = make_context_help_button(self, "map.overlays", "Map and overlays")
-        button.setMinimumSize(18, 18)
-        button.setFixedSize(22, 18)
-        self.statusbar.addWidget(button)
-        self._section_help_buttons.append(button)
+            widget.setProperty("helpTopic", topic)
+        register_detailed_help(self, "settings.saving", self._on_alerts_messages_help)
+        register_detailed_help(self, "map.filters", self._on_map_filter_details)
+        register_detailed_help(self, "map.custom-filter", self._on_map_filter_details)
+
+    def _setup_help_menu(self) -> None:
+        """One discoverable menu for the main window's instructions."""
+        self.help_menu = _MenuBarMenu("Help", self.menubar)
+        self.menubar.addMenu(self.help_menu)
+        self._help_topic_actions = {}
+        entries = (
+            ("Main Window Guide", "tour.main"),
+            ("Received Status Reports", "receive.status-report"),
+            ("Received Messages", "receive.messages"),
+            ("Contacts", "contacts.qrz"),
+            ("Maps and Overlays", "map.overlays"),
+            ("Map and Media Views", "receive.views"),
+            ("Map and Table Filters", "map.filters"),
+            ("Custom Filtering", "map.custom-filter"),
+            ("News Alerts", "news.feed-alerts"),
+            ("Online and Off-Grid", "modes.online-offgrid"),
+            ("Saving and Filtering", "settings.saving"),
+        )
+        for label, topic in entries:
+            action = QtWidgets.QAction(label, self)
+            action.setProperty("helpTopic", topic)
+            action.triggered.connect(lambda _checked=False, target=topic: show_context_help(self, target))
+            self.help_menu.addAction(action)
+            self._help_topic_actions[topic] = action
+        self.help_menu.addSeparator()
+        contents = QtWidgets.QAction("All Help Topics", self)
+        contents.triggered.connect(lambda: show_context_help(self))
+        self.help_menu.addAction(contents)
+        self._help_contents_action = contents
+        self.actions["help_center"] = self.help_menu.menuAction()
+        self._fix_plain_menu_indent(self.help_menu)
 
     def _load_initial_data(self) -> None:
         """Run once the window is visible and the event loop has started:
@@ -4171,10 +4193,6 @@ class MainWindow(QtWidgets.QMainWindow):
         self.save_all_videos_action.triggered.connect(self._on_toggle_save_all_videos)
         self.menu.addAction(self.save_all_videos_action)
 
-        alerts_messages_help = QtWidgets.QAction("Help", self)
-        alerts_messages_help.triggered.connect(self._on_alerts_messages_help)
-        self.menu.addAction(alerts_messages_help)
-
         # Populate group checkboxes (will be called after menu setup)
         # Deferred to after db initialization in __init__
 
@@ -4498,8 +4516,8 @@ class MainWindow(QtWidgets.QMainWindow):
 
         self._fix_plain_menu_indent(self.websites_menu)
 
-        create_action(self.menubar, "Help", "help_center", lambda: show_context_help(self))
-        bind_context_help(self, None)
+        self._setup_help_menu()
+        bind_context_help(self, "tour.main")
         create_action(self.menubar, "About", "about", self._on_about)
         # close() rather than qApp.quit() so Exit runs the same closeEvent path
         # as the title-bar X: timers stopped, TCP pool disconnected, position
@@ -4584,7 +4602,6 @@ class MainWindow(QtWidgets.QMainWindow):
         self.label_newsfeed.setText("News:")
         self.label_newsfeed.setFont(font)
         self.header_layout.addWidget(self.label_newsfeed)
-        self.header_layout.addWidget(make_context_help_button(self, "settings.news-keywords", "News feed"))
 
         # RSS Feed selector dropdown
         self.feed_combo = _ClickOnlyComboBox(self.header_widget)
@@ -4688,7 +4705,6 @@ class MainWindow(QtWidgets.QMainWindow):
         self.network_toggle_btn.setFont(_btn_font)
         self.network_toggle_btn.clicked.connect(self._on_network_toggle_clicked)
         self.header_layout.addWidget(self.network_toggle_btn)
-        self.header_layout.addWidget(make_context_help_button(self, "modes.online-offgrid", "Online and Off-Grid modes"))
         self._netguard_state_changed.connect(self._refresh_network_toggle_ui)
         netguard.add_listener(self._netguard_state_changed.emit)
         self._refresh_network_toggle_ui()
@@ -4945,8 +4961,10 @@ class MainWindow(QtWidgets.QMainWindow):
         # Help / Close pinned far right, using the app's standard dialog button
         # colors (pink Help, gray Close - see ui_helpers.make_button callers).
         self._cf_help_btn = QtWidgets.QPushButton("Help")
+        self._cf_help_btn.setProperty("helpTopic", "map.custom-filter")
+        self._cf_help_btn.setToolTip("Help with Custom Filtering (F1)")
+        self._cf_help_btn.setAccessibleName("Help with Custom Filtering")
         self._cf_close_btn = QtWidgets.QPushButton("Close")
-        row.addWidget(make_context_help_button(self, "map.custom-filter", "Custom Filtering"))
         row.addWidget(self._cf_help_btn)
         row.addWidget(self._cf_close_btn)
 
@@ -4962,7 +4980,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self._cf_clear_btn.clicked.connect(self._on_clear_custom_filter)
         connect_single(self._cf_save_btn, self._on_save_custom_filter)
         connect_single(self._cf_delete_btn, self._on_delete_custom_filter)
-        self._cf_help_btn.clicked.connect(lambda _c: self._on_map_filter_help())
+        self._cf_help_btn.clicked.connect(lambda _c: show_context_help(self, "map.custom-filter"))
         self._cf_close_btn.clicked.connect(lambda _c: self._on_map_filter_set("off"))
         for btn, _color in self._cf_action_buttons:
             btn.setFixedSize(60, 22)
@@ -10140,7 +10158,11 @@ window.commstatBouncePin = function(srid) {
         self._save_map_position(callback=self._load_map)
 
     def _on_map_filter_help(self) -> None:
-        """Open the Map Filter help module from the map's dropdown."""
+        """Open general filtering instructions from the map's Help entry."""
+        show_context_help(self, "map.filters")
+
+    def _on_map_filter_details(self) -> None:
+        """Retain the existing in-depth map/filter operating instructions."""
         show = self._resolve_dialog_class("about", "show_map_filter_help")
         show(self, **self._help_theme_colors())
 
