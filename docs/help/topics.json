@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
   "app_version": "6.2",
-  "help_revision": "2026-12-18-full3",
+  "help_revision": "2026-12-19-full3",
   "attribution": "This manual is licensed under the GNU General Public License v3.0.",
-  "source_sha256": "2a933b05118297d04655146c29534d1c27f16880c4ecda1ee00ab53513b6f4c4",
+  "source_sha256": "dc968391fc199f420376729bcdf9e41728e91fa3805cdad9190523321fed62f8",
   "topics": [
     {
       "id": "introduction",
