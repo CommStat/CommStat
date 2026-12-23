@@ -19,6 +19,24 @@ ROOT=Path(__file__).resolve().parents[1]
 BASELINE='35e46c749bf383285196ab8cf4546a36e5240810'
 
 
+def minimum_frame_size(baseline_actual, current_minimum):
+    """Honor proven native geometry and QWidget's enforced minimum, not its hint.
+
+    A size hint is advisory: requesting a larger recommendation can exceed a
+    hosted desktop even when the explicitly constrained window fits correctly.
+    """
+    return [max(old, enforced) for old, enforced in zip(baseline_actual, current_minimum)]
+
+
+def verify_minimum_policy():
+    # Actual Windows evidence: screen-clamped StatRep hint and native HFW dialog.
+    assert minimum_frame_size([996,748],[996,696]) == [996,748]
+    assert minimum_frame_size([314,330],[316,258]) == [316,330]
+    # Automatic layout minimums remain binding, including newly added controls.
+    assert minimum_frame_size([250,241],[320,241]) == [320,241]
+    assert minimum_frame_size([312,282],[316,282]) == [316,282]
+
+
 def snapshot(args):
     root=args.application_root.resolve();out=args.output.resolve()
     if out==root or root in out.parents or out==ROOT or ROOT in out.parents:raise ValueError('Evidence must be outside selected source')
@@ -26,6 +44,11 @@ def snapshot(args):
     sys.path[:]=[str(root)]+[p for p in sys.path if p and Path(p).resolve() not in (root,ROOT)]
     from PyQt5 import QtCore,QtGui,QtWidgets,QtTest
     app=QtWidgets.QApplication([]);app.setQuitOnLastWindowClosed(False)
+    native_messages=[]
+    def qt_message(kind,context,message):
+        native_messages.append(dict(kind=int(kind),message=message))
+        print(message,file=sys.stderr)
+    old_handler=QtCore.qInstallMessageHandler(qt_message)
     assert app.platformName()==args.expected_platform
     for p in (root/'fonts').glob('*.ttf'):QtGui.QFontDatabase.addApplicationFont(str(p))
     from test_help_settings_integration import settings_forms
@@ -83,7 +106,7 @@ def snapshot(args):
             body=container.layout()
             natural=[owner.width(),owner.height()]
             minimum=[max(owner.minimumWidth(),owner.minimumSizeHint().width()),max(owner.minimumHeight(),owner.minimumSizeHint().height())]
-            requested=references[key]['requested'] if references else [natural,minimum]
+            requested=[frame['size'] for frame in references[key]['frames']] if references else [natural,minimum]
             declarations=[]
             if not type(owner).__module__.startswith('PyQt5'):
                 tree=ast.parse(Path(module.__file__).read_text(encoding='utf-8'))
@@ -93,14 +116,29 @@ def snapshot(args):
             record=dict(declarations=declarations,natural=natural,minimum_hint=minimum,minimum=[owner.minimumWidth(),owner.minimumHeight()],maximum=[owner.maximumWidth(),owner.maximumHeight()],requested=requested,frames=[])
             for index,size in enumerate(requested):
                 baseline_requested=list(size)
+                enforced_minimum=[owner.minimumWidth(),owner.minimumHeight()]
                 if args.reference and index==1:
-                    size=[max(size[0],minimum[0]),max(size[1],minimum[1])]
+                    size=minimum_frame_size(baseline_requested,enforced_minimum)
+                frame_before=owner.frameGeometry()
+                frame_overhead=[max(0,frame_before.width()-owner.width()),max(0,frame_before.height()-owner.height())]
+                screen=owner.screen() or app.primaryScreen()
+                available=screen.availableGeometry()
+                message_start=len(native_messages)
                 owner.resize(*size);QtTest.QTest.qWait(30)
                 buttons=[b for b in owner.findChildren(QtWidgets.QPushButton) if b.text()=='Help' and b.window() is owner]
                 assert len(buttons)==(0 if topic=='legacy.watchfloor-help' or topic=='viewer.details' else 1),(key,len(buttons))
                 button=(owner.detailed_help_button if topic=='viewer.details' else (buttons[0] if buttons else next(b for b in owner.findChildren(QtWidgets.QPushButton) if b.text()=='Close')))
                 rect=lambda r:[r.x(),r.y(),r.width(),r.height()]
-                frame=dict(case=key,baseline_requested=baseline_requested,minimum_growth=[size[0]-baseline_requested[0],size[1]-baseline_requested[1]],size=[owner.width(),owner.height()],requested=size,platform=app.platformName(),dpr=owner.devicePixelRatioF(),
+                frame=dict(case=key,baseline_requested=baseline_requested,baseline_actual=baseline_requested if args.reference else None,
+                    enforced_minimum=enforced_minimum,minimum_hint_recommendation=minimum,
+                    minimum_hint_delta=[minimum[i]-references[key]['minimum_hint'][i] for i in range(2)] if args.reference else None,
+                    screen_name=screen.name(),available_screen=rect(available),screen_geometry=rect(screen.geometry()),
+                    frame_before=rect(frame_before),frame_after=rect(owner.frameGeometry()),frame_overhead=frame_overhead,
+                    estimated_available_client=[max(0,available.width()-frame_overhead[0]),max(0,available.height()-frame_overhead[1])],
+                    native_resize_messages=native_messages[message_start:],
+                    baseline_original_request=references[key]['frames'][index]['requested'] if args.reference else None,
+                    actual_minus_requested=[owner.width()-size[0],owner.height()-size[1]],
+                    hint_exceeds_estimated_client=[minimum[0]>available.width()-frame_overhead[0],minimum[1]>available.height()-frame_overhead[1]],minimum_growth=[size[0]-baseline_requested[0],size[1]-baseline_requested[1]],size=[owner.width(),owner.height()],requested=size,platform=app.platformName(),dpr=owner.devicePixelRatioF(),
                     button=rect(button.geometry()),button_min=[button.minimumWidth(),button.minimumHeight()],
                     button_qss=button.styleSheet(),button_font=button.font().toString(),
                     root_layout=rect(body.geometry()),margins=list(body.getContentsMargins()),notes=[])
@@ -213,6 +251,7 @@ def snapshot(args):
         watch._close_expiry_warning()
         assert len(cases)==33,sorted(cases)
         QtCore.QCoreApplication.sendPostedEvents(None,QtCore.QEvent.DeferredDelete)
+    QtCore.qInstallMessageHandler(old_handler)
     (out/'result.json').write_text(json.dumps(dict(cases=cases,passed=not failures,failures=failures,application_root=str(root),source_sha256={p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in root.glob('*.py')}),indent=2)+'\n')
     assert not failures,json.dumps(failures,indent=2)
 
@@ -223,6 +262,7 @@ def main():
     parser.add_argument('--expected-platform',default='offscreen');parser.add_argument('--reference',type=Path)
     parser.add_argument('--snapshot',action='store_true');parser.add_argument('--scale',default='1')
     args=parser.parse_args()
+    verify_minimum_policy()
     if args.snapshot:
         snapshot(args);return
     root=args.application_root.resolve();out=args.output.resolve()
