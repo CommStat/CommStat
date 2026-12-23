@@ -27,7 +27,7 @@ def fixture():
 
 class HelpContentTests(unittest.TestCase):
     def test_real_bundle_required_pilot_topics_and_attribution(self):
-        catalog = HelpCatalog.load(expected_app_version="6.2")
+        catalog = HelpCatalog.load(expected_app_version="6.3")
         self.assertTrue({"setup.js8-connectors", "setup.js8-connectors.rf-ack",
                          "transmit.status-report", "settings.themes"}.issubset(catalog.by_id))
         self.assertNotIn("David", catalog.attribution)

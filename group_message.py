@@ -24,7 +24,7 @@ from constants import (
     COMMSRVR_URL,
     DEFAULT_COLORS,
     COLOR_BTN_CYAN, COLOR_BTN_BLUE, COLOR_BTN_HELP,
-    RIG_FETCH_DELAY_MS, watch_floor_rfi_flag,
+    MESSAGE_QUOTE_SEPARATOR, RIG_FETCH_DELAY_MS, watch_floor_rfi_flag,
 )
 from db_utils import db_connect
 from id_utils import generate_time_based_id
@@ -121,6 +121,7 @@ class GroupMessageDialog(RigDialogMixin, QDialog):
         self.msg_id: str         = ""
         self._pending_message: str   = ""
         self._pending_save_data: Optional[dict] = None
+        self._is_quoted_reply: bool = False   # opened with the original quoted below the reply
 
 
         apply_standard_dialog_chrome(self, "Group Message")
@@ -150,7 +151,7 @@ class GroupMessageDialog(RigDialogMixin, QDialog):
             self.group_combo.setCurrentIndex(idx)
         self.group_combo.setEnabled(False)
         if body:
-            self.editor.load(body)
+            self._load_body(body)
 
     def set_saved_context(self, target: str, message: str) -> None:
         """Pre-populate the dialog from a Save Only message so it can be transmitted.
@@ -166,6 +167,12 @@ class GroupMessageDialog(RigDialogMixin, QDialog):
                 self.group_combo.addItem(group_name)
                 idx = self.group_combo.count() - 1
             self.group_combo.setCurrentIndex(idx)
+        self._load_body(body)
+
+    def _load_body(self, body: str) -> None:
+        """Fill the message fields, noting whether body is a reply with its original
+        quoted: a line of only the separator, after a blank line or at the very top."""
+        self._is_quoted_reply = f"\n\n{MESSAGE_QUOTE_SEPARATOR}\n" in "\n\n" + body
         self.editor.load(body)
 
     # -------------------------------------------------------------------------
@@ -359,6 +366,13 @@ class GroupMessageDialog(RigDialogMixin, QDialog):
             return False
 
         for name, edit, message in self.editor.visible_fields():
+            if self._is_quoted_reply and MESSAGE_QUOTE_SEPARATOR in message:
+                # Only the reply counts, not the original quoted below it
+                message = message.split(MESSAGE_QUOTE_SEPARATOR, 1)[0].strip(" |")
+                if not message:
+                    show_error(self, "Please enter a reply above the quoted message")
+                    edit.setFocus()
+                    return False
             if len(message) < MIN_MESSAGE_LENGTH:
                 show_error(self, f"{name} too short")
                 edit.setFocus()

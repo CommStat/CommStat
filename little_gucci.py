@@ -1876,6 +1876,12 @@ class DatabaseManager:
             print(f"Database error: {error}")
             return default
 
+    def update_rfi_statuses(self) -> int:
+        """Bring every stored RFI status up to date with its replies (see rfi_status.py).
+        Runs at startup, so RFIs saved before 6.3 are right without the server or new
+        traffic. Returns how many changed; on an error nothing is changed."""
+        return self._execute(lambda cursor, conn: update_rfi_statuses(conn), 0)
+
     def get_statrep_data(
         self,
         groups: List[str],
@@ -12736,6 +12742,7 @@ def main() -> None:
     config = ConfigManager()
 
     db = DatabaseManager()
+    db.update_rfi_statuses()   # before any window reads them or a rig connects
 
     # Create and show main window
     window = MainWindow(config, db)

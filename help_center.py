@@ -49,7 +49,14 @@ class _HelpKeys(QtCore.QObject):
         super().__init__(owner)
         self.owner = weakref.ref(owner)
         self._dispatching = False
-        QtWidgets.QApplication.instance().installEventFilter(self)
+        app = QtWidgets.QApplication.instance()
+        app.installEventFilter(self)
+        # Left installed, Qt still calls this filter while Python shuts down and
+        # CommStat crashes on exit when a window with Help is still open.
+        app.aboutToQuit.connect(self._stop)
+
+    def _stop(self):
+        QtWidgets.QApplication.instance().removeEventFilter(self)
 
     def eventFilter(self, watched, event):
         owner = self.owner()

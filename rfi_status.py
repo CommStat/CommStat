@@ -12,8 +12,8 @@ The status is stored on the original RFI, in messages.rfi:
     RFI_ANSWERED    at least one real reply
     RFI_CLOSED      a reply says the RFI is closed / complete
 
-update_rfi_statuses() runs whenever an RFI or a reply is saved. No Qt here: it is
-called from the receive threads.
+update_rfi_statuses() runs at startup and whenever an RFI or a reply is saved. No Qt
+here: it is called from the receive threads.
 """
 
 import re

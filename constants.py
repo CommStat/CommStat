@@ -16,7 +16,19 @@ from typing import Dict
 # Application Identity
 # =============================================================================
 
-VERSION = "6.2"
+VERSION = "6.3"
+
+# theme names to consider
+# 1. DNA Gone Rogue
+# 2. Insane Asylum
+# 3. Napalm Nightmare
+# 4. Chemical Madness
+# 5. Conspiracy Theory
+# 6. Psychotic Breakdown
+# 7. Genetic Anarchy
+# 8. Twisted Experiment
+# 9. Synthetic Insanity
+# 10. Absolute Chaos
 
 # Identifies CommStat in outbound HTTP requests (User-Agent) and the QRZ XML "agent" field.
 USER_AGENT = f"CommStat/{VERSION}"
