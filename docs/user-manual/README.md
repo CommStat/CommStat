@@ -1,6 +1,6 @@
 # CommStat User Manual
 
-Guide for CommStat 6.2. Documentation revised December 19, 2026.
+Guide for CommStat 6.2. Documentation revised December 22, 2026.
 
 | File | What it is |
 |---|---|
@@ -42,7 +42,7 @@ The note boxes (Note, Tip, Warning) are one-cell tables with a colored left edge
 
 ## In-app Help pilot
 
-The Issue #10 pilot derives nine text-only topics from this HTML through
+The Issue #10 full-app Help derives 54 text-only topics from this HTML through
 `tools/build_help_topics.py` and `docs/help/topic_manifest.json`. Its source
 anchors are stable context targets. Figures remain in the illustrated manual;
 they are excluded from the in-app bundle and runtime Help exports. Keep wording

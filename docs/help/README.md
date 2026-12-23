@@ -9,3 +9,5 @@ Topic-specific **Detailed Help** actions retain existing richer instructions, in
 See [coverage and validation](pilot-review.md). The filename records the original pilot; its scope now covers the full app. Merge/release are held for owner review.
 
 Existing production Help controls retain their original placement, alignment, sizing, theme styling and default-button behavior. Context binding must not wrap or add title rows that shift existing controls. Production-layout regression checks compare the shipped v6.2 baseline with this branch in Classic and dark fixtures at normal and minimum sizes.
+
+JS8 Connectors retains its fixed 940 × 380 window size: title, table, wrapped notes, then bottom actions. Its added Help button is at the left of the footer, and Close remains at the right. The RF Ack link and contextual F1 route remain available.

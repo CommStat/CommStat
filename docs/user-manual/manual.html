@@ -60,7 +60,7 @@
 <div class="cover">
   <h1>CommStat</h1>
   <div class="sub">User Manual</div>
-  <div class="ver">Situational-awareness companion for JS8Call &nbsp;·&nbsp; Version 6.2<br><span style="font-size:9pt">Documentation revised December 19, 2026.</span></div>
+  <div class="ver">Situational-awareness companion for JS8Call &nbsp;·&nbsp; Version 6.2<br><span style="font-size:9pt">Documentation revised December 22, 2026.</span></div>
   <img src="images/main.png" alt="CommStat main window">
   <div class="small">
     Screenshots use the <b>CommStat Classic</b> theme and show sample records only.
@@ -581,7 +581,7 @@ cp ~/Desktop/CommStat.desktop ~/.local/share/applications/</pre>
 <h2>RFI Watch Floor</h2>
 <p>A workspace for operators who watch for and answer RFIs. It is hidden until you run maintenance code <b>RFI911</b>, after which it appears at the bottom of the Tools menu. You can turn it on and open it off-grid, but creating and replying to RFIs needs an internet connection.</p>
 <ul>
-  <li><b>The list:</b> every RFI and RFI reply, each reply under the RFI it answers, plus Watcher Reports. Each RFI has a status: <b>New</b> (no replies), <b>In Process</b> (someone claimed it), <b>Answered</b> or <b>Closed</b>. The buttons along the top filter by status; <b>Not Closed</b> shows everything that still needs attention.</li>
+  <li><b>The list:</b> every RFI and RFI reply, each reply under the RFI it answers, plus Watcher Reports. Each RFI has a status: <b>New</b> (no replies), <b>In Process</b> (someone claimed it), <b>Answered</b> or <b>Closed</b>. The buttons along the top filter by status; <b>New</b>, <b>In Process</b> and <b>Answered</b> are the RFIs that still need attention.</li>
   <li><b>Working an RFI:</b> <span class="ui">Create RFI</span> starts a new request to the WATCHER group. Select an RFI and use <span class="ui">I Got This</span> to claim it, <span class="ui">Answer</span> to send the answer, or <span class="ui">Close RFI</span> to mark it finished. <span class="ui">Create Watcher Report</span> writes a report for the COMMSTAT group.</li>
   <li><b>Presence:</b> the panel on the right shows who is <b>On Watch</b>, who has <b>Signed Out</b>, and recent <b>Watcher Notices</b> (short updates to the WATCHER group, sent with <b>Watcher Notice</b>). <b>Hide Presence</b> and <b>Show Presence</b> turn the panel off and on, and <b>Show</b> sets how far back it looks.</li>
   <li><b>Checking in and out:</b> <b>Check In</b> asks for the frequency you are monitoring, in MHz. Leave it blank if you only monitor over the internet. You are then on watch for 8 hours, with a reminder after 7 hours so you can check in again. <b>Check Out</b> signs you out. Both open the Message window with the text filled in, for example <code>{IN} 7.110</code> or <code>{OUT}</code>, ready to transmit; to send it over the air, pick your radio under <b>Rig</b>. Version 6.2 does not recognize the check-in messages sent by older versions, so everyone on watch should update.</li>

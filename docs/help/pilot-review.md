@@ -31,6 +31,8 @@ Current topic, All Help topics and optional prerequisites export from the exact 
 
 Operational logic, radio/message formats, persistence schemas, updater behavior and theme roles are unchanged. QRZ contact memos already autosave on focus loss; adding Help does not disable that behavior. Unsaved-message tests do not claim that autosaving memo fields avoid their existing save actions.
 
+JS8 Connectors keeps its existing fixed 940 × 380 logical-pixel window size. Its title fills only the existing inner content width; the connector table is followed by wrapped notes and a bottom action row. The newly added Help control sits before Add/Edit/Delete/Reconnect, with Close at the right; existing Save/Cancel visibility, Close disabling, field/tab behavior and RF Ack contextual help remain. The RF Ack link uses its descriptive label without a question-mark prefix. JS8 Connectors had no production Help button, so this placement does not move a pre-existing Help control in another module.
+
 ## Validation
 
 `tests/production_help_layout_validation.py` compares all pre-existing Help controls against pinned production constructors on each native platform. It checks 14 module cases and the main Custom Filtering button in Classic/dark fixtures at normal/minimum sizes, including full geometry/style records. Unit checks repeat the comparison offscreen and reject a one-pixel change. Source imports must come from the selected application root. Native reports and paired screenshots are retained with the other CI evidence.
