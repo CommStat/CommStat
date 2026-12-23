@@ -26,6 +26,7 @@ from constants import (
     COLOR_BTN_BLUE, COLOR_BTN_RED, COLOR_BTN_HELP,
 )
 from db_utils import db_connect
+from rfi_status import update_rfi_statuses
 from spell_check import attach_spell_check
 from id_utils import generate_time_based_id
 from help_center import bind_context_help, reuse_help_button
@@ -411,6 +412,7 @@ class RFIDialog(QDialog):
                  3, saved_data['msg_id'], saved_data['callsign'],
                  saved_data['target'], saved_data['message'], saved_data['rfi'])
             )
+            update_rfi_statuses(conn)
             conn.commit()
 
     # -------------------------------------------------------------------------

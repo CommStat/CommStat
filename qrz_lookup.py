@@ -43,6 +43,7 @@ from text_utils import base_callsign, title_case
 from qrz_client import QRZClient, get_qrz_cached, load_qrz_config, subscription_status
 from constants import COLOR_GRID_LINE, COLOR_DISABLED_BG
 from constants import COLOR_INPUT_BG
+from constants import RFI_ANSWERED, RFI_CLOSED, RFI_IN_PROCESS, RFI_NEW, RFI_REPLY, RFI_REQUESTS
 from constants import (
     COMMSRVR_URL, DATAFEED_URL,
     DEFAULT_COLORS, COLOR_INPUT_TEXT, COLOR_INPUT_BORDER,
@@ -2889,7 +2890,7 @@ class MessageDetailDialog(_DetailDialogBase):
         is an RFI), seeded with the original body."""
         original = self.message_text.replace("||", "\n")
         prefill = "\n\n----------\n" + original
-        if self._rfi == 1:
+        if self._rfi in RFI_REQUESTS:
             from rfi import RFIDialog
             dlg = RFIDialog(refresh_callback=self._refresh_callback, parent=self)
             dlg.set_reply_context(self._target, prefill, self._global_id)
@@ -2923,7 +2924,7 @@ class MessageDetailDialog(_DetailDialogBase):
         """Open a Group Message (or Request for Information, for a saved RFI)
         pre-filled from this Save Only message. Transmitting creates a new record
         (new ID and timestamp) that replaces the saved one."""
-        if self._rfi in (1, 2):
+        if self._rfi in (*RFI_REQUESTS, RFI_REPLY):
             from rfi import RFIDialog
             dlg = RFIDialog(refresh_callback=self._refresh_callback, parent=self)
             dlg.set_saved_context(self._target, self.message_text, self._rfi)
@@ -2987,10 +2988,14 @@ class MessageDetailDialog(_DetailDialogBase):
             self._source = int(source) if source is not None else None
         except (TypeError, ValueError):
             self._source = None
-        self.btn_relay.setEnabled(self._source == 1 and self._rfi == 1)
+        self.btn_relay.setEnabled(self._source == 1 and self._rfi in RFI_REQUESTS)
         self.btn_relay.setVisible(self._source != 0)
         self.btn_transmit.setVisible(self._source == 0)
-        _rfi_status_map = {1: "RFI Request", 2: "RFI Reply"}
+        _rfi_status_map = {
+            RFI_NEW: "RFI Request", RFI_REPLY: "RFI Reply",
+            RFI_IN_PROCESS: "RFI Request (In Process)", RFI_ANSWERED: "RFI Request (Answered)",
+            RFI_CLOSED: "RFI Request (Closed)",
+        }
         self.qrz_info.lbl_msg_rfi.setText(
             f'<span style="{_k}">RFI Status:</span>  {_rfi_status_map.get(self._rfi, "N/A")}'
         )

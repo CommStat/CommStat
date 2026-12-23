@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "app_version": "6.2",
+  "app_version": "6.3",
   "help_revision": "2026-12-22-full4",
   "attribution": "This manual is licensed under the GNU General Public License v3.0.",
-  "source_sha256": "870fef0a3a575652445cfbba6c9c027ce758b60f8192ffd5d1dd320686a4a5cc",
+  "source_sha256": "78d0b2d1c69623c5d1e2795a2e7b3a07d5d8a5af9f7e870fddfd3e69ada55cd3",
   "topics": [
     {
       "id": "introduction",
@@ -327,7 +327,7 @@
         "modes.online-offgrid",
         "receive.messages"
       ],
-      "html": "<p><span>Transmit → Alert</span> sends a color-coded alert with a <b>Title</b> (up to 20 characters) and a <b>Message</b> (up to 195 characters) to a group or a single callsign. Severity colors: <span>Yellow</span> <span>Orange</span> <span>Red</span> <span>Black</span>. Alerts appear in the <b>Alerts</b> panel (bottom-button <span>Alerts</span>).</p>"
+      "html": "<p><span>Transmit → Alert</span> sends a color-coded alert with a <b>Title</b> (up to 30 characters) and a <b>Message</b> (up to 195 characters) to a group or a single callsign. Severity colors: <span>Yellow</span> <span>Orange</span> <span>Red</span> <span>Black</span>. Alerts appear in the <b>Alerts</b> panel (bottom-button <span>Alerts</span>).</p>"
     },
     {
       "id": "transmit.incident",

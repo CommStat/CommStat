@@ -578,6 +578,7 @@ class StatRepDialog(RigDialogMixin, QDialog):
             self._clean_remarks, OTI_HEIGHT, "Optional remarks, multiple lines allowed"
         )
         self.editor.auto_fill(get_internet_user_settings()[2])
+        self.editor.split_changed.connect(self._update_message_fields)
         layout.addWidget(self.editor)
 
         layout.addStretch()

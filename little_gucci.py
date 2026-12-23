@@ -97,7 +97,7 @@ import functools
 from id_utils import parse_message_datetime
 from text_utils import base_callsign, title_case
 import theme
-from constants import RFI_SYSTEM_MESSAGE, RFI_WATCHER_REPORT
+from constants import RFI_NEW, RFI_REPLY, RFI_REQUESTS, RFI_SYSTEM_MESSAGE, RFI_WATCHER_REPORT
 from constants import COLOR_INPUT_BG, COLOR_SELECTION_BG, COLOR_SELECTION_FG, COLOR_GRID_LINE, COLOR_LINK, COLOR_TOOLTIP_BG, COLOR_TOOLTIP_FG, APP_TOOLTIP_QSS
 from constants import (
     COLOR_BTN_CLOSE, COLOR_BTN_CYAN, COLOR_BTN_GRAY, COLOR_BTN_GREEN, COLOR_BTN_HELP,
@@ -111,6 +111,7 @@ from constants import (
     WATCHLIST_OBJECT_COLORS, WINDOW_SIZE, WINDOW_TITLE, scope_db_text_for_code,
 )
 from db_utils import db_connect
+from rfi_status import update_rfi_statuses
 from ssl_utils import create_verified_ssl_context
 import netguard
 
@@ -1875,6 +1876,12 @@ class DatabaseManager:
             print(f"Database error: {error}")
             return default
 
+    def update_rfi_statuses(self) -> int:
+        """Bring every stored RFI status up to date with its replies (see rfi_status.py).
+        Runs at startup, so RFIs saved before 6.3 are right without the server or new
+        traffic. Returns how many changed; on an error nothing is changed."""
+        return self._execute(lambda cursor, conn: update_rfi_statuses(conn), 0)
+
     def get_statrep_data(
         self,
         groups: List[str],
@@ -2666,6 +2673,18 @@ class DatabaseManager:
         Excludes the memo column."""
         def op(cursor, conn):
             cursor.execute("SELECT * FROM statrep ORDER BY datetime DESC")
+            columns = [d[0] for d in cursor.description]
+            keep_indices = [i for i, c in enumerate(columns) if c != "memo"]
+            kept_columns = [columns[i] for i in keep_indices]
+            rows = [tuple(row[i] for i in keep_indices) for row in cursor.fetchall()]
+            return kept_columns, rows
+        return self._execute(op, ([], []))
+
+    def get_messages_export_data(self) -> Tuple[List[str], List[Tuple]]:
+        """Return (column_names, rows) for every messages row, for CSV export.
+        Excludes the memo column, if the table has one."""
+        def op(cursor, conn):
+            cursor.execute("SELECT * FROM messages ORDER BY datetime DESC")
             columns = [d[0] for d in cursor.description]
             keep_indices = [i for i, c in enumerate(columns) if c != "memo"]
             kept_columns = [columns[i] for i in keep_indices]
@@ -4440,6 +4459,7 @@ class MainWindow(QtWidgets.QMainWindow):
 
         # Export section - dump database tables to CSV
         add_section_header(self.tools_menu, "Export")
+        create_action(self.tools_menu, "Messages", "export_messages", self._on_export_messages)
         create_action(self.tools_menu, "QRZ Contacts", "export_contacts", self._on_export_contacts)
         create_action(self.tools_menu, "Status Reports", "export_statreps", self._on_export_statreps)
         create_action(self.tools_menu, "Watchlist Callsigns", "export_watchlist_callsigns", self._on_export_watchlist_callsigns)
@@ -6604,6 +6624,12 @@ class MainWindow(QtWidgets.QMainWindow):
                         text_len = notes.start() if notes else len(stored)
                         assignments.append("comments = ? || substr(COALESCE(comments, ''), ?)")
                         values += [value, text_len + 1]
+                    elif column == "rfi":
+                        # The server's copy of an RFI is always new: keep the status
+                        # its replies have given it here.
+                        assignments.append(
+                            f"rfi = CASE WHEN rfi IN {RFI_REQUESTS} AND ? = {RFI_NEW} THEN rfi ELSE ? END")
+                        values += [value, value]
                     else:
                         assignments.append(f"{column} = ?")
                         values.append(value)
@@ -6612,6 +6638,8 @@ class MainWindow(QtWidgets.QMainWindow):
                     f"WHERE id = ? AND (global_id IS NULL OR global_id = 0)",
                     (*values, row_id)
                 )
+                if (full_text or {}).get("rfi") in (RFI_NEW, RFI_REPLY) and cur.rowcount:
+                    update_rfi_statuses(conn)   # it can be matched by its global ID now
                 conn.commit()
             if full_text and cur.rowcount:
                 # Tells _handle_commsrvr_data_messages to reload the table
@@ -6687,6 +6715,8 @@ class MainWindow(QtWidgets.QMainWindow):
             with db_connect() as conn:
                 cur = conn.execute(query, tuple(data.values()))
                 new_row_id = cur.lastrowid
+                if table == "messages" and data.get('rfi') in (RFI_NEW, RFI_REPLY):
+                    update_rfi_statuses(conn)
                 conn.commit()
             self._insert_state.last_row_id = new_row_id
             print(f"{ConsoleColors.SUCCESS}[{rig_name}] Added {msg_type.upper()} {data.get(id_field, '')}{extra_info} from: {from_callsign} (Global ID: {data.get('global_id', 0)}){ConsoleColors.RESET}")
@@ -9436,6 +9466,10 @@ window.commstatBouncePin = function(srid) {
         """Export all qrz table rows to a CSV file (Tools > Export menu)."""
         self._export_csv("Export QRZ Contacts", "qrz_contacts", self.db.get_qrz_export_data)
 
+    def _on_export_messages(self) -> None:
+        """Export all messages table rows to a CSV file (Tools > Export menu)."""
+        self._export_csv("Export Messages", "messages", self.db.get_messages_export_data)
+
     def _on_export_statreps(self) -> None:
         """Export all statrep table rows to a CSV file (Tools > Export menu)."""
         self._export_csv("Export Status Reports", "status_reports", self.db.get_statrep_export_data)
@@ -10110,10 +10144,15 @@ window.commstatBouncePin = function(srid) {
         dialog.exec_()
         dialog.deleteLater()  # parented to the main window; free it once closed
 
+    def _on_video_shared(self) -> None:
+        """Show the operator's own video once it is saved, as receivers see it."""
+        self._update_video_button_indicator()
+        self._trigger_show_videos()
+
     def _on_share_video(self) -> None:
         """Open Share Video window."""
         Cls = self._resolve_dialog_class("video", "VideoDialog")
-        dialog = Cls(self._update_video_button_indicator, parent=self)
+        dialog = Cls(self._on_video_shared, parent=self)
         dialog.exec_()
         dialog.deleteLater()  # parented to the main window; free it once closed
 
@@ -10550,10 +10589,10 @@ window.commstatBouncePin = function(srid) {
             rfi_value = int(row_data[11]) if is_message_table and len(row_data) > 11 and row_data[11] else 0
         except (ValueError, TypeError):
             rfi_value = 0
-        # Highlighted message rows: RFI (1) pink, RFI reply (2) gray, Watcher Report (4) green,
+        # Highlighted message rows: RFI (any status) pink, RFI reply (2) gray, Watcher Report (4) green,
         # at the theme's status level (bright / medium / dark).
         rfi_colors = theme.rfi_row_colors()
-        rfi_row_color = {1: rfi_colors["rfi"], 2: rfi_colors["reply"],
+        rfi_row_color = {**dict.fromkeys(RFI_REQUESTS, rfi_colors["rfi"]), RFI_REPLY: rfi_colors["reply"],
                          RFI_WATCHER_REPORT: rfi_colors["report"]}.get(rfi_value)
         row_is_rfi = rfi_row_color is not None
 
@@ -12703,6 +12742,7 @@ def main() -> None:
     config = ConfigManager()
 
     db = DatabaseManager()
+    db.update_rfi_statuses()   # before any window reads them or a rig connects
 
     # Create and show main window
     window = MainWindow(config, db)
