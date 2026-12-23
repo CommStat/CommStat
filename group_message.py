@@ -221,6 +221,7 @@ class GroupMessageDialog(RigDialogMixin, QDialog):
         # Message: OTA (radio) and OTI (Internet)
         self.editor = SplitMessageEditor(self._clean_message, hint="Multiple lines allowed")
         self.message_edit = self.editor.oti_edit   # used by rfi_watch_floor.py
+        self.editor.split_changed.connect(self._update_message_fields)
         body.addWidget(self.editor)
 
         body.addStretch()
@@ -357,7 +358,7 @@ class GroupMessageDialog(RigDialogMixin, QDialog):
 
         for name, edit, message in self.editor.visible_fields():
             if len(message) < MIN_MESSAGE_LENGTH:
-                show_error(self, f"{name} message too short")
+                show_error(self, f"{name} too short")
                 edit.setFocus()
                 return False
 

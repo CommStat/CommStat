@@ -50,7 +50,7 @@ if TYPE_CHECKING:
 
 MIN_CALLSIGN_LENGTH = 4
 MAX_CALLSIGN_LENGTH = 8
-MAX_TITLE_LENGTH    = 20
+MAX_TITLE_LENGTH    = 30
 MAX_MESSAGE_LENGTH  = 195
 NEWLINE_PLACEHOLDER = "||"
 
@@ -242,7 +242,7 @@ class AlertDialog(RigDialogMixin, QDialog):
         title_input_lbl.setFont(label_font())
         body.addWidget(title_input_lbl)
 
-        self.title_field = make_input("20 characters max", max_len=MAX_TITLE_LENGTH)
+        self.title_field = make_input(f"{MAX_TITLE_LENGTH} characters max", max_len=MAX_TITLE_LENGTH)
         body.addWidget(self.title_field)
 
         # ── Message field ─────────────────────────────────────────────────────

@@ -515,6 +515,7 @@ class GroupIncidentDialog(RigDialogMixin, QDialog):
         self.editor = SplitMessageEditor(
             self._clean_message, hint=f"{MESSAGE_MIN} characters minimum, multiple lines allowed"
         )
+        self.editor.split_changed.connect(self._update_message_fields)
         layout.addWidget(self.editor)
 
         layout.addStretch()
@@ -604,7 +605,7 @@ class GroupIncidentDialog(RigDialogMixin, QDialog):
         if enforce_min and not getattr(self, "_forward_origin", None):
             for name, edit, message in self.editor.visible_fields():
                 if len(message) < MESSAGE_MIN:
-                    show_error(self, f"{name} message too short (min {MESSAGE_MIN} characters)")
+                    show_error(self, f"{name} too short (min {MESSAGE_MIN} characters)")
                     edit.setFocus()
                     return False
 
