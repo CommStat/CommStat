@@ -17,7 +17,8 @@ import traceback
 
 PROVIDER=Path(__file__).resolve().parent
 ROOT=PROVIDER.parent
-BASELINE='6d6c2139a09ff85f221cc6d81d625d4fecc37609'
+# 6.3 before the Help merge: Split Mode makes three dialogs taller than in 6.2
+BASELINE='96ef3b755327f18cc725dd2ea319df89bcdff652'
 
 
 def run(args):

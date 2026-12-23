@@ -1,4 +1,4 @@
-"""Pin existing Help chrome/layout to the shipped v6.2 constructor contract."""
+"""Pin existing Help chrome/layout to the 6.3 (pre-Help) constructor contract."""
 import io
 import json
 import os
@@ -10,7 +10,8 @@ import tempfile
 import unittest
 
 ROOT=Path(__file__).resolve().parents[1]
-BASELINE='6d6c2139a09ff85f221cc6d81d625d4fecc37609'
+# 6.3 before the Help merge: Split Mode makes three dialogs taller than in 6.2
+BASELINE='96ef3b755327f18cc725dd2ea319df89bcdff652'
 HELPER=ROOT/'tests/legacy_help_layout_validation.py'
 
 
