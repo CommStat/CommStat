@@ -29,6 +29,7 @@ def fixture():
     if evidence:
         assert not evidence.is_relative_to(ROOT), 'Evidence must be outside the application checkout'
         evidence.mkdir(parents=True,exist_ok=True)
+        (evidence/'result.json').unlink(missing_ok=True)
     records=[]
     original=Path.cwd()
     with tempfile.TemporaryDirectory() as folder,ExitStack() as guards:
@@ -94,10 +95,27 @@ def fixture():
                 ref.deleteLater()
                 frame=[0]
                 def check_layout(editing):
-                    assert win.size()==QtCore.QSize(940,380),(mode,win.size())
-                    content=body.contentsRect()
+                    # QMacStyle may lay out every child while root QLayout's
+                    # own geometry remains empty. Use the actual owner client
+                    # rect minus declared margins as the independent contract.
+                    content=win.contentsRect().marginsRemoved(body.contentsMargins())
+                    rect=lambda r:[r.x(),r.y(),r.width(),r.height()]
+                    diagnostic=dict(mode=mode,editing=editing,platform=app.platformName(),style=app.style().objectName(),
+                        visible=win.isVisible(),qt=QtCore.qVersion(),dpr=win.devicePixelRatioF(),root_layout_geometry=rect(body.geometry()),
+                        owner=rect(win.rect()),content=rect(content),raw_layout_content=rect(body.contentsRect()),title=rect(title.geometry()),table=rect(table.geometry()),
+                        notes=rect(notes.geometry()),footer=rect(footer.geometry()),
+                        items=[rect(body.itemAt(i).geometry()) for i in range(body.count())],
+                        layout_margins=list(body.getContentsMargins()),notes_required=notes.heightForWidth(notes.width()))
+                    frame[0]+=1
+                    name=f"{mode}-{frame[0]}-{'editing' if editing else 'list'}"
+                    if evidence:
+                        shot=win.grab()
+                        assert shot.save(str(evidence/(name+'.png')))
+                        (evidence/(name+'-diagnostics.json')).write_text(json.dumps(diagnostic,indent=2)+'\n')
+                    assert list(body.getContentsMargins())==[15,15,15,15],diagnostic
+                    assert win.isVisible() and win.size()==QtCore.QSize(940,380),diagnostic
                     assert title.x()==table.x()==notes.x()==content.x()
-                    assert title.width()==table.width()==notes.width()==content.width()
+                    assert title.width()==table.width()==notes.width()==content.width(),diagnostic
                     assert title.geometry().bottom()<table.y()
                     assert table.geometry().bottom()<notes.y()
                     assert notes.geometry().bottom()<footer.geometry().top()
@@ -115,10 +133,6 @@ def fixture():
                     assert win.btn_save.isVisible()==editing and win.btn_cancel.isVisible()==editing
                     assert win.btn_add.isVisible()!=editing and win.btn_close.isEnabled()!=editing
                     if evidence:
-                        frame[0]+=1
-                        name=f"{mode}-{frame[0]}-{'editing' if editing else 'list'}"
-                        shot=win.grab()
-                        assert shot.save(str(evidence/(name+'.png')))
                         records.append(dict(name=name,size=[win.width(),win.height()],scale=os.environ.get('QT_SCALE_FACTOR','1'),
                             dpr=win.devicePixelRatioF(),screenshot_pixels=[shot.width(),shot.height()],
                             notes_height=notes.height(),notes_required_height=notes.heightForWidth(notes.width()),
