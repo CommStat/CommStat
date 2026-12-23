@@ -51,7 +51,7 @@ from PyQt5.QtCore import Qt, QByteArray, QDate, QPoint, QTimer
 from PyQt5.QtWidgets import (
     QApplication, QBoxLayout, QCalendarWidget, QDialog, QFrame, QGridLayout, QHBoxLayout,
     QHeaderView, QLabel, QLineEdit, QListWidget, QMenu, QSplitter, QTableWidget, QTableWidgetItem, QTextBrowser,
-    QTextEdit, QVBoxLayout, QWidget, QAbstractItemView, QFileDialog,
+    QTextEdit, QVBoxLayout, QWidget, QAbstractItemView, QFileDialog, QStyle,
 )
 
 from config_utils import read_config, write_config
@@ -66,6 +66,8 @@ from constants import (
     COLOR_BTN_CLOSE, COLOR_INPUT_TEXT, COLOR_INPUT_BORDER, COMMSRVR_URL, INTERNET_RIG,
     WATCH_CHECKIN_TAG, WATCH_CHECKOUT_TAG, WATCH_FLOOR_GROUP, watch_presence,
 )
+from help_center import bind_context_help, reuse_help_button, make_context_help_button
+
 from ui_helpers import (
     make_button, make_input, UpperCaseLineEdit, make_title_strip, make_combobox,
     apply_standard_dialog_chrome, dialog_table_qss, show_error, show_info,
@@ -1337,7 +1339,7 @@ class _ColumnFilterBar(QWidget):
 class _ThemedDialog(QDialog):
     """Modal dialog with the Watch Floor's colors and title strip."""
 
-    def __init__(self, title: str, colors: dict, parent=None):
+    def __init__(self, title: str, colors: dict, parent=None, help_topic="rfi.watch-floor"):
         super().__init__(parent)
         self.colors = colors
         apply_standard_dialog_chrome(self, title)
@@ -1345,7 +1347,20 @@ class _ThemedDialog(QDialog):
         self.body = QVBoxLayout(self)
         self.body.setContentsMargins(15, 15, 15, 15)
         self.body.setSpacing(10)
-        self.body.addWidget(make_title_strip(title, colors["prog_bg"], colors["prog_fg"]))
+        # Retain the detailed legacy Help's own navigation; working dialogs
+        # receive the shared viewer without changing their modal operation.
+        title_strip = make_title_strip(title, colors["prog_bg"], colors["prog_fg"])
+        if help_topic is None:
+            self.body.addWidget(title_strip)
+        else:
+            bind_context_help(self, help_topic)
+            self.body.addWidget(title_strip)
+
+    def add_help_to_footer(self, footer) -> None:
+        """Put only the new contextual control at the start of the footer."""
+        topic = self.property("helpTopic")
+        if topic:
+            footer.insertWidget(0, make_context_help_button(self, topic, self.windowTitle()))
 
     def label(self, text: str, bold: bool = False, muted: bool = False) -> QLabel:
         return _make_label(text, _MUTED_FG if muted else self.colors["panel_fg"], bold)
@@ -1383,6 +1398,7 @@ class RosterEntryDialog(_ThemedDialog):
         cancel_btn = make_button("Cancel", COLOR_BTN_CLOSE, 80)
         cancel_btn.clicked.connect(self.reject)
         btns.addWidget(cancel_btn)
+        self.add_help_to_footer(btns)
         self.body.addLayout(btns)
         (self.first_name if lock_callsign else self.callsign).setFocus()
 
@@ -1445,6 +1461,7 @@ class RosterDialog(_ThemedDialog):
         close_btn = make_button("Close", COLOR_BTN_CLOSE, 80)
         close_btn.clicked.connect(self.accept)
         btns.addWidget(close_btn)
+        self.add_help_to_footer(btns)
         self.body.addLayout(btns)
         self._refresh()
 
@@ -1549,6 +1566,7 @@ class ActivityReportDialog(_ThemedDialog):
         close_btn = make_button("Close", COLOR_BTN_CLOSE, 80)
         close_btn.clicked.connect(self.accept)
         bottom.addWidget(close_btn)
+        self.add_help_to_footer(bottom)
         self.body.addLayout(bottom)
         self._build()
 
@@ -1698,6 +1716,7 @@ class CoverageHistoryDialog(_ThemedDialog):
         close_btn = make_button("Close", COLOR_BTN_CLOSE, 80)
         close_btn.clicked.connect(self.accept)
         btns.addWidget(close_btn)
+        self.add_help_to_footer(btns)
         self.body.addLayout(btns)
 
     @staticmethod
@@ -1758,6 +1777,7 @@ class CheckInDialog(_ThemedDialog):
         cancel_btn = make_button("Cancel", COLOR_BTN_CLOSE, 80)
         cancel_btn.clicked.connect(self.reject)
         btns.addWidget(cancel_btn)
+        self.add_help_to_footer(btns)
         self.body.addLayout(btns)
         self.freq.setFocus()
         self.freq.selectAll()
@@ -1779,7 +1799,7 @@ class WatchFloorHelpDialog(_ThemedDialog):
     """Help with a searchable topic list on the left."""
 
     def __init__(self, colors: dict, parent=None):
-        super().__init__("RFI Watch Floor Help", colors, parent)
+        super().__init__("RFI Watch Floor Help", colors, parent, help_topic=None)
         self.resize(860, 600)
         # Plain text of each topic, so Search also finds words inside the pages.
         self._plain = [(title + " " + html.unescape(re.sub(r"<[^>]+>", "", page))).lower()
@@ -1821,6 +1841,7 @@ class WatchFloorHelpDialog(_ThemedDialog):
         close_btn = make_button("Close", COLOR_BTN_CLOSE, 80)
         close_btn.clicked.connect(self.accept)
         btns.addWidget(close_btn)
+        self.add_help_to_footer(btns)
         self.body.addLayout(btns)
         self.topics.setCurrentRow(0)
 
@@ -2005,6 +2026,7 @@ class RFIWatchFloorWindow(QDialog):
         left_lay = QVBoxLayout(left)
         left_lay.setContentsMargins(0, 0, 0, 0)
         left_lay.setSpacing(10)
+        bind_context_help(self, 'rfi.watch-floor')
         left_lay.addWidget(make_title_strip("RFI Watch Floor", self.prog_bg, self.prog_fg))
         left_lay.addLayout(self._build_controls())
         left_lay.addWidget(splitter, 1)
@@ -2043,7 +2065,7 @@ class RFIWatchFloorWindow(QDialog):
         under_btns = QHBoxLayout()
         under_btns.setSpacing(6)
         help_btn = make_button("Help", COLOR_BTN_HELP, 110)
-        help_btn.clicked.connect(self._on_help)
+        reuse_help_button(self, help_btn, self._on_help)
         under_btns.addWidget(help_btn)
         under_btns.addStretch()
         date_col.addLayout(under_btns)
@@ -2207,6 +2229,7 @@ class RFIWatchFloorWindow(QDialog):
 
         # Matching heading over the Presence section
         lay.addWidget(make_title_strip("Watch Floor Presence", self.prog_bg, self.prog_fg))
+        panel.setProperty("helpTopic", "rfi.watch-floor")
         top = QHBoxLayout()
         top.setSpacing(6)
         self.notice_btn = make_button("Watcher Notice", COLOR_BTN_BLUE, 120)
@@ -2839,6 +2862,7 @@ class RFIWatchFloorWindow(QDialog):
         lay = QVBoxLayout(dlg)
         lay.setContentsMargins(15, 15, 15, 15)
         lay.setSpacing(10)
+        bind_context_help(dlg, "rfi.watcher-reports")
         lay.addWidget(make_title_strip("Compose Watcher Report", self.prog_bg, self.prog_fg))
         lay.addWidget(self._label(
             f"Write the report below. It is sent to {STANDALONE_GROUP} and must keep "
@@ -2864,6 +2888,7 @@ class RFIWatchFloorWindow(QDialog):
 
         buttons = QHBoxLayout()
         buttons.setSpacing(8)
+        buttons.addWidget(make_context_help_button(dlg, "rfi.watcher-reports", "Compose Watcher Report"))
         buttons.addStretch()
         publish = make_button("Publish", COLOR_BTN_GREEN, 100)
         cancel = make_button("Cancel", COLOR_BTN_CLOSE, 90)
@@ -3099,7 +3124,22 @@ class RFIWatchFloorWindow(QDialog):
         ok_btn = make_button("OK", COLOR_BTN_BLUE, 80)
         ok_btn.clicked.connect(dlg.close)
         btns.addWidget(ok_btn)
+        dlg.add_help_to_footer(btns)
         dlg.body.addLayout(btns)
+        # Preserve this auto-sized dialog's previous implicit header width.
+        # The contextual control now occupies the footer instead of that width.
+        title_strip = dlg.body.itemAt(0).widget()
+        help_button = btns.itemAt(0).widget()
+        header_spacing = dlg.style().pixelMetric(QStyle.PM_LayoutHorizontalSpacing)
+        if header_spacing < 0:
+            header_spacing = dlg.style().layoutSpacing(
+                title_strip.sizePolicy().controlType(), help_button.sizePolicy().controlType(), Qt.Horizontal
+            )
+        title_strip.setMinimumWidth(
+            title_strip.minimumSizeHint().width()
+            + max(help_button.minimumWidth(), help_button.minimumSizeHint().width())
+            + max(0, header_spacing)
+        )
         self._expiry_dlg = dlg
         dlg.show()
 
@@ -3163,6 +3203,7 @@ class RFIWatchFloorWindow(QDialog):
         close_btn = make_button("Close", COLOR_BTN_CLOSE, 80)
         close_btn.clicked.connect(dlg.reject)
         close_row.addWidget(close_btn)
+        dlg.add_help_to_footer(close_row)
         dlg.body.addLayout(close_row)
         choice = dlg.exec_()
         dlg.deleteLater()

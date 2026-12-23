@@ -32,6 +32,7 @@ from id_utils import generate_time_based_id
 from split_message import HELP_HTML as SPLIT_HELP_HTML, SplitMessageEditor
 from statrep import STATUS_EVENT, STATUS_ATTACK, make_uppercase
 from transmit_base import RigDialogMixin
+from help_center import bind_context_help, reuse_help_button
 from ui_helpers import (show_error, show_info, get_internet_user_settings, make_title_strip,
     make_button, label_font, apply_standard_dialog_chrome,
     connect_single, show_help_dialog, make_combobox, make_input,
@@ -418,6 +419,7 @@ class GroupIncidentDialog(RigDialogMixin, QDialog):
         layout.setContentsMargins(15, 15, 15, 15)
 
         title = make_title_strip("Group Incident")
+        bind_context_help(self, 'transmit.incident')
         layout.addWidget(title)
 
         # ── Settings row: Rig | Mode | Freq | Delivery ──────────────────
@@ -540,7 +542,7 @@ class GroupIncidentDialog(RigDialogMixin, QDialog):
             btn_grid.setColumnStretch(col, 1)
 
         self.help_btn = make_button("Help", _COL_PINK)
-        self.help_btn.clicked.connect(self._on_help_clicked)
+        reuse_help_button(self, self.help_btn, self._on_help_clicked)
         btn_grid.addWidget(self.help_btn, 0, 0)
 
         self.btn_gf = make_button("Grid Finder", COLOR_BTN_GREEN)

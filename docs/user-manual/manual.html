@@ -60,13 +60,13 @@
 <div class="cover">
   <h1>CommStat</h1>
   <div class="sub">User Manual</div>
-  <div class="ver">Situational-awareness companion for JS8Call &nbsp;·&nbsp; Version 6.2<br><span style="font-size:9pt">Documentation revised December 17, 2026.</span></div>
+  <div class="ver">Situational-awareness companion for JS8Call &nbsp;·&nbsp; Version 6.2<br><span style="font-size:9pt">Documentation revised December 22, 2026.</span></div>
   <img src="images/main.png" alt="CommStat main window">
   <div class="small">
     Screenshots use the <b>CommStat Classic</b> theme and show sample records only.
     No real stations or callsigns are shown. Sample senders appear as “EXAMPLE”.<br>
     Website: commstat.app &nbsp;·&nbsp; Support: commstat@proton.me &nbsp;·&nbsp; CommStat is licensed under the GNU GPL v3.0.<br>
-    This manual: Copyright © 2026 David Kane (W6MZT). Prepared with assistance from Claude. Licensed under the GNU General Public License v3.0.
+    This manual is licensed under the GNU General Public License v3.0.
   </div>
 </div>
 
@@ -251,7 +251,7 @@ cp ~/Desktop/CommStat.desktop ~/.local/share/applications/</pre>
 <p>When CommStat starts for the first time, the black <b>Live Feed</b> panel tells you what still needs setting up, for example <i>[User Settings NOT Found] Go to Settings → User Settings</i>. Work down the <span class="ui">Settings</span> menu from top to bottom:</p>
 <figure class="menu"><img src="images/menu_settings.png"><figcaption>The Settings menu. <span class="ui">Themes Manager</span> is described in Chapter 17.</figcaption></figure>
 
-<h2>5.1 User Settings (required)</h2>
+<h2 id="setup-user">5.1 User Settings (required)</h2>
 <p><span class="ui">Settings → User Settings</span> holds your own station details. Click <span class="ui">Add</span>, fill in the row, and click <span class="ui">Save</span>. Only one entry is allowed. Use <span class="ui">Edit</span> to change it later. <span class="ui">Help</span> explains each field.</p>
 <figure class="s"><img src="images/add_user_settings.png"><figcaption>User Settings with a new, empty row ready to fill in.</figcaption></figure>
 <table>
@@ -263,12 +263,12 @@ cp ~/Desktop/CommStat.desktop ~/.local/share/applications/</pre>
   <tr><td>Default Map</td><td>The map region shown at start-up: United States, European Union, Middle East or SE Asia.</td></tr>
 </table>
 
-<h2>5.2 Manage Groups (required)</h2>
+<h2 id="setup-groups">5.2 Manage Groups (required)</h2>
 <p>JS8Call groups (like <code>@MAGNET</code> or <code>@AMRRON</code>) are how nets address traffic to many stations at once. In <span class="ui">Settings → Manage Groups</span>, add every group you want to follow. Type the name <b>without</b> the @ symbol (enter <code>MAGNET</code>, not <code>@MAGNET</code>). The comment is optional.</p>
 <figure class="s"><img src="images/add_manage_groups.png"><figcaption>Manage Groups, adding a third group under two example groups.</figcaption></figure>
 <p>Your groups appear in the Group dropdown of every send window and as on/off checkboxes in the <a href="#filter">Filter menu</a>.</p>
 
-<h2>5.3 JS8 Connectors (required for radio)</h2>
+<h2 id="js8-connectors">5.3 JS8 Connectors (required for radio)</h2>
 <p>A <b>connector</b> links CommStat to one copy of JS8Call. Open <span class="ui">Settings → JS8 Connectors</span>, click <span class="ui">Add</span>, and fill in:</p>
 <figure><img src="images/add_js8_connectors.png"><figcaption>JS8 Connectors: one existing example connector and a new row being added. The help text at the bottom repeats the JS8Call settings from Chapter 4.</figcaption></figure>
 <table>
@@ -283,6 +283,9 @@ cp ~/Desktop/CommStat.desktop ~/.local/share/applications/</pre>
   <tr><td>Comment</td><td>Optional description.</td></tr>
 </table>
 <p>The <span class="ui">Reconnect</span> button reconnects the selected connector. You can add up to three connectors.</p>
+
+<h3 id="rf-ack">RF Ack: automatic radio acknowledgement</h3>
+<p>RF Ack enables an automatic short radio acknowledgement when this connector receives a Status Report. New connectors have RF Ack ticked by default. Untick it before saving if automatic radio acknowledgements are not wanted. Leave it unticked if this station should only receive. Changing Auto controls connection at startup; it does not control RF Ack. Reading Help never changes either setting or transmits an acknowledgement.</p>
 
 <h2>5.4 QRZ Settings (optional)</h2>
 <p>Only fill this in if you have a <b>paid QRZ.com XML Data subscription</b>; otherwise skip it. Enter your QRZ username and password, set Enabled to Yes, click <span class="ui">Save</span>, then <span class="ui">Test</span> to check the login works.</p>
@@ -317,7 +320,7 @@ cp ~/Desktop/CommStat.desktop ~/.local/share/applications/</pre>
 <figure><img src="images/main_annotated.png"><figcaption>The main window with sample data. Numbers match the list below.</figcaption></figure>
 <table>
   <tr><th style="width:5%">#</th><th style="width:24%">Part</th><th>What it does</th></tr>
-  <tr><td>1</td><td>Menu bar</td><td>Settings, Transmit, Filter, Map, Tools, QRZ, Websites, About, Exit, What's New and Live Better. Each is covered in this manual.</td></tr>
+  <tr><td>1</td><td>Menu bar</td><td>Settings, Transmit, Filter, Map, Tools, QRZ, Websites, Help, About, Exit, What's New and Live Better. Each is covered in this manual.</td></tr>
   <tr><td>2</td><td>News feed</td><td>Pick a news source (Al Jazeera, AP News, BBC World, Fox News, NPR News, Reuters). Headlines scroll in the ticker to its right. Online only.</td></tr>
   <tr><td>3</td><td>Last 20</td><td>Opens a list of the latest 20 headlines from the selected feed. Click a headline to open its story in your web browser (not in Off-Grid mode).</td></tr>
   <tr><td>4</td><td>ONLINE / OFF-GRID</td><td>The master internet switch. See <a href="#online">Chapter 7</a>.</td></tr>
@@ -340,7 +343,7 @@ cp ~/Desktop/CommStat.desktop ~/.local/share/applications/</pre>
   <li><b>ONLINE</b>: CommStat exchanges reports and messages with the CommStat server, shows the news ticker, checks for updates, and allows weather radar, earthquake and wildfire overlays and the website links.</li>
   <li><b>OFF-GRID</b>: CommStat makes no internet connections at all. It works purely as a radio tool through JS8Call. The map keeps working using the offline map tiles stored in the <code>tilesPNG2</code> folder. Internet-only tools (Direct Message, Share YouTube Video, RFI, What's New and so on) show a short notice that they are unavailable.</li>
 </ul>
-<p>If you choose ONLINE but there is no internet connection, CommStat stays effectively off-grid and re-checks every 30 minutes. Some screenshots show windows in OFF-GRID mode, which is why they display “No Internet Connection”. News settings and alert examples use sample entries and headlines.</p>
+<p>If you choose ONLINE but there is no internet connection, CommStat stays effectively off-grid and re-checks every 30 minutes.</p>
 <figure class="s"><img src="images/dlg_share_video.png"><figcaption>An internet-only tool opened while off-grid shows a notice at the bottom.</figcaption></figure>
 
 <!-- ================= 8 ================= -->
@@ -368,8 +371,10 @@ cp ~/Desktop/CommStat.desktop ~/.local/share/applications/</pre>
   <li><span class="ui">All Green</span> sets every box to green in one click. An all-green report is sent over the air as a single <code>+</code> character, which saves a lot of transmit time, and is expanded automatically at the other end.</li>
   <li><span class="ui">All Gray</span> sets every box to Unknown.</li>
 </ul>
-<h2>Remarks and helpers</h2>
-<p><b>Remarks</b> are optional, up to 500 characters. Three helper buttons:</p>
+<h2>OTA, OTI and helpers</h2>
+<p>OTA (Over the Air) is the short text sent by radio, up to 150 characters. OTI (Over the Internet) is the full text sent to the CommStat server, up to 1500 characters. A line break counts as 2 characters. The fields shown depend on the selected rig and delivery: Maximum Reach shows both fields; Limited Reach shows OTA only; INTERNET ONLY shows OTI only. Hidden fields keep their text.</p>
+<p>What you type in OTA is copied to the start of OTI while OTI is blank, still matches the previously copied OTA text, or starts with that text followed by a new line. Add details on a new line in OTI; changes to OTA keep those details. If you rewrite the start of OTI yourself, automatic copying stops. A change that would push your added text past the OTI limit is not copied. Check both fields before transmitting. A station that copied the OTA report by radio gets its full OTI text when it next checks in with the server.</p>
+<p>Three helper buttons:</p>
 <ul>
   <li><span class="ui">Grid Finder</span> looks up a grid square from a city or state (<a href="#tools">Chapter 14</a>).</li>
   <li><span class="ui">Brevity</span> builds an 8-character brevity code and puts it into the remarks (<a href="#tools">Chapter 14</a>).</li>
@@ -576,7 +581,7 @@ cp ~/Desktop/CommStat.desktop ~/.local/share/applications/</pre>
 <h2>RFI Watch Floor</h2>
 <p>A workspace for operators who watch for and answer RFIs. It is hidden until you run maintenance code <b>RFI911</b>, after which it appears at the bottom of the Tools menu. You can turn it on and open it off-grid, but creating and replying to RFIs needs an internet connection.</p>
 <ul>
-  <li><b>The list:</b> every RFI and RFI reply, each reply under the RFI it answers, plus Watcher Reports. Each RFI has a status: <b>New</b> (no replies), <b>In Process</b> (someone claimed it), <b>Answered</b> or <b>Closed</b>. The buttons along the top filter by status; <b>Not Closed</b> shows everything that still needs attention.</li>
+  <li><b>The list:</b> every RFI and RFI reply, each reply under the RFI it answers, plus Watcher Reports. Each RFI has a status: <b>New</b> (no replies), <b>In Process</b> (someone claimed it), <b>Answered</b> or <b>Closed</b>. The buttons along the top filter by status; <b>New</b>, <b>In Process</b> and <b>Answered</b> are the RFIs that still need attention.</li>
   <li><b>Working an RFI:</b> <span class="ui">Create RFI</span> starts a new request to the WATCHER group. Select an RFI and use <span class="ui">I Got This</span> to claim it, <span class="ui">Answer</span> to send the answer, or <span class="ui">Close RFI</span> to mark it finished. <span class="ui">Create Watcher Report</span> writes a report for the COMMSTAT group.</li>
   <li><b>Presence:</b> the panel on the right shows who is <b>On Watch</b>, who has <b>Signed Out</b>, and recent <b>Watcher Notices</b> (short updates to the WATCHER group, sent with <b>Watcher Notice</b>). <b>Hide Presence</b> and <b>Show Presence</b> turn the panel off and on, and <b>Show</b> sets how far back it looks.</li>
   <li><b>Checking in and out:</b> <b>Check In</b> asks for the frequency you are monitoring, in MHz. Leave it blank if you only monitor over the internet. You are then on watch for 8 hours, with a reminder after 7 hours so you can check in again. <b>Check Out</b> signs you out. Both open the Message window with the text filled in, for example <code>{IN} 7.110</code> or <code>{OUT}</code>, ready to transmit; to send it over the air, pick your radio under <b>Rig</b>. Version 6.2 does not recognize the check-in messages sent by older versions, so everyone on watch should update.</li>
@@ -611,16 +616,17 @@ cp ~/Desktop/CommStat.desktop ~/.local/share/applications/</pre>
 <!-- ================= 17 ================= -->
 <h1 id="settings-more">17. More Settings: Saving Rules and Themes</h1>
 <h2>Alerts, Msgs &amp; Videos</h2>
-<p>By default CommStat saves alerts and videos sent to your callsign or to any group in your list. Tick <span class="ui">Settings → Save all Alerts</span> or <span class="ui">Save all Videos</span> to also save those sent to <i>any</i> group. Status Reports and Messages sent to any group are always saved; ones sent to a single station are saved only when addressed to you. The <span class="ui">Help</span> item under these settings explains the rules in full.</p>
-<figure class="s"><img src="images/dlg_alerts_help.png"><figcaption>Settings → Help: how saving and showing work.</figcaption></figure>
-<h2>Themes Manager</h2>
-<p><span class="ui">Settings → Themes Manager</span> chooses CommStat's colors. It comes with 19 built-in themes; <b>CommStat Classic</b> is the original look and is used for every screenshot in this manual.</p>
+<p>By default CommStat saves alerts and videos sent to your callsign or to any group in your list. Tick <span class="ui">Settings → Save all Alerts</span> or <span class="ui">Save all Videos</span> to also save those sent to <i>any</i> group. Status Reports and Messages sent to any group are always saved; ones sent to a single station are saved only when addressed to you. Choose <span class="ui">Help → Saving and Filtering</span>, then click <span class="ui">Detailed Help</span> for the complete rules.</p>
+<figure class="s"><img src="images/dlg_alerts_help.png"><figcaption>Help → Saving and Filtering → Detailed Help: how saving and showing work.</figcaption></figure>
+<h2 id="themes-manager">Themes Manager</h2>
+<p><span class="ui">Settings → Themes Manager</span> chooses CommStat's colors. It comes with 19 built-in themes; <b>CommStat Classic</b> is the original look.</p>
 <ul>
   <li><b>Choosing a theme:</b> click a theme on the left to see it in the preview, then click <span class="ui">Use This Theme</span>. A new theme takes effect when CommStat restarts, and CommStat offers to close so you can start it again. <span class="ui">Restore Classic</span> goes back to the original colors.</li>
   <li><b>Your own theme:</b> built-in themes cannot be changed. Select one and click <span class="ui">New</span> to make a copy you can edit, then click any color box in the list below the preview to change that part of the window. CommStat warns you if text would be hard to read on its background.</li>
   <li><b>Status colors:</b> sets how bright the green, yellow, red and gray status colors are (<b>Bright</b>, <b>Medium</b> or <b>Dark</b>), and the pink, gray and green RFI, RFI reply and Watcher Report rows with them. The darker choices are easier on the eyes in a dark theme. Status always keeps its meaning and is also shown in words.</li>
   <li><b>Sharing:</b> <span class="ui">Export</span> saves a theme to a <code>.commstat-theme</code> file, and <span class="ui">Import</span> loads one from another operator.</li>
 </ul>
+<p>When you finish editing a custom theme, click Save Changes. Module colors apply to windows opened over the main program, including reports, settings, alerts and notices. Status colors keep their meanings; the small indicator in the first column of the StatRep and Messages tables always stays bright. Action buttons such as Save, Delete and Close keep the same colors in every theme.</p>
 <p>On Windows, themes with Medium or Dark status colors also give every CommStat window a black title bar with white text.</p>
 <figure><img src="images/dlg_themes.png"><figcaption>The Themes Manager with CommStat Classic selected.</figcaption></figure>
 
@@ -655,10 +661,10 @@ cp ~/Desktop/CommStat.desktop ~/.local/share/applications/</pre>
   <li>The <span class="ui">Help</span> buttons in most windows explain that window in detail.</li>
 </ul>
 <h2>Credits</h2>
-<p>CommStat (current version) is by Manuel G. Ochoa (N0DDK), with the window title crediting N0DDK &amp; N1MAG. It is derived from earlier CommStat projects created by Daniel M. Hurd (W5DMH), the original CommStatOne Python version, and expanded by Rich W. Whittington (KD9DSS), who added the AmRRON StatRep 5.1 form and offline maps, and wrote the RFI Watch Floor and RFI Watcher Reports. Special credit to L. Hutchinson (M0IAX) for the JS8CallAPISupport script that enables message transmission. The original design incorporated concepts and workflows developed with AmRRON, MPURN and PrepperNet; references to these organizations are historical and descriptive only. AI assistance: Claude (Anthropic) and ChatGPT (OpenAI).</p>
+<p>CommStat (current version) is by Manuel G. Ochoa (N0DDK), with the window title crediting N0DDK &amp; N1MAG. It is derived from earlier CommStat projects created by Daniel M. Hurd (W5DMH), the original CommStatOne Python version, and expanded by Rich W. Whittington (KD9DSS), who added the AmRRON StatRep 5.1 form and offline maps, and wrote the RFI Watch Floor and RFI Watcher Reports. Special credit to L. Hutchinson (M0IAX) for the JS8CallAPISupport script that enables message transmission. The original design incorporated concepts and workflows developed with AmRRON, MPURN and PrepperNet; references to these organizations are historical and descriptive only. AI assistance: ChatGPT (OpenAI).</p>
 <h2>License</h2>
-<p>Copyright © 2025–2026 Manuel Ochoa. CommStat is free software licensed under the <b>GNU General Public License v3.0</b>. See the <code>LICENSE</code> file in the CommStat folder.</p>
-<p>This manual: Copyright © 2026 David Kane (W6MZT). Prepared with assistance from Claude. Licensed under the GNU General Public License v3.0.</p>
+<p>CommStat is free software licensed under the <b>GNU General Public License v3.0</b>. See the <code>LICENSE</code> file in the CommStat folder.</p>
+<p>This manual is licensed under the GNU General Public License v3.0.</p>
 <p style="margin-top:20pt;font-size:9pt;color:#666">This manual describes CommStat 6.2. Screenshots use the CommStat Classic theme and sample records. News settings and alert examples use sample entries and headlines; no live news feed is contacted for these images.</p>
 
 </body>

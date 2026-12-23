@@ -35,6 +35,7 @@ import urllib.parse
 import urllib.request
 import zipfile
 
+from help_center import bind_context_help, make_context_help_button
 from PyQt5.QtCore import Qt, QThread, QTimer, QUrl, pyqtSignal
 from PyQt5.QtWidgets import QDialog, QVBoxLayout, QHBoxLayout, QLabel
 
@@ -217,6 +218,7 @@ class MaintenanceDialog(QDialog):
         layout.setContentsMargins(15, 15, 15, 15)
         layout.setSpacing(12)
 
+        bind_context_help(self, "tools.maintenance")
         layout.addWidget(make_title_strip("Maintenance"))
 
         input_row = QHBoxLayout()
@@ -272,6 +274,8 @@ class MaintenanceDialog(QDialog):
         layout.addStretch()
 
         close_row = QHBoxLayout()
+        self.btn_help = make_context_help_button(self, "tools.maintenance", "Maintenance")
+        close_row.addWidget(self.btn_help)
         close_row.addStretch()
         btn_close = make_button("Close", COLOR_BTN_CLOSE, 80)
         btn_close.clicked.connect(self.close)

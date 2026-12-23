@@ -13,6 +13,7 @@ matching headlines; clicking one opens its story in the web browser.
 import re
 from typing import Dict, List, Optional, Set, Tuple
 
+from help_center import bind_context_help, make_context_help_button
 from PyQt5 import QtGui
 from PyQt5.QtCore import Qt
 from PyQt5.QtGui import QPixmap
@@ -104,6 +105,7 @@ class NewsKeywordsDialog(QDialog):
         body = QVBoxLayout(self)
         body.setContentsMargins(15, 15, 15, 15)
         body.setSpacing(10)
+        bind_context_help(self, "settings.news-keywords")
         body.addWidget(make_title_strip(_KEYWORDS_TITLE))
 
         self.table = QTableWidget(0, 1)
@@ -148,6 +150,8 @@ class NewsKeywordsDialog(QDialog):
         self.btn_close.clicked.connect(self.accept)
 
         btn_row = QHBoxLayout()
+        self.btn_help = make_context_help_button(self, "settings.news-keywords", "News Feed Key Words")
+        btn_row.addWidget(self.btn_help)
         btn_row.setSpacing(8)
         for button in (self.btn_add, self.btn_edit, self.btn_delete,
                        self.btn_save, self.btn_cancel):
@@ -323,6 +327,7 @@ class NewsAlertDialog(QDialog):
         hint = QLabel("Click a headline to open the story.")
         hint.setStyleSheet(
             f"QLabel {{ font-family:Roboto; font-size:13px; color:{_PANEL_FG}; }}")
+        bind_context_help(self, "news.feed-alerts")
         inner.addWidget(hint)
 
         # List rows are always plain text: headlines come from the internet.
@@ -350,6 +355,8 @@ class NewsAlertDialog(QDialog):
         inner.addWidget(self.list)
 
         btn_row = QHBoxLayout()
+        self.btn_help = make_context_help_button(self, "news.feed-alerts", "News Feed Alerts")
+        btn_row.addWidget(self.btn_help)
         btn_row.addStretch()
         self.btn_close = make_button("Close", COLOR_BTN_CLOSE, 80)
         self.btn_close.clicked.connect(

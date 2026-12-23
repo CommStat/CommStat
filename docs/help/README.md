@@ -1,0 +1,15 @@
+# Maintained in-app Help
+
+The app bundles 54 text-only topics covering the main workspace, settings, send/receive windows, maps, filters, watchlists, Watch Floor, tools and support. The top-level **Help menu** provides Main Window Guide, direct main-area topics including Saving and Filtering, and All Help Topics. Main Window Guide opens the overview; Contents remains available inside Help. Module windows use their existing **Help** buttons, with a matching Help button added where absent; F1 opens the relevant topic. There are no `?` icons or added main heading controls, and the Settings menu has no separate Help link. Export to PDF includes the current topic, optional prerequisites, or all bundled topics, using the same local text without screenshots or network access.
+
+`docs/user-manual/manual.html` remains the prose source. `topic_manifest.json` contains stable IDs, source selection, search terms and relationships; `topics.json` is generated. Exact heading selectors are build-time checks only; runtime routing uses semantic IDs. Build with `python tools/build_help_topics.py`; verify with `--check`. Development requires lxml; installed Help does not.
+
+Topic-specific **Detailed Help** actions retain existing richer instructions, including Watch Floor guidance and the full rules reached through **Help → Saving and Filtering → Detailed Help**. Detailed Help supplements the maintained guide; runtime PDF exports still use the guide bundle. The existing Custom Filtering Help button is reused; its Detailed Help action retains its original instructions. Existing module Help buttons open the shared relevant topic while retaining access to their detailed instructions; adding contextual Help must not create a second Help button. Existing About links, illustrated manual, Telegram, attribution and GPL v3 remain. Future documentation changes should update the maintained source formats, regenerate this bundle and rerun content/export/entry-point checks.
+
+See [coverage and validation](pilot-review.md). The filename records the original pilot; its scope now covers the full app. Merge/release are held for owner review.
+
+Existing production Help controls retain their original placement, alignment, sizing, theme styling and default-button behavior. Context binding must not wrap or add title rows that shift existing controls. Production-layout regression checks compare the shipped v6.2 baseline with this branch in Classic and dark fixtures at normal and minimum sizes.
+
+JS8 Connectors retains its fixed 940 × 380 window size: title, table, wrapped notes, then bottom actions. Its added Help button is at the left of the footer, and Close remains at the right. The RF Ack link and contextual F1 route remain available.
+
+All newly added module Help controls use the lower-left footer. See the [complete window inventory and validation contract](footer-placement.md), including dynamic dialogs and the Help viewer’s Detailed Help action. Existing production Help locations remain unchanged.

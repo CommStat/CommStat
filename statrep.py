@@ -28,8 +28,9 @@ from db_utils import db_connect
 from id_utils import generate_time_based_id
 from split_message import HELP_HTML as SPLIT_HELP_HTML, SplitMessageEditor
 from transmit_base import RigDialogMixin
+from help_center import bind_context_help, reuse_help_button, show_context_help
 from ui_helpers import (show_error, show_info, get_internet_user_settings, make_title_strip, make_button, label_font, apply_standard_dialog_chrome,
-                        connect_single, show_help_dialog, make_combobox, make_input,
+                        connect_single, make_combobox, make_input,
                         make_group_combo, make_callsign_combo, link_group_and_callsign,
                         make_or_label, mark_callsign_favorite, set_group_or_callsign)
 from commsrvr_client import submit_to_commsrvr
@@ -467,6 +468,7 @@ class StatRepDialog(RigDialogMixin, QDialog):
 
         # Title
         title = make_title_strip("Status Report")
+        bind_context_help(self, 'transmit.status-report')
         layout.addWidget(title)
 
         # ── Settings row: Rig | Mode | Freq | Delivery ──────────────────
@@ -601,7 +603,7 @@ class StatRepDialog(RigDialogMixin, QDialog):
         btn_grid.addWidget(self._forward_mode_label, 0, 0, 1, 2)
 
         self.help_btn = make_button("Help", _COL_PINK)
-        self.help_btn.clicked.connect(self._on_help_clicked)
+        reuse_help_button(self, self.help_btn)
         btn_grid.addWidget(self.help_btn, 0, 2)
 
         self.btn_gf = make_button("Grid Finder", COLOR_BTN_GREEN)
@@ -663,8 +665,8 @@ class StatRepDialog(RigDialogMixin, QDialog):
 
 
     def _on_help_clicked(self, _link: str = "") -> None:
-        """Show a styled help dialog explaining Mode, Delivery, and Color selection."""
-        show_help_dialog(self, "Status Report Help", _HELP_HTML, width=470, height=600)
+        """Open contextual instructions without blocking the report form."""
+        show_context_help(self, "transmit.status-report")
 
     def _validate(self) -> bool:
         """Validate all form fields. Returns True if valid."""
