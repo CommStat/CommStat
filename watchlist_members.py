@@ -19,7 +19,7 @@ a local-only column that QRZ.com API refreshes never overwrite.
 
 import re
 
-from help_center import with_context_help
+from help_center import bind_context_help, make_context_help_button
 from PyQt5 import QtGui, QtWidgets
 from PyQt5.QtCore import Qt, QThread, pyqtSignal
 from PyQt5.QtWidgets import (
@@ -127,7 +127,8 @@ class _BulkFailedDialog(QDialog):
         body.setSpacing(10)
 
         title_lbl = make_title_strip("Bulk Add Results")
-        body.addWidget(with_context_help(self, title_lbl, "watchlists.members"))
+        bind_context_help(self, "watchlists.members")
+        body.addWidget(title_lbl)
 
         msg = QLabel(
             f"{len(failed)} callsign{'s' if len(failed) != 1 else ''} could not"
@@ -149,6 +150,7 @@ class _BulkFailedDialog(QDialog):
 
         btn_row = QHBoxLayout()
         btn_row.setSpacing(8)
+        btn_row.addWidget(make_context_help_button(self, "watchlists.members", "Watchlist Members"))
         self.btn_copy = make_button("Copy List", COLOR_BTN_BLUE, 100)
         self.btn_copy.clicked.connect(self._on_copy)
         btn_close = make_button("Close", COLOR_BTN_CLOSE, 80)
@@ -202,7 +204,8 @@ class WatchlistMembersDialog(QDialog):
 
         # ── Title ─────────────────────────────────────────────────────────────
         title_lbl = make_title_strip(f"{self.watchlist_name} Watchlist Members")
-        body.addWidget(with_context_help(self, title_lbl, "watchlists.members"))
+        bind_context_help(self, "watchlists.members")
+        body.addWidget(title_lbl)
 
         # ── Add panel (hidden until Add is clicked) ───────────────────────────
         self.add_panel = QWidget()
@@ -318,6 +321,7 @@ class WatchlistMembersDialog(QDialog):
         # ── Action buttons ────────────────────────────────────────────────────
         btn_row = QHBoxLayout()
         btn_row.setSpacing(8)
+        btn_row.addWidget(make_context_help_button(self, "watchlists.members", "Watchlist Members"))
 
         self.btn_add      = make_button("Add",      _COL_ADD,        80)
         self.btn_bulk_add = make_button("Bulk Add", _COL_ADD,        80)

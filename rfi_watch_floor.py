@@ -51,7 +51,7 @@ from PyQt5.QtCore import Qt, QByteArray, QDate, QPoint, QTimer
 from PyQt5.QtWidgets import (
     QApplication, QBoxLayout, QCalendarWidget, QDialog, QFrame, QGridLayout, QHBoxLayout,
     QHeaderView, QLabel, QLineEdit, QListWidget, QMenu, QSplitter, QTableWidget, QTableWidgetItem, QTextBrowser,
-    QTextEdit, QVBoxLayout, QWidget, QAbstractItemView, QFileDialog,
+    QTextEdit, QVBoxLayout, QWidget, QAbstractItemView, QFileDialog, QStyle,
 )
 
 from config_utils import read_config, write_config
@@ -66,7 +66,7 @@ from constants import (
     COLOR_BTN_CLOSE, COLOR_INPUT_TEXT, COLOR_INPUT_BORDER, COMMSRVR_URL, INTERNET_RIG,
     WATCH_CHECKIN_TAG, WATCH_CHECKOUT_TAG, WATCH_FLOOR_GROUP, watch_presence,
 )
-from help_center import bind_context_help, reuse_help_button, with_context_help
+from help_center import bind_context_help, reuse_help_button, make_context_help_button
 
 from ui_helpers import (
     make_button, make_input, UpperCaseLineEdit, make_title_strip, make_combobox,
@@ -1353,7 +1353,14 @@ class _ThemedDialog(QDialog):
         if help_topic is None:
             self.body.addWidget(title_strip)
         else:
-            self.body.addWidget(with_context_help(self, title_strip, help_topic))
+            bind_context_help(self, help_topic)
+            self.body.addWidget(title_strip)
+
+    def add_help_to_footer(self, footer) -> None:
+        """Put only the new contextual control at the start of the footer."""
+        topic = self.property("helpTopic")
+        if topic:
+            footer.insertWidget(0, make_context_help_button(self, topic, self.windowTitle()))
 
     def label(self, text: str, bold: bool = False, muted: bool = False) -> QLabel:
         return _make_label(text, _MUTED_FG if muted else self.colors["panel_fg"], bold)
@@ -1391,6 +1398,7 @@ class RosterEntryDialog(_ThemedDialog):
         cancel_btn = make_button("Cancel", COLOR_BTN_CLOSE, 80)
         cancel_btn.clicked.connect(self.reject)
         btns.addWidget(cancel_btn)
+        self.add_help_to_footer(btns)
         self.body.addLayout(btns)
         (self.first_name if lock_callsign else self.callsign).setFocus()
 
@@ -1453,6 +1461,7 @@ class RosterDialog(_ThemedDialog):
         close_btn = make_button("Close", COLOR_BTN_CLOSE, 80)
         close_btn.clicked.connect(self.accept)
         btns.addWidget(close_btn)
+        self.add_help_to_footer(btns)
         self.body.addLayout(btns)
         self._refresh()
 
@@ -1557,6 +1566,7 @@ class ActivityReportDialog(_ThemedDialog):
         close_btn = make_button("Close", COLOR_BTN_CLOSE, 80)
         close_btn.clicked.connect(self.accept)
         bottom.addWidget(close_btn)
+        self.add_help_to_footer(bottom)
         self.body.addLayout(bottom)
         self._build()
 
@@ -1706,6 +1716,7 @@ class CoverageHistoryDialog(_ThemedDialog):
         close_btn = make_button("Close", COLOR_BTN_CLOSE, 80)
         close_btn.clicked.connect(self.accept)
         btns.addWidget(close_btn)
+        self.add_help_to_footer(btns)
         self.body.addLayout(btns)
 
     @staticmethod
@@ -1766,6 +1777,7 @@ class CheckInDialog(_ThemedDialog):
         cancel_btn = make_button("Cancel", COLOR_BTN_CLOSE, 80)
         cancel_btn.clicked.connect(self.reject)
         btns.addWidget(cancel_btn)
+        self.add_help_to_footer(btns)
         self.body.addLayout(btns)
         self.freq.setFocus()
         self.freq.selectAll()
@@ -1829,6 +1841,7 @@ class WatchFloorHelpDialog(_ThemedDialog):
         close_btn = make_button("Close", COLOR_BTN_CLOSE, 80)
         close_btn.clicked.connect(self.accept)
         btns.addWidget(close_btn)
+        self.add_help_to_footer(btns)
         self.body.addLayout(btns)
         self.topics.setCurrentRow(0)
 
@@ -2849,7 +2862,8 @@ class RFIWatchFloorWindow(QDialog):
         lay = QVBoxLayout(dlg)
         lay.setContentsMargins(15, 15, 15, 15)
         lay.setSpacing(10)
-        lay.addWidget(with_context_help(dlg, make_title_strip("Compose Watcher Report", self.prog_bg, self.prog_fg), "rfi.watcher-reports"))
+        bind_context_help(dlg, "rfi.watcher-reports")
+        lay.addWidget(make_title_strip("Compose Watcher Report", self.prog_bg, self.prog_fg))
         lay.addWidget(self._label(
             f"Write the report below. It is sent to {STANDALONE_GROUP} and must keep "
             f"\"{REPORT_TRIGGER}\" in its text. CommStat sends at most {REPORT_LIMIT} "
@@ -2874,6 +2888,7 @@ class RFIWatchFloorWindow(QDialog):
 
         buttons = QHBoxLayout()
         buttons.setSpacing(8)
+        buttons.addWidget(make_context_help_button(dlg, "rfi.watcher-reports", "Compose Watcher Report"))
         buttons.addStretch()
         publish = make_button("Publish", COLOR_BTN_GREEN, 100)
         cancel = make_button("Cancel", COLOR_BTN_CLOSE, 90)
@@ -3109,7 +3124,22 @@ class RFIWatchFloorWindow(QDialog):
         ok_btn = make_button("OK", COLOR_BTN_BLUE, 80)
         ok_btn.clicked.connect(dlg.close)
         btns.addWidget(ok_btn)
+        dlg.add_help_to_footer(btns)
         dlg.body.addLayout(btns)
+        # Preserve this auto-sized dialog's previous implicit header width.
+        # The contextual control now occupies the footer instead of that width.
+        title_strip = dlg.body.itemAt(0).widget()
+        help_button = btns.itemAt(0).widget()
+        header_spacing = dlg.style().pixelMetric(QStyle.PM_LayoutHorizontalSpacing)
+        if header_spacing < 0:
+            header_spacing = dlg.style().layoutSpacing(
+                title_strip.sizePolicy().controlType(), help_button.sizePolicy().controlType(), Qt.Horizontal
+            )
+        title_strip.setMinimumWidth(
+            title_strip.minimumSizeHint().width()
+            + max(help_button.minimumWidth(), help_button.minimumSizeHint().width())
+            + max(0, header_spacing)
+        )
         self._expiry_dlg = dlg
         dlg.show()
 
@@ -3173,6 +3203,7 @@ class RFIWatchFloorWindow(QDialog):
         close_btn = make_button("Close", COLOR_BTN_CLOSE, 80)
         close_btn.clicked.connect(dlg.reject)
         close_row.addWidget(close_btn)
+        dlg.add_help_to_footer(close_row)
         dlg.body.addLayout(close_row)
         choice = dlg.exec_()
         dlg.deleteLater()

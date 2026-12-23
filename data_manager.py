@@ -11,7 +11,7 @@ older than N days from one of them.
 
 from datetime import datetime, timezone
 
-from help_center import with_context_help
+from help_center import bind_context_help, make_context_help_button
 from PyQt5 import QtGui, QtWidgets
 from PyQt5.QtCore import Qt
 from PyQt5.QtWidgets import (
@@ -80,7 +80,8 @@ class DataManagerDialog(QDialog):
         body.setSpacing(10)
 
         # ── Title ─────────────────────────────────────────────────────────────
-        body.addWidget(with_context_help(self, make_title_strip("Data Manager"), "tools.data-manager"))
+        bind_context_help(self, "tools.data-manager")
+        body.addWidget(make_title_strip("Data Manager"))
 
         # ── Summary table ─────────────────────────────────────────────────────
         self.table = QTableWidget(len(_RECORD_TABLES), len(_TABLE_COLS))
@@ -141,6 +142,8 @@ class DataManagerDialog(QDialog):
 
         # ── Close ─────────────────────────────────────────────────────────────
         close_row = QHBoxLayout()
+        self.btn_help = make_context_help_button(self, "tools.data-manager", "Data Manager")
+        close_row.addWidget(self.btn_help)
         self.btn_delete_rfi = make_button("Delete RFI Messages", _COL_DELETE_RFI)
         self.btn_delete_rfi.clicked.connect(self._on_delete_rfi)
         close_row.addWidget(self.btn_delete_rfi)

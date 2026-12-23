@@ -108,6 +108,8 @@ jobs:
           python tests/test_js8_connectors_layout.py --fixture
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Remove-Item Env:COMMSTAT_JS8_LAYOUT_EVIDENCE_DIR
+          python tests/module_help_footer_validation.py --expected-platform windows --output "$env:HELP_VALIDATION_DIR/module-footers"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python tests/production_help_layout_validation.py --expected-platform windows --output "$env:HELP_VALIDATION_DIR/production-layout"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python tests/native_help_validation.py --expected-platform windows --output "$env:HELP_VALIDATION_DIR/native"
@@ -121,6 +123,7 @@ jobs:
         run: |
           export HELP_VALIDATION_DIR="$RUNNER_TEMP/help-validation"
           COMMSTAT_JS8_LAYOUT_EVIDENCE_DIR="$HELP_VALIDATION_DIR/js8-layout" python tests/test_js8_connectors_layout.py --fixture
+          python tests/module_help_footer_validation.py --expected-platform cocoa --output "$HELP_VALIDATION_DIR/module-footers"
           python tests/production_help_layout_validation.py --expected-platform cocoa --output "$HELP_VALIDATION_DIR/production-layout"
           python tests/native_help_validation.py --expected-platform cocoa --output "$HELP_VALIDATION_DIR/native"
           python tests/main_help_layout_validation.py --expected-platform cocoa --output "$HELP_VALIDATION_DIR/main-layout"
@@ -138,6 +141,7 @@ jobs:
             done
             test "$HELP_WM_READY" = 1 || { cat "$RUNNER_TEMP/help-openbox.log"; exit 1; }
             COMMSTAT_JS8_LAYOUT_EVIDENCE_DIR="$HELP_VALIDATION_DIR/js8-layout" python tests/test_js8_connectors_layout.py --fixture
+            python tests/module_help_footer_validation.py --expected-platform xcb --output "$HELP_VALIDATION_DIR/module-footers"
             python tests/production_help_layout_validation.py --expected-platform xcb --output "$HELP_VALIDATION_DIR/production-layout"
             python tests/native_help_validation.py --expected-platform xcb --output "$HELP_VALIDATION_DIR/native"
             python tests/main_help_layout_validation.py --expected-platform xcb --output "$HELP_VALIDATION_DIR/main-layout"

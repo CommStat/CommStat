@@ -11,3 +11,5 @@ See [coverage and validation](pilot-review.md). The filename records the origina
 Existing production Help controls retain their original placement, alignment, sizing, theme styling and default-button behavior. Context binding must not wrap or add title rows that shift existing controls. Production-layout regression checks compare the shipped v6.2 baseline with this branch in Classic and dark fixtures at normal and minimum sizes.
 
 JS8 Connectors retains its fixed 940 × 380 window size: title, table, wrapped notes, then bottom actions. Its added Help button is at the left of the footer, and Close remains at the right. The RF Ack link and contextual F1 route remain available.
+
+All newly added module Help controls use the lower-left footer. See the [complete window inventory and validation contract](footer-placement.md), including dynamic dialogs and the Help viewer’s Detailed Help action. Existing production Help locations remain unchanged.

@@ -54,7 +54,7 @@ from spell_check import attach_spell_check
 # Single source of truth for mouse-wheel zoom dampening — see little_gucci.py
 from little_gucci import MAP_WHEEL_PX_PER_ZOOM, _LINK_COLOR
 from ssl_utils import create_verified_ssl_context
-from help_center import bind_context_help, reuse_help_button, with_context_help
+from help_center import bind_context_help, reuse_help_button, make_context_help_button
 from ui_helpers import (
     apply_standard_dialog_chrome, connect_single, make_button, make_input, make_title_strip,
     show_help_dialog, open_external_url, make_callsign_combo, mark_callsign_favorite,
@@ -1692,9 +1692,8 @@ class StatRepDetailDialog(_DetailDialogBase):
         main = QVBoxLayout(self)
         main.setContentsMargins(10, 10, 10, 10)
         main.setSpacing(8)
-        main.addWidget(with_context_help(
-            self, make_title_strip(self.windowTitle(), self._program_bg, self._program_fg),
-            "receive.status-report"))
+        bind_context_help(self, "receive.status-report")
+        main.addWidget(make_title_strip(self.windowTitle(), self._program_bg, self._program_fg))
 
         self.qrz_info = _QRZInfoSection(hdr_bg=self._program_bg, hdr_fg=self._program_fg, parent=self)
         self.contact_memo_edit = self.qrz_info.add_memo_row()
@@ -1752,13 +1751,20 @@ class StatRepDetailDialog(_DetailDialogBase):
 
         btn_row = QHBoxLayout()
         btn_row.setSpacing(8)
+        btn_row.addWidget(make_context_help_button(self, "receive.status-report", "Status Report Details"))
 
         self.pin_toggle = _ToggleSwitch()
         self.pin_toggle.toggled.connect(self._save_pinned)
         self.lbl_pin = QLabel("Pin")
         self.lbl_pin.setFont(_lbl_font())
-        btn_row.addWidget(self.pin_toggle)
-        btn_row.addWidget(self.lbl_pin)
+        # Keep the existing action sizes within this dialog's original width.
+        # Pin remains immediately above the footer; Help leads the bottom row.
+        pin_row = QHBoxLayout()
+        pin_row.setSpacing(8)
+        pin_row.addWidget(self.pin_toggle)
+        pin_row.addWidget(self.lbl_pin)
+        pin_row.addStretch()
+        main.addLayout(pin_row)
         btn_row.addStretch()
 
         self.btn_delete = make_button("Delete", COLOR_BTN_RED)

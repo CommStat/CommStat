@@ -758,7 +758,7 @@ class ClickableLabel(QtWidgets.QLabel):
         super().mousePressEvent(event)
 
 
-from help_center import show_context_help, bind_context_help, register_detailed_help, with_context_help
+from help_center import show_context_help, bind_context_help, register_detailed_help, make_context_help_button
 from ui_helpers import UpperCaseLineEdit, message_tooltip, plain_tooltip, make_title_strip
 
 
@@ -9995,7 +9995,8 @@ window.commstatBouncePin = function(srid) {
         feed_label.setStyleSheet(
             f"QLabel {{ color:{panel_fg}; font-family:'Kode Mono'; font-size:13px; font-weight:bold; }}"
         )
-        layout.addWidget(with_context_help(dialog, feed_label, "settings.news-keywords"))
+        bind_context_help(dialog, "settings.news-keywords")
+        layout.addWidget(feed_label)
 
         # Headlines list: Kode Mono, alternating row colors, long headlines wrap
         list_widget = QtWidgets.QListWidget()
@@ -10032,6 +10033,7 @@ window.commstatBouncePin = function(srid) {
         # Close button: standard gray, lower right (as in every module)
         from ui_helpers import make_button
         close_row = QtWidgets.QHBoxLayout()
+        close_row.addWidget(make_context_help_button(dialog, "settings.news-keywords", "News Headlines"))
         close_row.addStretch()
         close_btn = make_button("Close", COLOR_BTN_CLOSE, 80)
         close_btn.clicked.connect(dialog.accept)
@@ -12546,9 +12548,10 @@ window.commstatBouncePin = function(srid) {
         layout.setContentsMargins(15, 15, 15, 15)
         layout.setSpacing(10)
 
-        layout.addWidget(with_context_help(dialog, make_title_strip(
+        bind_context_help(dialog, "tools.hamqsl")
+        layout.addWidget(make_title_strip(
             title, self.config.get_color('menu_background'), self.config.get_color('menu_foreground')
-        ), "tools.hamqsl"))
+        ))
 
         # Image label (shows loading text, then image or error)
         image_label = QtWidgets.QLabel(loading_text)
@@ -12564,6 +12567,7 @@ window.commstatBouncePin = function(srid) {
         # Close button row (bottom right)
         btn_row = QtWidgets.QHBoxLayout()
         btn_row.setSpacing(8)
+        btn_row.addWidget(make_context_help_button(dialog, "tools.hamqsl", title))
         btn_row.addStretch()
         close_btn = make_button("Close", COLOR_BTN_CLOSE, 80)
         close_btn.clicked.connect(dialog.accept)

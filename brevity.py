@@ -11,7 +11,7 @@ import logging
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s: %(message)s")
 
-from help_center import with_context_help
+from help_center import bind_context_help, make_context_help_button
 from PyQt5.QtWidgets import (
     QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
     QLabel, QTextEdit,
@@ -1035,7 +1035,8 @@ class BrevityApp(QMainWindow):
         main.setContentsMargins(15, 15, 15, 16)
         main.setSpacing(10)
 
-        main.addWidget(with_context_help(self, make_title_strip("Brevity"), "tools.brevity"))
+        bind_context_help(self, "tools.brevity")
+        main.addWidget(make_title_strip("Brevity"))
 
         decode_row = QHBoxLayout()
         decode_row.addStretch()
@@ -1088,6 +1089,8 @@ class BrevityApp(QMainWindow):
         main.addSpacing(8)
 
         btn_row = QHBoxLayout()
+        self.btn_help = make_context_help_button(self, "tools.brevity", "Brevity")
+        btn_row.addWidget(self.btn_help)
         btn_row.setSpacing(8)
         btn_row.addStretch()
         clear_button = make_button("Clear", COLOR_BTN_RED, min_w=100)

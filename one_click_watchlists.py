@@ -16,7 +16,7 @@ import sqlite3
 import urllib.parse
 import urllib.request
 
-from help_center import with_context_help
+from help_center import bind_context_help, make_context_help_button
 from PyQt5 import QtGui
 from PyQt5.QtCore import Qt, QThread, pyqtSignal
 from PyQt5.QtWidgets import (
@@ -179,7 +179,8 @@ class OneClickWatchlistsDialog(QDialog):
             f" font-family:'Roboto Slab'; font-size:16px; font-weight:900;"
             f" padding-top:9px; padding-bottom:9px; }}"
         )
-        body.addWidget(with_context_help(self, title_lbl, "watchlists.one-click"))
+        bind_context_help(self, "watchlists.one-click")
+        body.addWidget(title_lbl)
 
         intro = QLabel(
             "Install a ready-made watchlist with one click. Members are added"
@@ -227,6 +228,7 @@ class OneClickWatchlistsDialog(QDialog):
 
         btn_row = QHBoxLayout()
         btn_row.setSpacing(8)
+        btn_row.addWidget(make_context_help_button(self, "watchlists.one-click", "One-click Watchlists"))
 
         self.btn_install = make_button("Install", _COL_INSTALL, 80)
         self.btn_close = make_button("Close", _COL_CLOSE, 80)

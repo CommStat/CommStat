@@ -91,7 +91,7 @@ def bind_context_help(owner, topic_id=None):
 
 
 def with_context_help(owner, title_widget, topic_id, add_button=True):
-    """Preserve the title and supply Help unless an existing button is reused."""
+    """Legacy compatibility helper; application Help controls belong in footers."""
     bind_context_help(owner, topic_id)
     wrapper = QtWidgets.QWidget(owner)
     # A title row keeps its natural height even beside a Preferred-size table.
@@ -107,7 +107,7 @@ def with_context_help(owner, title_widget, topic_id, add_button=True):
 
 
 def make_context_help_button(owner, topic_id, label):
-    """An explicit section control; preserve the owner's default F1 context."""
+    """Create a standard footer Help control; preserve the owner's F1 context."""
     if getattr(owner, "_commstat_help_keys", None) is None:
         bind_context_help(owner)
     helper = sys.modules.get("ui_helpers")
@@ -195,10 +195,6 @@ class HelpWindow(QtWidgets.QDialog):
         contents.clicked.connect(self._go_contents)
         for button in (self.back_button, self.forward_button, contents):
             toolbar.addWidget(button)
-        self.detailed_help_button = QtWidgets.QPushButton("Detailed Help")
-        self.detailed_help_button.setVisible(False)
-        self.detailed_help_button.clicked.connect(self._show_detailed_help)
-        toolbar.addWidget(self.detailed_help_button)
         toolbar.addStretch()
         smaller = QtWidgets.QPushButton("A−")
         larger = QtWidgets.QPushButton("A+")
@@ -247,6 +243,10 @@ class HelpWindow(QtWidgets.QDialog):
         splitter.setSizes([240, 650])
         layout.addWidget(splitter, 1)
         close_row = QtWidgets.QHBoxLayout()
+        self.detailed_help_button = QtWidgets.QPushButton("Detailed Help")
+        self.detailed_help_button.setVisible(False)
+        self.detailed_help_button.clicked.connect(self._show_detailed_help)
+        close_row.addWidget(self.detailed_help_button)
         close_row.addStretch()
         close = QtWidgets.QPushButton("Close")
         close.clicked.connect(self.close)

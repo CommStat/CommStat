@@ -9,7 +9,7 @@ opens the video's URL in the OS browser, and a Delete button that removes
 the row.
 """
 
-from help_center import with_context_help
+from help_center import bind_context_help, make_context_help_button
 from PyQt5 import QtGui
 from PyQt5.QtCore import Qt, QUrl
 from PyQt5.QtGui import QDesktopServices
@@ -73,7 +73,8 @@ class VideoManagerDialog(QDialog):
         body.setSpacing(10)
 
         # ── Title ─────────────────────────────────────────────────────────────
-        body.addWidget(with_context_help(self, make_title_strip("Video Manager"), "tools.video-manager"))
+        bind_context_help(self, "tools.video-manager")
+        body.addWidget(make_title_strip("Video Manager"))
 
         # ── Table ─────────────────────────────────────────────────────────────
         self.table = QTableWidget(0, len(_TABLE_COLS))
@@ -99,6 +100,8 @@ class VideoManagerDialog(QDialog):
 
         # ── Buttons: Close only ──────────────────────────────────────────────
         btn_row = QHBoxLayout()
+        self.btn_help = make_context_help_button(self, "tools.video-manager", "Video Manager")
+        btn_row.addWidget(self.btn_help)
         btn_row.addStretch()
         self.btn_close = make_button("Close", _COL_CLOSE, 80)
         self.btn_close.clicked.connect(self.accept)
