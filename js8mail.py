@@ -23,6 +23,7 @@ from constants import (
     COLOR_BTN_BLUE, COLOR_BTN_RED,
 )
 from transmit_base import RigDialogMixin
+from help_center import bind_context_help, make_context_help_button
 from ui_helpers import make_button, apply_standard_dialog_chrome, connect_single, make_title_strip, show_error, make_combobox, make_input
 
 if TYPE_CHECKING:
@@ -88,6 +89,7 @@ class JS8MailDialog(RigDialogMixin, QDialog):
 
         # Title
         title = make_title_strip("JS8 Email")
+        bind_context_help(self, "transmit.js8-email")
         layout.addWidget(title)
         layout.addSpacing(7)
 
@@ -177,6 +179,8 @@ class JS8MailDialog(RigDialogMixin, QDialog):
 
         # Button row
         btn_row = QtWidgets.QHBoxLayout()
+        self.btn_help = make_context_help_button(self, "transmit.js8-email", "JS8 Email")
+        btn_row.addWidget(self.btn_help)
         btn_row.setSpacing(8)
         btn_row.addStretch()
 

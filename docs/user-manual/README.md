@@ -1,6 +1,6 @@
 # CommStat User Manual
 
-Guide for CommStat 6.2. Documentation revised December 17, 2026.
+Guide for CommStat 6.2. Documentation revised December 22, 2026.
 
 | File | What it is |
 |---|---|
@@ -39,3 +39,13 @@ so readers receive the same guidance in every format. Website publication is a
 separate review step from merging documentation changes.
 
 The note boxes (Note, Tip, Warning) are one-cell tables with a colored left edge. To make a new one, copy an existing box and change its text.
+
+## In-app Help pilot
+
+The Issue #10 full-app Help derives 54 text-only topics from this HTML through
+`tools/build_help_topics.py` and `docs/help/topic_manifest.json`. Its source
+anchors are stable context targets. Figures remain in the illustrated manual;
+they are excluded from the in-app bundle and runtime Help exports. Keep wording
+changes synchronized with Word, then rebuild and check the generated bundle.
+The pilot reconciles Status Report's separate OTA/OTI fields with current code.
+These repository changes are for pilot review; the existing website is unchanged.

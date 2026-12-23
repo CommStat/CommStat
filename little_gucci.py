@@ -759,7 +759,8 @@ class ClickableLabel(QtWidgets.QLabel):
         super().mousePressEvent(event)
 
 
-from ui_helpers import UpperCaseLineEdit, message_tooltip, plain_tooltip
+from help_center import show_context_help, bind_context_help, register_detailed_help, make_context_help_button
+from ui_helpers import UpperCaseLineEdit, message_tooltip, plain_tooltip, make_title_strip
 
 
 class _FilterHeader(QtWidgets.QHeaderView):
@@ -3598,6 +3599,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self._setup_map_widget()
         self._setup_message_table()
         self._setup_contacts_widget()
+        self._setup_context_help()
         self._setup_timers()
 
         # Single Ctrl+C shortcut for all tables — dispatches by focused viewport
@@ -3621,6 +3623,56 @@ class MainWindow(QtWidgets.QMainWindow):
         # _load_initial_data) instead of blocking __init__/show() on the
         # connectivity probe, DB queries, and full map render.
         QTimer.singleShot(0, self._load_initial_data)
+
+    def _setup_context_help(self) -> None:
+        """Keep F1 context without adding controls to the main workspace."""
+        bind_context_help(self, "tour.main")
+        for widget, topic in (
+            (self.statrep_table, "receive.status-report"),
+            (self.message_table, "receive.messages"),
+            (self.contacts_table, "contacts.qrz"),
+            (self.map_widget, "map.overlays"),
+            (self.feed_text, "tour.main"),
+            (self.custom_filter_bar, "map.custom-filter"),
+            (self.network_toggle_btn, "modes.online-offgrid"),
+            (self.feed_combo, "settings.news-keywords"),
+        ):
+            widget.setProperty("helpTopic", topic)
+        register_detailed_help(self, "settings.saving", self._on_alerts_messages_help)
+        register_detailed_help(self, "map.filters", self._on_map_filter_details)
+        register_detailed_help(self, "map.custom-filter", self._on_map_filter_details)
+
+    def _setup_help_menu(self) -> None:
+        """One discoverable menu for the main window's instructions."""
+        self.help_menu = _MenuBarMenu("Help", self.menubar)
+        self.menubar.addMenu(self.help_menu)
+        self._help_topic_actions = {}
+        entries = (
+            ("Main Window Guide", "tour.main"),
+            ("Received Status Reports", "receive.status-report"),
+            ("Received Messages", "receive.messages"),
+            ("Contacts", "contacts.qrz"),
+            ("Maps and Overlays", "map.overlays"),
+            ("Map and Media Views", "receive.views"),
+            ("Map and Table Filters", "map.filters"),
+            ("Custom Filtering", "map.custom-filter"),
+            ("News Alerts", "news.feed-alerts"),
+            ("Online and Off-Grid", "modes.online-offgrid"),
+            ("Saving and Filtering", "settings.saving"),
+        )
+        for label, topic in entries:
+            action = QtWidgets.QAction(label, self)
+            action.setProperty("helpTopic", topic)
+            action.triggered.connect(lambda _checked=False, target=topic: show_context_help(self, target))
+            self.help_menu.addAction(action)
+            self._help_topic_actions[topic] = action
+        self.help_menu.addSeparator()
+        contents = QtWidgets.QAction("All Help Topics", self)
+        contents.triggered.connect(lambda: show_context_help(self))
+        self.help_menu.addAction(contents)
+        self._help_contents_action = contents
+        self.actions["help_center"] = self.help_menu.menuAction()
+        self._fix_plain_menu_indent(self.help_menu)
 
     def _load_initial_data(self) -> None:
         """Run once the window is visible and the event loop has started:
@@ -4154,10 +4206,6 @@ class MainWindow(QtWidgets.QMainWindow):
         self.save_all_videos_action.triggered.connect(self._on_toggle_save_all_videos)
         self.menu.addAction(self.save_all_videos_action)
 
-        alerts_messages_help = QtWidgets.QAction("Help", self)
-        alerts_messages_help.triggered.connect(self._on_alerts_messages_help)
-        self.menu.addAction(alerts_messages_help)
-
         # Populate group checkboxes (will be called after menu setup)
         # Deferred to after db initialization in __init__
 
@@ -4482,6 +4530,8 @@ class MainWindow(QtWidgets.QMainWindow):
 
         self._fix_plain_menu_indent(self.websites_menu)
 
+        self._setup_help_menu()
+        bind_context_help(self, "tour.main")
         create_action(self.menubar, "About", "about", self._on_about)
         # close() rather than qApp.quit() so Exit runs the same closeEvent path
         # as the title-bar X: timers stopped, TCP pool disconnected, position
@@ -4925,6 +4975,9 @@ class MainWindow(QtWidgets.QMainWindow):
         # Help / Close pinned far right, using the app's standard dialog button
         # colors (pink Help, gray Close - see ui_helpers.make_button callers).
         self._cf_help_btn = QtWidgets.QPushButton("Help")
+        self._cf_help_btn.setProperty("helpTopic", "map.custom-filter")
+        self._cf_help_btn.setToolTip("Help with Custom Filtering (F1)")
+        self._cf_help_btn.setAccessibleName("Help with Custom Filtering")
         self._cf_close_btn = QtWidgets.QPushButton("Close")
         row.addWidget(self._cf_help_btn)
         row.addWidget(self._cf_close_btn)
@@ -4941,7 +4994,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self._cf_clear_btn.clicked.connect(self._on_clear_custom_filter)
         connect_single(self._cf_save_btn, self._on_save_custom_filter)
         connect_single(self._cf_delete_btn, self._on_delete_custom_filter)
-        self._cf_help_btn.clicked.connect(lambda _c: self._on_map_filter_help())
+        self._cf_help_btn.clicked.connect(lambda _c: show_context_help(self, "map.custom-filter"))
         self._cf_close_btn.clicked.connect(lambda _c: self._on_map_filter_set("off"))
         for btn, _color in self._cf_action_buttons:
             btn.setFixedSize(60, 22)
@@ -9545,9 +9598,9 @@ window.commstatBouncePin = function(srid) {
 
         Same dialog as QRZ Lookup; only the window/strip title differs so it
         matches the menu item that opened it."""
-        self._open_qrz_dialog("Direct Message")
+        self._open_qrz_dialog("Direct Message", help_topic="transmit.direct-message")
 
-    def _open_qrz_dialog(self, title: str = "QRZ Lookup") -> None:
+    def _open_qrz_dialog(self, title: str = "QRZ Lookup", help_topic: str = "contacts.qrz") -> None:
         QRZLookupDialogCls = self._resolve_dialog_class("qrz_lookup", "QRZLookupDialog")
         dlg = QRZLookupDialogCls(
             module_background=self.config.get_color('module_background'),
@@ -9557,6 +9610,7 @@ window.commstatBouncePin = function(srid) {
             refresh_callback=self._load_message_data,
             parent=self,
             title=title,
+            help_topic=help_topic,
         )
         dlg.exec_()
         dlg.deleteLater()  # parented to the main window; free it once closed
@@ -9969,6 +10023,7 @@ window.commstatBouncePin = function(srid) {
         feed_label.setStyleSheet(
             f"QLabel {{ color:{panel_fg}; font-family:'Kode Mono'; font-size:13px; font-weight:bold; }}"
         )
+        bind_context_help(dialog, "settings.news-keywords")
         layout.addWidget(feed_label)
 
         # Headlines list: Kode Mono, alternating row colors, long headlines wrap
@@ -10006,6 +10061,7 @@ window.commstatBouncePin = function(srid) {
         # Close button: standard gray, lower right (as in every module)
         from ui_helpers import make_button
         close_row = QtWidgets.QHBoxLayout()
+        close_row.addWidget(make_context_help_button(dialog, "settings.news-keywords", "News Headlines"))
         close_row.addStretch()
         close_btn = make_button("Close", COLOR_BTN_CLOSE, 80)
         close_btn.clicked.connect(dialog.accept)
@@ -10132,7 +10188,11 @@ window.commstatBouncePin = function(srid) {
         self._save_map_position(callback=self._load_map)
 
     def _on_map_filter_help(self) -> None:
-        """Open the Map Filter help module from the map's dropdown."""
+        """Open general filtering instructions from the map's Help entry."""
+        show_context_help(self, "map.filters")
+
+    def _on_map_filter_details(self) -> None:
+        """Retain the existing in-depth map/filter operating instructions."""
         show = self._resolve_dialog_class("about", "show_map_filter_help")
         show(self, **self._help_theme_colors())
 
@@ -12521,6 +12581,7 @@ window.commstatBouncePin = function(srid) {
         layout.setContentsMargins(15, 15, 15, 15)
         layout.setSpacing(10)
 
+        bind_context_help(dialog, "tools.hamqsl")
         layout.addWidget(make_title_strip(
             title, self.config.get_color('menu_background'), self.config.get_color('menu_foreground')
         ))
@@ -12539,6 +12600,7 @@ window.commstatBouncePin = function(srid) {
         # Close button row (bottom right)
         btn_row = QtWidgets.QHBoxLayout()
         btn_row.setSpacing(8)
+        btn_row.addWidget(make_context_help_button(dialog, "tools.hamqsl", title))
         btn_row.addStretch()
         close_btn = make_button("Close", COLOR_BTN_CLOSE, 80)
         close_btn.clicked.connect(dialog.accept)

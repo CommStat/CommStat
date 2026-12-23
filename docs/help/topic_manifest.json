@@ -1,0 +1,924 @@
+{
+  "schema_version": 1,
+  "app_version": "6.2",
+  "help_revision": "2026-12-22-full4",
+  "attribution": "This manual is licensed under the GNU General Public License v3.0.",
+  "topics": [
+    {
+      "id": "introduction",
+      "title": "What CommStat Is",
+      "source_anchor": "intro",
+      "keywords": [],
+      "prerequisites": [],
+      "related": [
+        "tour.main",
+        "installation"
+      ]
+    },
+    {
+      "id": "requirements",
+      "title": "What You Need",
+      "source_anchor": "req",
+      "keywords": [],
+      "prerequisites": [],
+      "related": [
+        "installation",
+        "setup.js8call"
+      ]
+    },
+    {
+      "id": "installation",
+      "title": "Installing and Updating CommStat",
+      "source_anchor": "install",
+      "keywords": [
+        "install",
+        "update",
+        "Windows",
+        "Linux",
+        "Mac"
+      ],
+      "prerequisites": [],
+      "related": [
+        "setup.js8call",
+        "troubleshooting.connectivity"
+      ]
+    },
+    {
+      "id": "setup.js8call",
+      "title": "Preparing JS8Call",
+      "source_anchor": "js8",
+      "keywords": [
+        "TCP API",
+        "port",
+        "radio setup"
+      ],
+      "prerequisites": [],
+      "related": [
+        "setup.js8-connectors"
+      ]
+    },
+    {
+      "id": "setup.overview",
+      "title": "First-Time Setup",
+      "source_anchor": "setup",
+      "keywords": [],
+      "prerequisites": [],
+      "related": [
+        "setup.user",
+        "setup.groups",
+        "setup.js8-connectors",
+        "settings.qrz",
+        "settings.sounds",
+        "settings.news-keywords"
+      ],
+      "source_intro_only": true
+    },
+    {
+      "id": "setup.user",
+      "title": "User Settings",
+      "source_anchor": "setup-user",
+      "keywords": [
+        "callsign",
+        "grid"
+      ],
+      "prerequisites": [],
+      "related": [
+        "setup.groups"
+      ]
+    },
+    {
+      "id": "setup.groups",
+      "title": "Manage Groups",
+      "source_anchor": "setup-groups",
+      "keywords": [
+        "group",
+        "net"
+      ],
+      "prerequisites": [
+        "setup.user"
+      ],
+      "related": [
+        "transmit.status-report"
+      ]
+    },
+    {
+      "id": "setup.js8-connectors",
+      "title": "JS8 Connectors",
+      "source_anchor": "js8-connectors",
+      "keywords": [
+        "rig",
+        "connector",
+        "TCP",
+        "port"
+      ],
+      "prerequisites": [
+        "setup.js8call"
+      ],
+      "related": [
+        "setup.js8-connectors.rf-ack",
+        "troubleshooting.connectivity"
+      ],
+      "source_end_text": "RF Ack: automatic radio acknowledgement"
+    },
+    {
+      "id": "setup.js8-connectors.rf-ack",
+      "title": "RF Ack: automatic radio acknowledgement",
+      "source_anchor": "rf-ack",
+      "keywords": [
+        "RF Ack",
+        "automatic reply",
+        "acknowledgement"
+      ],
+      "prerequisites": [
+        "setup.js8-connectors"
+      ],
+      "related": [
+        "transmit.status-report"
+      ]
+    },
+    {
+      "id": "settings.qrz",
+      "title": "QRZ Settings",
+      "source_anchor": "context-settings-qrz",
+      "keywords": [
+        "QRZ",
+        "subscription",
+        "password",
+        "account"
+      ],
+      "prerequisites": [
+        "setup.user"
+      ],
+      "related": [
+        "contacts.qrz",
+        "modes.online-offgrid"
+      ],
+      "source_heading": "5.4 QRZ Settings (optional)"
+    },
+    {
+      "id": "settings.sounds",
+      "title": "Sound Settings",
+      "source_anchor": "context-settings-sounds",
+      "keywords": [
+        "sound",
+        "wav",
+        "enabled",
+        "preview"
+      ],
+      "prerequisites": [],
+      "related": [
+        "settings.news-keywords",
+        "news.feed-alerts"
+      ],
+      "source_heading": "5.5 Sound Settings"
+    },
+    {
+      "id": "settings.news-keywords",
+      "title": "News Feed Key Words",
+      "source_anchor": "context-settings-news-keywords",
+      "keywords": [
+        "keyword",
+        "news",
+        "headline",
+        "phrase"
+      ],
+      "prerequisites": [],
+      "related": [
+        "news.feed-alerts",
+        "settings.sounds",
+        "modes.online-offgrid"
+      ],
+      "source_heading": "5.6 News Feed Key Words (optional)",
+      "source_end_text": "When a matching headline arrives"
+    },
+    {
+      "id": "news.feed-alerts",
+      "title": "News Feed Alerts",
+      "source_anchor": "context-news-feed-alerts",
+      "keywords": [
+        "matching headline",
+        "news popup"
+      ],
+      "prerequisites": [
+        "settings.news-keywords"
+      ],
+      "related": [
+        "settings.sounds",
+        "modes.online-offgrid"
+      ],
+      "source_heading": "5.6 News Feed Key Words (optional)",
+      "source_start_text": "When a matching headline arrives"
+    },
+    {
+      "id": "tour.main",
+      "title": "Main Window and Traffic Overview",
+      "source_anchor": "tour",
+      "keywords": [
+        "live feed",
+        "buttons",
+        "news feed",
+        "message table"
+      ],
+      "prerequisites": [],
+      "related": [
+        "receive.status-report",
+        "receive.messages",
+        "map.overlays"
+      ]
+    },
+    {
+      "id": "modes.online-offgrid",
+      "title": "Online and Off-Grid Modes",
+      "source_anchor": "online",
+      "keywords": [
+        "internet",
+        "offline",
+        "grid down"
+      ],
+      "prerequisites": [],
+      "related": [
+        "setup.js8-connectors"
+      ]
+    },
+    {
+      "id": "transmit.status-report",
+      "title": "Sending a Status Report",
+      "source_anchor": "statrep",
+      "keywords": [
+        "StatRep",
+        "status report",
+        "OTA",
+        "OTI",
+        "over the air",
+        "over the internet"
+      ],
+      "prerequisites": [
+        "setup.user",
+        "setup.groups",
+        "setup.js8-connectors"
+      ],
+      "related": [
+        "modes.online-offgrid",
+        "setup.js8-connectors.rf-ack"
+      ]
+    },
+    {
+      "id": "transmit.overview",
+      "title": "Other Transmit Tools",
+      "source_anchor": "other-tx",
+      "keywords": [],
+      "prerequisites": [],
+      "related": [
+        "transmit.status-report",
+        "transmit.group-message",
+        "transmit.rfi",
+        "transmit.alert",
+        "transmit.incident",
+        "transmit.direct-message",
+        "transmit.video",
+        "transmit.js8-direct",
+        "transmit.js8-email",
+        "transmit.js8-sms"
+      ],
+      "source_intro_only": true
+    },
+    {
+      "id": "transmit.group-message",
+      "title": "Group Messages",
+      "source_anchor": "context-transmit-group-message",
+      "keywords": [
+        "group message",
+        "OTA",
+        "OTI"
+      ],
+      "prerequisites": [
+        "setup.user",
+        "setup.groups",
+        "setup.js8-connectors"
+      ],
+      "related": [
+        "modes.online-offgrid",
+        "receive.messages",
+        "transmit.status-report"
+      ],
+      "source_heading": "9.1 Message (group message)"
+    },
+    {
+      "id": "transmit.rfi",
+      "title": "Requests for Information",
+      "source_anchor": "context-transmit-rfi",
+      "keywords": [
+        "rfi"
+      ],
+      "prerequisites": [
+        "setup.user",
+        "setup.groups"
+      ],
+      "related": [
+        "modes.online-offgrid",
+        "receive.messages",
+        "rfi.watch-floor",
+        "rfi.watcher-reports"
+      ],
+      "source_heading": "9.2 RFI (Request for Information)"
+    },
+    {
+      "id": "transmit.alert",
+      "title": "Sending an Alert",
+      "source_anchor": "context-transmit-alert",
+      "keywords": [
+        "alert"
+      ],
+      "prerequisites": [
+        "setup.user",
+        "setup.groups",
+        "setup.js8-connectors"
+      ],
+      "related": [
+        "modes.online-offgrid",
+        "receive.messages"
+      ],
+      "source_heading": "9.3 Alert"
+    },
+    {
+      "id": "transmit.incident",
+      "title": "Reporting an Incident",
+      "source_anchor": "context-transmit-incident",
+      "keywords": [
+        "incident",
+        "OTA",
+        "OTI"
+      ],
+      "prerequisites": [
+        "setup.user",
+        "setup.groups",
+        "setup.js8-connectors"
+      ],
+      "related": [
+        "modes.online-offgrid",
+        "receive.messages",
+        "transmit.status-report"
+      ],
+      "source_heading": "9.4 Incident (Event or Attack)"
+    },
+    {
+      "id": "transmit.direct-message",
+      "title": "Internet Direct Messages",
+      "source_anchor": "context-transmit-direct-message",
+      "keywords": [
+        "direct message"
+      ],
+      "prerequisites": [
+        "setup.user"
+      ],
+      "related": [
+        "modes.online-offgrid",
+        "receive.messages"
+      ],
+      "source_heading": "9.5 Direct Message (internet)"
+    },
+    {
+      "id": "transmit.video",
+      "title": "Sharing and Managing Videos",
+      "source_anchor": "context-transmit-video",
+      "keywords": [
+        "video"
+      ],
+      "prerequisites": [
+        "setup.user"
+      ],
+      "related": [
+        "modes.online-offgrid",
+        "receive.messages",
+        "tools.video-manager"
+      ],
+      "source_heading": "9.6 Share YouTube Video"
+    },
+    {
+      "id": "transmit.js8-direct",
+      "title": "JS8 Direct Messages",
+      "source_anchor": "context-transmit-js8-direct",
+      "keywords": [
+        "js8 direct"
+      ],
+      "prerequisites": [
+        "setup.user",
+        "setup.js8-connectors"
+      ],
+      "related": [
+        "modes.online-offgrid",
+        "receive.messages"
+      ],
+      "source_heading": "9.7 JS8 Direct Message (radio)"
+    },
+    {
+      "id": "transmit.js8-email",
+      "title": "JS8 Email via APRS",
+      "source_anchor": "context-transmit-js8-email",
+      "keywords": [
+        "js8 email"
+      ],
+      "prerequisites": [
+        "setup.user",
+        "setup.js8-connectors"
+      ],
+      "related": [
+        "modes.online-offgrid",
+        "receive.messages"
+      ],
+      "source_heading": "9.8 JS8 Email and JS8 SMS (radio, via APRS)"
+    },
+    {
+      "id": "transmit.js8-sms",
+      "title": "JS8 SMS via APRS",
+      "source_anchor": "context-transmit-js8-sms",
+      "keywords": [
+        "js8 sms"
+      ],
+      "prerequisites": [
+        "setup.user",
+        "setup.js8-connectors"
+      ],
+      "related": [
+        "modes.online-offgrid",
+        "receive.messages"
+      ],
+      "source_heading": "9.8 JS8 Email and JS8 SMS (radio, via APRS)"
+    },
+    {
+      "id": "receive.overview",
+      "title": "Reading Incoming Traffic",
+      "source_anchor": "reading",
+      "keywords": [],
+      "prerequisites": [],
+      "related": [
+        "receive.status-report",
+        "receive.messages",
+        "contacts.qrz",
+        "settings.saving",
+        "receive.views"
+      ],
+      "source_intro_only": true
+    },
+    {
+      "id": "receive.status-report",
+      "title": "Reading Status Reports and Report Details",
+      "source_anchor": "context-receive-status-report",
+      "keywords": [
+        "report details",
+        "TID",
+        "notes",
+        "print",
+        "PDF"
+      ],
+      "prerequisites": [],
+      "related": [
+        "transmit.status-report",
+        "contacts.qrz",
+        "map.filters"
+      ],
+      "source_heading": "10.1 The StatRep table and report window"
+    },
+    {
+      "id": "receive.messages",
+      "title": "Reading Messages and Message Details",
+      "source_anchor": "context-receive-messages",
+      "keywords": [
+        "message details",
+        "reply",
+        "Show All",
+        "forward"
+      ],
+      "prerequisites": [],
+      "related": [
+        "transmit.group-message",
+        "transmit.rfi",
+        "rfi.watcher-reports"
+      ],
+      "source_heading": "10.2 Messages"
+    },
+    {
+      "id": "receive.views",
+      "title": "Alerts, Images, Videos and Contacts Views",
+      "source_anchor": "context-receive-views",
+      "source_heading": "10.3 Alerts, Images, Videos and Contacts views",
+      "keywords": [
+        "alerts",
+        "images",
+        "slideshow",
+        "videos",
+        "contacts",
+        "favorites"
+      ],
+      "prerequisites": [],
+      "related": [
+        "tour.main",
+        "transmit.alert",
+        "transmit.video",
+        "contacts.qrz",
+        "settings.saving"
+      ]
+    },
+    {
+      "id": "map.filters",
+      "title": "Filtering Traffic",
+      "source_anchor": "filter",
+      "keywords": [
+        "filter",
+        "date range",
+        "Hide Green",
+        "group"
+      ],
+      "prerequisites": [],
+      "related": [
+        "map.custom-filter",
+        "map.overlays",
+        "setup.groups"
+      ],
+      "source_end_text": "Map Filter and Custom Filter"
+    },
+    {
+      "id": "map.custom-filter",
+      "title": "Map and Custom Filters",
+      "source_anchor": "context-map-custom-filter",
+      "keywords": [
+        "AND",
+        "OR",
+        "saved filters",
+        "remarks",
+        "notes"
+      ],
+      "prerequisites": [],
+      "related": [
+        "map.filters",
+        "map.overlays"
+      ],
+      "source_heading": "Map Filter and Custom Filter"
+    },
+    {
+      "id": "map.overlays",
+      "title": "Map and Overlays",
+      "source_anchor": "map",
+      "keywords": [
+        "radar",
+        "earthquake",
+        "wildfire",
+        "dark map",
+        "pins"
+      ],
+      "prerequisites": [],
+      "related": [
+        "map.filters",
+        "watchlists.overlay",
+        "modes.online-offgrid"
+      ]
+    },
+    {
+      "id": "watchlists.manage",
+      "title": "Managing Watchlists",
+      "source_anchor": "watchlists",
+      "keywords": [
+        "watchlist",
+        "color",
+        "shape",
+        "members"
+      ],
+      "prerequisites": [],
+      "related": [
+        "watchlists.members",
+        "watchlists.one-click",
+        "watchlists.overlay"
+      ],
+      "source_end_text": "Adding members"
+    },
+    {
+      "id": "watchlists.one-click",
+      "title": "One-click Watchlist Presets",
+      "source_anchor": "context-watchlists-one-click",
+      "keywords": [
+        "presets",
+        "install",
+        "ready made"
+      ],
+      "prerequisites": [
+        "watchlists.manage"
+      ],
+      "related": [
+        "modes.online-offgrid",
+        "watchlists.members"
+      ],
+      "source_heading": "Creating a watchlist",
+      "source_start_text": "Presets opens"
+    },
+    {
+      "id": "watchlists.members",
+      "title": "Watchlist Members",
+      "source_anchor": "context-watchlists-members",
+      "keywords": [
+        "bulk add",
+        "callsigns",
+        "shelter",
+        "grid"
+      ],
+      "prerequisites": [
+        "watchlists.manage"
+      ],
+      "related": [
+        "contacts.qrz",
+        "watchlists.overlay"
+      ],
+      "source_heading": "Adding members"
+    },
+    {
+      "id": "watchlists.overlay",
+      "title": "Watchlist Map Overlay",
+      "source_anchor": "context-watchlists-overlay",
+      "keywords": [
+        "overlay",
+        "watchlist markers"
+      ],
+      "prerequisites": [
+        "watchlists.manage",
+        "watchlists.members"
+      ],
+      "related": [
+        "map.overlays"
+      ],
+      "source_heading": "Showing a watchlist on the map"
+    },
+    {
+      "id": "tools.overview",
+      "title": "The Tools Menu",
+      "source_anchor": "tools",
+      "keywords": [],
+      "prerequisites": [],
+      "related": [
+        "tools.export",
+        "tools.hamqsl",
+        "tools.brevity",
+        "tools.grid-finder",
+        "tools.data-manager",
+        "tools.video-manager",
+        "tools.maintenance",
+        "rfi.watcher-reports",
+        "rfi.watch-floor"
+      ],
+      "source_intro_only": true
+    },
+    {
+      "id": "tools.export",
+      "title": "Export",
+      "source_anchor": "context-tools-export",
+      "keywords": [
+        "export",
+        "CSV"
+      ],
+      "prerequisites": [],
+      "related": [
+        "receive.messages",
+        "receive.status-report"
+      ],
+      "source_heading": "Export"
+    },
+    {
+      "id": "tools.hamqsl",
+      "title": "HamQSL Tools (online)",
+      "source_anchor": "context-tools-hamqsl",
+      "keywords": [
+        "hamqsl",
+        "support"
+      ],
+      "prerequisites": [],
+      "related": [
+        "modes.online-offgrid"
+      ],
+      "source_heading": "HamQSL Tools (online)"
+    },
+    {
+      "id": "tools.brevity",
+      "title": "Brevity",
+      "source_anchor": "context-tools-brevity",
+      "keywords": [
+        "brevity",
+        "support"
+      ],
+      "prerequisites": [],
+      "related": [
+        "transmit.status-report"
+      ],
+      "source_heading": "Brevity"
+    },
+    {
+      "id": "tools.grid-finder",
+      "title": "Grid Finder",
+      "source_anchor": "context-tools-grid-finder",
+      "keywords": [
+        "grid finder",
+        "support"
+      ],
+      "prerequisites": [],
+      "related": [
+        "transmit.status-report"
+      ],
+      "source_heading": "Grid Finder"
+    },
+    {
+      "id": "tools.data-manager",
+      "title": "Data Manager",
+      "source_anchor": "context-tools-data-manager",
+      "keywords": [
+        "data manager",
+        "support"
+      ],
+      "prerequisites": [],
+      "related": [
+        "receive.messages",
+        "receive.status-report"
+      ],
+      "source_heading": "Data Manager"
+    },
+    {
+      "id": "tools.video-manager",
+      "title": "Video Manager",
+      "source_anchor": "context-tools-video-manager",
+      "source_heading": "Video Manager",
+      "keywords": [
+        "video",
+        "play",
+        "delete",
+        "browser"
+      ],
+      "prerequisites": [],
+      "related": [
+        "transmit.video",
+        "receive.views",
+        "tools.data-manager"
+      ]
+    },
+    {
+      "id": "tools.maintenance",
+      "title": "Maintenance",
+      "source_anchor": "context-tools-maintenance",
+      "keywords": [
+        "maintenance",
+        "support"
+      ],
+      "prerequisites": [],
+      "related": [
+        "modes.online-offgrid"
+      ],
+      "source_heading": "Maintenance"
+    },
+    {
+      "id": "rfi.watcher-reports",
+      "title": "RFI Watcher Reports",
+      "source_anchor": "context-rfi-watcher-reports",
+      "keywords": [
+        "watcher report",
+        "print",
+        "coverage",
+        "activity"
+      ],
+      "prerequisites": [],
+      "related": [
+        "rfi.watch-floor",
+        "receive.messages"
+      ],
+      "source_heading": "RFI Watcher Reports"
+    },
+    {
+      "id": "rfi.watch-floor",
+      "title": "RFI Watch Floor",
+      "source_anchor": "context-rfi-watch-floor",
+      "keywords": [
+        "WATCHER",
+        "check in",
+        "check out",
+        "I Got This",
+        "RFI911"
+      ],
+      "prerequisites": [],
+      "related": [
+        "transmit.rfi",
+        "rfi.watcher-reports",
+        "tools.maintenance",
+        "modes.online-offgrid"
+      ],
+      "source_heading": "RFI Watch Floor"
+    },
+    {
+      "id": "contacts.qrz",
+      "title": "QRZ Lookups and Contacts",
+      "source_anchor": "qrz",
+      "keywords": [
+        "QRZ",
+        "lookup",
+        "favorites",
+        "contact"
+      ],
+      "prerequisites": [],
+      "related": [
+        "settings.qrz",
+        "watchlists.members",
+        "transmit.direct-message"
+      ]
+    },
+    {
+      "id": "navigation.websites",
+      "title": "Websites Menu and News Feed Controls",
+      "source_anchor": "websites",
+      "keywords": [
+        "website",
+        "feed",
+        "Last 20",
+        "Live Better"
+      ],
+      "prerequisites": [],
+      "related": [
+        "modes.online-offgrid",
+        "settings.news-keywords",
+        "news.feed-alerts"
+      ]
+    },
+    {
+      "id": "settings.overview",
+      "title": "Saving Rules and Themes",
+      "source_anchor": "settings-more",
+      "keywords": [],
+      "prerequisites": [],
+      "related": [
+        "settings.saving",
+        "settings.themes"
+      ],
+      "source_intro_only": true
+    },
+    {
+      "id": "settings.saving",
+      "title": "Saving Alerts, Messages and Videos",
+      "source_anchor": "context-settings-saving",
+      "keywords": [
+        "Save all Alerts",
+        "Save all Videos",
+        "saving"
+      ],
+      "prerequisites": [],
+      "related": [
+        "receive.messages",
+        "map.filters"
+      ],
+      "source_heading": "Alerts, Msgs & Videos"
+    },
+    {
+      "id": "settings.themes",
+      "title": "Themes Manager",
+      "source_anchor": "themes-manager",
+      "keywords": [
+        "theme",
+        "colors",
+        "Classic",
+        "contrast"
+      ],
+      "prerequisites": [],
+      "related": []
+    },
+    {
+      "id": "troubleshooting.connectivity",
+      "title": "Connection troubleshooting",
+      "source_anchor": "trouble",
+      "keywords": [
+        "disconnected",
+        "disabled",
+        "TCP",
+        "firewall"
+      ],
+      "prerequisites": [
+        "setup.js8call"
+      ],
+      "related": [
+        "setup.js8-connectors"
+      ]
+    },
+    {
+      "id": "support.about",
+      "title": "About, Support and License",
+      "source_anchor": "support",
+      "keywords": [
+        "Telegram",
+        "license",
+        "manual",
+        "PDF"
+      ],
+      "prerequisites": [],
+      "related": [
+        "installation",
+        "troubleshooting.connectivity"
+      ]
+    }
+  ],
+  "link_targets": {
+    "Tools → Grid Finder": "tools.grid-finder",
+    "Tools → Video Manager": "tools.video-manager",
+    "Tools → Maintenance": "tools.maintenance",
+    "RFI Watcher Reports": "rfi.watcher-reports"
+  }
+}

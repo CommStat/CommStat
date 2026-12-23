@@ -19,6 +19,7 @@ from PyQt5.QtCore import Qt, QUrl
 from PyQt5.QtGui import QDesktopServices
 
 import theme
+from help_center import bind_context_help, make_context_help_button
 from constants import DEFAULT_COLORS, COLOR_BTN_CLOSE, COLOR_LINK, COLOR_GRID_LINE, TELEGRAM_INVITE_URL, USER_MANUAL_URL
 from ui_helpers import (
     make_button, make_title_strip, apply_standard_dialog_chrome, show_help_dialog, open_external_url, show_error,
@@ -61,6 +62,7 @@ class AboutDialog(QtWidgets.QDialog):
 
         self.setStyleSheet(f"QDialog {{ background-color: {self._panel_bg}; }}")
 
+        bind_context_help(self, "support.about")
         layout.addWidget(make_title_strip("About CommStat", self._prog_bg, self._prog_fg))
 
         body_style = (
@@ -144,6 +146,7 @@ class AboutDialog(QtWidgets.QDialog):
 
         btn_row = QtWidgets.QHBoxLayout()
         btn_row.setSpacing(8)
+        btn_row.addWidget(make_context_help_button(self, "support.about", "About CommStat"))
         btn_row.addStretch()
         close_btn = make_button("Close", COLOR_BTN_CLOSE, 80)
         close_btn.clicked.connect(self.reject)

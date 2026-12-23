@@ -27,6 +27,7 @@ from constants import DEFAULT_COLORS, COLOR_BTN_BLUE, COLOR_BTN_CYAN, COMMSRVR_U
 from db_utils import db_connect
 from commsrvr_client import submit_to_commsrvr
 from ssl_utils import create_verified_ssl_context
+from help_center import bind_context_help, make_context_help_button
 from ui_helpers import (
     make_button, make_input, make_title_strip, show_error, label_font,
     get_internet_user_settings, apply_standard_dialog_chrome, connect_single,
@@ -180,6 +181,7 @@ class VideoDialog(QDialog):
         body.setSpacing(10)
 
         # ── Title ─────────────────────────────────────────────────────────────
+        bind_context_help(self, "transmit.video")
         body.addWidget(make_title_strip("Share YouTube Video"))
 
         # ── Target: Group  or  Callsign ──────────────────────────────────────
@@ -251,6 +253,8 @@ class VideoDialog(QDialog):
             body.addWidget(no_inet)
 
         btn_row = QHBoxLayout()
+        self.btn_help = make_context_help_button(self, "transmit.video", "Share YouTube Video")
+        btn_row.addWidget(self.btn_help)
         btn_row.setSpacing(8)
         btn_row.addStretch()
         if self._internet_available:

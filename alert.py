@@ -32,6 +32,7 @@ from db_utils import db_connect
 from spell_check import attach_spell_check
 from id_utils import generate_time_based_id
 from transmit_base import RigDialogMixin
+from help_center import bind_context_help, reuse_help_button
 from ui_helpers import (show_error, get_internet_user_settings, make_button, label_font, apply_standard_dialog_chrome, connect_single,
                         make_title_strip, make_combobox, make_input,
                         make_group_combo, make_callsign_combo, link_group_and_callsign,
@@ -170,6 +171,7 @@ class AlertDialog(RigDialogMixin, QDialog):
 
         # ── Title ─────────────────────────────────────────────────────────────
         title_lbl = make_title_strip("Group Alert / Callsign Alert")
+        bind_context_help(self, 'transmit.alert')
         body.addWidget(title_lbl)
 
         # ── Settings row ──────────────────────────────────────────────────────
@@ -274,7 +276,7 @@ class AlertDialog(RigDialogMixin, QDialog):
 
         self.help_button = make_button("Help", COLOR_BTN_HELP, min_w=100)
         self.help_button.setAutoDefault(False)
-        self.help_button.clicked.connect(self._on_help_clicked)
+        reuse_help_button(self, self.help_button, self._on_help_clicked)
         btn_row.addWidget(self.help_button)
 
         btn_row.addStretch()
