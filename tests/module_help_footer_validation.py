@@ -17,8 +17,9 @@ import tempfile
 
 ROOT=Path(__file__).resolve().parents[1]
 BASELINE='35e46c749bf383285196ab8cf4546a36e5240810'
-# Windows deliberately made larger since the baseline: [width, height] added.
-INTENDED_GROWTH={'StatRepDetailDialog:receive.status-report':[0,44]}   # room for the contact details
+# Windows deliberately resized since the baseline: [width, height] added.
+INTENDED_GROWTH={'StatRepDetailDialog:receive.status-report':[0,44],   # room for the contact details
+                 'AboutDialog:support.about':[0,-110]}   # User Manual section removed
 
 
 def minimum_frame_size(baseline_actual, current_minimum):
@@ -181,7 +182,9 @@ def snapshot(args):
                     try:
                         assert frame['size']==size,frame
                         assert natural==[a+b for a,b in zip(references[key]['natural'],growth)],(key,'Default actual size changed',references[key]['natural'],natural)
-                        assert record['declarations']==references[key]['declarations'] and record['maximum']==references[key]['maximum'],frame
+                        # A fixed-size window's maximum moves with its size; 16777215 is Qt's "no maximum".
+                        maximum=[a if a==16777215 else a+b for a,b in zip(references[key]['maximum'],growth)]
+                        assert record['declarations']==references[key]['declarations'] and record['maximum']==maximum,frame
                         assert footer and isinstance(footer[0],QtWidgets.QHBoxLayout),frame
                         row,n=footer;widgets=[row.itemAt(i).widget() for i in range(row.count()) if row.itemAt(i).widget()]
                         if topic!='legacy.watchfloor-help':assert widgets[0] is button,frame

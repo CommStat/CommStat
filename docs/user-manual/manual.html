@@ -374,7 +374,6 @@ cp ~/Desktop/CommStat.desktop ~/.local/share/applications/</pre>
 <h2>OTA, OTI and helpers</h2>
 <p>OTA (Over the Air) is the short text sent by radio, up to 500 characters. OTI (Over the Internet) is the full text sent to the CommStat server, up to 1500 characters. A line break counts as 2 characters. The fields shown depend on the selected rig and delivery: Maximum Reach shows both fields; Limited Reach shows OTA only; INTERNET ONLY shows OTI only. Hidden fields keep their text.</p>
 <p>What you type in OTA is copied to the start of OTI while OTI is blank, still matches the previously copied OTA text, or starts with that text followed by a new line. Add details on a new line in OTI; changes to OTA keep those details. If you rewrite the start of OTI yourself, automatic copying stops. A change that would push your added text past the OTI limit is not copied. Check both fields before transmitting. A station that copied the OTA report by radio gets its full OTI text when it next checks in with the server.</p>
-<p>To send one full message by radio and by internet instead, untick <span class="ui">Split Mode</span> above the text box. A single Message field of up to 1500 characters replaces OTA and OTI. A long message takes longer to send by radio. Split Mode is ticked again each time you open the window, and is not shown for INTERNET ONLY.</p>
 <p>Three helper buttons:</p>
 <ul>
   <li><span class="ui">Grid Finder</span> looks up a grid square from a city or state (<a href="#tools">Chapter 14</a>).</li>
@@ -382,6 +381,14 @@ cp ~/Desktop/CommStat.desktop ~/.local/share/applications/</pre>
   <li><span class="ui">Help</span> shows a summary of this window.</li>
 </ul>
 <div class="tip"><b>Spell check</b><br>When the optional spell checker is installed, misspelled words in the Remarks and message boxes (Status Report, Message, RFI, Alert, Incident, Direct Message and JS8 Direct Message) are underlined in red. Right-click a word for suggestions, or choose <span class="ui">Add to Dictionary</span> to stop it being marked. Callsigns, grid squares, times and @GROUP names are never checked. The words you add are saved in <code>spell_words.txt</code> in the CommStat folder. Without the spell checker the boxes work as normal.</div>
+<h2>Split Mode</h2>
+<p>Radio is slow and the internet is fast. At Slow speed (8 WPM), a 500-character message takes roughly 12 minutes to send by radio, and a 1500-character message more than 35. <span class="ui">Split Mode</span> lets you send a short version by radio and the full version by internet with one click of <span class="ui">Transmit</span>. The frequency is tied up for less time, and nobody who has internet misses the details.</p>
+<ul>
+  <li><b>Ticked</b> (the normal setting): the OTA text goes by radio and the OTI text goes by internet.</li>
+  <li><b>Unticked</b>: a single Message field of up to 1500 characters replaces OTA and OTI. The same full text goes by radio and by internet, or by radio only with Limited Reach.</li>
+</ul>
+<p>Untick it when stations without internet need every word, because the radio text is all they receive. A long message ties up the frequency, so use a faster Mode if conditions allow.</p>
+<p>The <span class="ui">Split Mode</span> checkbox is above the text box in the StatRep, Message and Incident windows. When you untick it, the Message field starts with whatever is in OTI. It is ticked again each time you open the window, and is not shown for INTERNET ONLY.</p>
 <h2>Save first, then transmit</h2>
 <p><span class="ui">Transmit</span> sends the report now. <span class="ui">Save Only</span> stores it without sending so you can check it: it appears in the StatRep table; click it to see how it will look, then click <span class="ui">Transmit</span> in that window. The form re-opens with your entries so you can make last changes. It then goes out as a new report and the saved copy is deleted. The same “Save Only” workflow exists in the Message and Alert windows.</p>
 
@@ -401,7 +408,7 @@ cp ~/Desktop/CommStat.desktop ~/.local/share/applications/</pre>
 <p>When a relay operator receives an RFI <b>over the air</b>, the <span class="ui">Forward</span> button in its message window passes it on to the CommStat network as a new internet RFI.</p>
 
 <h2>9.3 Alert</h2>
-<p><span class="ui">Transmit → Alert</span> sends a color-coded alert with a <b>Title</b> (up to 30 characters) and a <b>Message</b> (up to 195 characters) to a group or a single callsign. Severity colors: <span class="k y">Yellow</span> <span class="k o">Orange</span> <span class="k r">Red</span> <span class="k bk">Black</span>. Alerts appear in the <b>Alerts</b> panel (bottom-button <span class="ui">Alerts</span>).</p>
+<p><span class="ui">Transmit → Alert</span> sends an alert with a <b>Title</b> (up to 30 characters) and a <b>Message</b> (up to 195 characters) to a group or a single callsign. Alerts appear in the <b>Alerts</b> panel (bottom-button <span class="ui">Alerts</span>).</p>
 <figure class="s"><img src="images/dlg_group_alert.png"><figcaption>Group Alert / Callsign Alert.</figcaption></figure>
 
 <h2>9.4 Incident (Event or Attack)</h2>
