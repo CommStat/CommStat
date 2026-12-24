@@ -60,13 +60,16 @@
 <div class="cover">
   <h1>CommStat</h1>
   <div class="sub">User Manual</div>
-  <div class="ver">Situational-awareness companion for JS8Call &nbsp;·&nbsp; Version 6.3<br><span style="font-size:9pt">Documentation revised December 23, 2026.</span></div>
+  <div class="ver">Situational awareness companion for JS8Call<br>Status reports, messages, and mapping for off-grid communications<br><span style="font-size:9pt">Version 6.3 &nbsp;·&nbsp; Revised December 25, 2026</span></div>
   <img src="images/main.png" alt="CommStat main window">
   <div class="small">
-    Screenshots use the <b>CommStat Classic</b> theme and show sample records only.
-    No real stations or callsigns are shown. Sample senders appear as “EXAMPLE”.<br>
-    Website: commstat.app &nbsp;·&nbsp; Support: this manual and the CommStat Telegram group &nbsp;·&nbsp; CommStat is licensed under the GNU GPL v3.0.<br>
-    This manual is licensed under the GNU General Public License v3.0.
+    <b>CommStat User Manual</b><br>
+    Copyright © 2026 David Kane (W6MZT). Prepared with assistance from Claude.<br>
+    CommStat and this manual are licensed under the GNU General Public License v3.0. The full license text is available at gnu.org/licenses.<br>
+    Screenshots use the CommStat Classic theme and show sample records only. No real stations or callsigns are shown. Sample senders appear as "EXAMPLE".<br>
+    Website: commstat.app<br>
+    Telegram support: <a href="https://t.me/+3k3n7O8a1yI1N2E5">https://t.me/+3k3n7O8a1yI1N2E5</a><br>
+    CommStat has a large following, and there is always someone available to help out. Join the Telegram group to ask questions and get help from other users.
   </div>
 </div>
 
@@ -118,7 +121,7 @@
   <li><b>Watchlists</b>: put any list of stations or places on the map.</li>
   <li><b>Optional QRZ.com lookups</b> for names and locations, with a local cache.</li>
   <li><b>RFI Watch Floor and RFI Watcher Reports</b> for groups that track Requests for Information.</li>
-  <li><b>Color themes</b>: 22 built-in themes, or make your own in the Themes Manager.</li>
+  <li><b>Color themes</b>: choose from the built-in themes, or make your own in the Themes Manager.</li>
   <li><b>Spell checking</b> in the message boxes (optional).</li>
   <li><b>Everything is stored locally</b> in a database file on your own computer. No cloud account is needed.</li>
 </ul>
@@ -466,7 +469,7 @@ cp ~/Desktop/CommStat.desktop ~/.local/share/applications/</pre>
 <h2>10.2 Messages</h2>
 <p>Click a callsign in the Message table to open a message. The message window has the same navigation as the report window, plus <span class="ui">Reply</span>, <span class="ui">GRP Reply</span> (reply to the whole group), <span class="ui">JS8 Reply</span> and, for RFIs received over the air, <span class="ui">Forward</span>. A reply starts with the original message quoted below a dashed line; type your reply above that line. Messages addressed to you, and messages you sent, are always shown.</p>
 <ul>
-  <li><b>Row colors:</b> RFIs are pink, RFI replies gray and <b>Watcher Reports</b> green. Clicking the callsign of a Watcher Report opens it in <a href="#tools">RFI Watcher Reports</a> instead.</li>
+  <li><b>Row colors:</b> RFIs are pink, RFI replies gray and <b>Watcher Reports</b> green. Clicking the callsign of a Watcher Report opens it in <a href="#tools">RFI Watcher Reports</a> (Chapter 14) instead.</li>
   <li><b>The newest 200:</b> the table lists the newest 200 messages, and the count at the top reads, for example, <i>200 of 1,250 Messages</i>. RFI Watch Floor check-ins, check-outs and notices are also left out of this view. Click <span class="ui">Show All</span> to list everything, and <span class="ui">Show Less</span> to go back.</li>
 </ul>
 <figure><img src="images/dlg_message_detail.png"><figcaption>A sample message.</figcaption></figure>
@@ -629,7 +632,7 @@ cp ~/Desktop/CommStat.desktop ~/.local/share/applications/</pre>
 <p>By default CommStat saves alerts and videos sent to your callsign or to any group in your list. Tick <span class="ui">Settings → Save all Alerts</span> or <span class="ui">Save all Videos</span> to also save those sent to <i>any</i> group. Status Reports and Messages sent to any group are always saved; ones sent to a single station are saved only when addressed to you. Choose <span class="ui">Help → Saving and Filtering</span>, then click <span class="ui">Detailed Help</span> for the complete rules.</p>
 <figure class="s"><img src="images/dlg_alerts_help.png"><figcaption>Help → Saving and Filtering → Detailed Help: how saving and showing work.</figcaption></figure>
 <h2 id="themes-manager">Themes Manager</h2>
-<p><span class="ui">Settings → Themes Manager</span> chooses CommStat's colors. It comes with 22 built-in themes; <b>CommStat Classic</b> is the original look.</p>
+<p><span class="ui">Settings → Themes Manager</span> chooses CommStat's colors. It comes with a selection of built-in themes; <b>CommStat Classic</b> is the original look.</p>
 <ul>
   <li><b>Choosing a theme:</b> click a theme on the left to see it in the preview, then click <span class="ui">Use This Theme</span>. A new theme takes effect when CommStat restarts, and CommStat offers to close so you can start it again. <span class="ui">Restore Classic</span> goes back to the original colors.</li>
   <li><b>Your own theme:</b> built-in themes cannot be changed. Select one and click <span class="ui">New</span> to make a copy you can edit, then click any color box in the list below the preview to change that part of the window. CommStat warns you if text would be hard to read on its background.</li>

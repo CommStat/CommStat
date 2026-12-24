@@ -1,6 +1,6 @@
 # CommStat User Manual
 
-Guide for CommStat 6.3. Documentation revised December 23, 2026.
+Guide for CommStat 6.3. Documentation revised December 25, 2026.
 
 | File | What it is |
 |---|---|
