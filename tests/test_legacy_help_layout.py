@@ -30,6 +30,13 @@ def differences(baseline,current):
     return result
 
 
+def drop_allowed_shrinks(delta):
+    """Remove the MAY_SHRINK entries that only got smaller; growth still counts."""
+    for key in MAY_SHRINK:
+        if key in delta and all(n<=o for n,o in zip(delta[key]['candidate'],delta[key]['production'])):
+            del delta[key]
+
+
 class LegacyHelpLayoutTests(unittest.TestCase):
     def test_real_controls_match_production_at_normal_and_minimum_sizes(self):
         with tempfile.TemporaryDirectory(prefix='commstat-legacy-help-') as folder:
@@ -48,9 +55,7 @@ class LegacyHelpLayoutTests(unittest.TestCase):
                 old=json.loads(baseline.read_text());new=json.loads(candidate.read_text())
                 self.assertEqual(len(old['cases']),14)
                 delta=differences(old,new)
-                for key in MAY_SHRINK:
-                    if key in delta and all(n<=o for n,o in zip(delta[key]['candidate'],delta[key]['production'])):
-                        del delta[key]
+                drop_allowed_shrinks(delta)
                 (out/f'{theme}-differences.json').write_text(json.dumps(delta,indent=2))
                 self.assertEqual(delta,{},json.dumps(delta,indent=2))
                 self.assertEqual(new['guards'],[])
