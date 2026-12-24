@@ -603,6 +603,9 @@ class _ToggleSwitch(QWidget):
 
 # ── Shared QRZ info panel ──────────────────────────────────────────────────
 
+_CONTACT_ROW_H = 18   # one line of 13px text
+
+
 class _QRZInfoSection(QWidget):
     """Three-column QRZ info display used by all three dialogs.
 
@@ -662,13 +665,12 @@ class _QRZInfoSection(QWidget):
             self.hdr.setAlignment(Qt.AlignCenter)
         self.hdr.setTextFormat(Qt.PlainText)
 
-        self.lbl_call    = QLabel(); self.lbl_call.setFont(_mono_font())
         self.lbl_name    = QLabel(); self.lbl_name.setFont(_mono_font())
         self.lbl_addr1   = QLabel(); self.lbl_addr1.setFont(_mono_font())
         self.lbl_addr2   = QLabel(); self.lbl_addr2.setFont(_mono_font())
         self.lbl_county  = QLabel(); self.lbl_county.setFont(_mono_font())
         self.lbl_country = QLabel(); self.lbl_country.setFont(_mono_font())
-        # "Google Map" link under Country; opened in the system browser (no API key needed).
+        # "Google Map" link to the right of County; opened in the system browser (no API key needed).
         self.lbl_map = QLabel(); self.lbl_map.setFont(_mono_font())
         self.lbl_map.setTextFormat(Qt.RichText)
         self.lbl_map.setTextInteractionFlags(Qt.LinksAccessibleByMouse)
@@ -676,15 +678,13 @@ class _QRZInfoSection(QWidget):
         self.lbl_last_seen = QLabel(); self.lbl_last_seen.setFont(_mono_font())
         self.lbl_license    = QLabel(); self.lbl_license.setFont(_mono_font())
         self.lbl_grid    = QLabel(); self.lbl_grid.setFont(_mono_font())
-        self.lbl_lat     = QLabel(); self.lbl_lat.setFont(_mono_font())
-        self.lbl_lon     = QLabel(); self.lbl_lon.setFont(_mono_font())
+        self.lbl_lat_lon = QLabel(); self.lbl_lat_lon.setFont(_mono_font())
         # Plain-text labels: their content is untrusted, so never interpret it as HTML.
         for _lbl in (self.lbl_addr1, self.lbl_addr2):
             _lbl.setTextFormat(Qt.PlainText)
 
         self.lbl_qrz_status = QLabel()
         self.lbl_qrz_status.setStyleSheet("QLabel { font-family:Roboto; font-size:13px; font-weight:bold; }")
-        self.lbl_qrz_status.setWordWrap(True)
         self.lbl_qrz_status.setTextFormat(Qt.PlainText)
         self.lbl_qrz_status.setVisible(False)
 
@@ -692,19 +692,24 @@ class _QRZInfoSection(QWidget):
 
         grid.addWidget(self.hdr,              0, 0, 1, 2)
         grid.addWidget(self.lbl_qrz_status,   1, 0, 1, 2)
-        grid.addWidget(self.lbl_call,         2, 0)
+        # The status line's row is kept when there is no status, so the contact
+        # details always start on the same line, clear of the title strip.
+        grid.setRowMinimumHeight(1, _CONTACT_ROW_H)
         grid.addWidget(self.lbl_name,         3, 0)
         grid.addWidget(self.lbl_last_seen,    3, 1)
         grid.addWidget(self.lbl_addr1,        4, 0)
         grid.addWidget(self.lbl_license,      4, 1)
         grid.addWidget(self.lbl_addr2,        5, 0)
         grid.addWidget(self.lbl_grid,         5, 1)
-        grid.addWidget(self.lbl_county,       6, 0)
-        grid.addWidget(self.lbl_lat,          6, 1)
+        county_row = QHBoxLayout()
+        county_row.setSpacing(16)
+        county_row.addWidget(self.lbl_county)
+        county_row.addWidget(self.lbl_map)
+        county_row.addStretch()
+        grid.addLayout(county_row,            6, 0)
+        grid.addWidget(self.lbl_lat_lon,      6, 1)
         grid.addWidget(self.lbl_country,      7, 0)
-        grid.addWidget(self.lbl_lon,          7, 1)
-        grid.addWidget(self.lbl_map,          8, 0)
-        grid.setRowStretch(9, 1)
+        grid.setRowStretch(8, 1)
         outer.addLayout(grid, 2)
 
         # ── Column 3 (1/3): image + photo status + moddate ───────────────
@@ -743,7 +748,7 @@ class _QRZInfoSection(QWidget):
 
     def add_statrep_memo_row(self) -> QPlainTextEdit:
         """Add a multi-line status-report-note input that grows to fill extra vertical space."""
-        self._main_layout.addSpacing(10)
+        self._main_layout.addSpacing(6)
         memo_input = _GrowPlainTextEdit()
         memo_input.setFont(_mono_font())
         memo_input.setMinimumHeight(34)
@@ -891,7 +896,6 @@ class _QRZInfoSection(QWidget):
         d = _normalize_qrz(data)
 
         self.hdr.setText(self._hdr_text(d['call'], d['name']))
-        self.lbl_call.setText("")
         self.lbl_name.setText(f"<b>{_esc(d['name'])}</b>" if d["name"] else "")
 
         self.lbl_addr1.setText(d["addr1"])
@@ -933,8 +937,9 @@ class _QRZInfoSection(QWidget):
         else:
             self.lbl_license.setText("")
         self.lbl_grid.setText(f'<span style="{_k}">Grid:</span> {_esc(d["grid"])}' if d["grid"] else "")
-        self.lbl_lat.setText(f'<span style="{_k}">Lat:</span> {_esc(d["lat"])}' if d["lat"] else "")
-        self.lbl_lon.setText(f'<span style="{_k}">Lon:</span> {_esc(d["lon"])}' if d["lon"] else "")
+        self.lbl_lat_lon.setText(
+            f'<span style="{_k}">Lat / Lon:</span> {_esc(d["lat"])} / {_esc(d["lon"])}'
+            if d["lat"] and d["lon"] else "")
 
         # Clicking the photo opens the image itself (not the QRZ profile page).
         # Only web URLs - the record's image field could hold any scheme.
@@ -1000,7 +1005,6 @@ class _QRZInfoSection(QWidget):
             self._gif_movie.stop()
             self._gif_movie = None
         self.hdr.setText(self._hdr_text())
-        self.lbl_call.clear()
         self.lbl_name.clear()
         self.lbl_addr1.clear()
         self.lbl_addr2.clear()
@@ -1015,8 +1019,7 @@ class _QRZInfoSection(QWidget):
             self.lbl_last_seen.clear()
         self.lbl_license.setText(f"<span style='{_k}'>License:</span>")
         self.lbl_grid.setText(f"<span style='{_k}'>Grid:</span>")
-        self.lbl_lat.setText(f"<span style='{_k}'>Lat:</span>")
-        self.lbl_lon.setText(f"<span style='{_k}'>Lon:</span>")
+        self.lbl_lat_lon.setText(f"<span style='{_k}'>Lat / Lon:</span>")
         self.lbl_image.set_url("")
         self._load_default_image()
 
@@ -1028,9 +1031,9 @@ class _QRZInfoSection(QWidget):
             self._gif_movie = None
         self.hdr.setText(self._hdr_text())
         self.clear_qrz_status()
-        for w in (self.lbl_call, self.lbl_name, self.lbl_addr1, self.lbl_addr2,
+        for w in (self.lbl_name, self.lbl_addr1, self.lbl_addr2,
                   self.lbl_county, self.lbl_country, self.lbl_map, self.lbl_last_seen, self.lbl_license,
-                  self.lbl_grid, self.lbl_lat, self.lbl_lon,
+                  self.lbl_grid, self.lbl_lat_lon,
                   self.lbl_image, self.lbl_moddate):
             w.clear()
 
@@ -1657,7 +1660,7 @@ class StatRepDetailDialog(_DetailDialogBase):
         super().__init__(
             f"Status Report — {callsign}", record_id, callsign, internet_available, commsrvr_url,
             module_background, module_foreground, data_background, program_background,
-            program_foreground, tcp_pool, connector_manager, refresh_callback, (996, 696), parent,
+            program_foreground, tcp_pool, connector_manager, refresh_callback, (996, 740), parent,
         )
         self._title_bg = title_bar_background
         self._title_fg = title_bar_foreground
@@ -1691,13 +1694,14 @@ class StatRepDetailDialog(_DetailDialogBase):
             f"QLabel {{ color:{self._module_fg}; background-color: transparent; font-size: 13px; }}"
         )
         main = QVBoxLayout(self)
-        main.setContentsMargins(10, 10, 10, 10)
-        main.setSpacing(8)
+        # Tight gaps: at the minimum height the contact details need every pixel.
+        main.setContentsMargins(10, 8, 10, 8)
+        main.setSpacing(5)
         bind_context_help(self, "receive.status-report")
         main.addWidget(make_title_strip(self.windowTitle(), self._program_bg, self._program_fg))
 
         self.qrz_info = _QRZInfoSection(hdr_bg=self._program_bg, hdr_fg=self._program_fg, parent=self)
-        self.contact_memo_edit = self.qrz_info.add_memo_row()
+        self.contact_memo_edit = self.qrz_info.add_memo_row(trailing_space=6)
         self.contact_memo_edit.editingFinished.connect(self._save_contact_memo)
         self.qrz_info.add_statrep_rows()
         self.statrep_memo_edit = self.qrz_info.add_statrep_memo_row()
@@ -2132,20 +2136,18 @@ class StatRepDetailDialog(_DetailDialogBase):
         # rich text whose values were escaped when they were set.
         # Two columns, same split as the on-screen view.
         qrz_left = [
-            self.qrz_info.lbl_call.text(),
             self.qrz_info.lbl_name.text(),
             _esc(self.qrz_info.lbl_addr1.text()),
             _esc(self.qrz_info.lbl_addr2.text()),
-            self.qrz_info.lbl_county.text(),
+            " &nbsp; ".join(t for t in (self.qrz_info.lbl_county.text(),
+                                        self.qrz_info.lbl_map.text()) if t),
             self.qrz_info.lbl_country.text(),
-            self.qrz_info.lbl_map.text(),
         ]
         qrz_right = [
             "" if self.qrz_info.lbl_last_seen.isHidden() else self.qrz_info.lbl_last_seen.text(),
             self.qrz_info.lbl_license.text(),
             self.qrz_info.lbl_grid.text(),
-            self.qrz_info.lbl_lat.text(),
-            self.qrz_info.lbl_lon.text(),
+            self.qrz_info.lbl_lat_lon.text(),
         ]
         qrz_left_block = "<br>".join(t for t in qrz_left if t)
         qrz_right_block = "<br>".join(t for t in qrz_right if t)

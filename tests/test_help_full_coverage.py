@@ -80,7 +80,6 @@ class FullHelpCoverageTests(unittest.TestCase):
                         self.assertIn(href[5:], self.topics)
             self.assertNotIn('(full manual)', topic['html'], topic['id'])
         expected = {'setup.user': 'tools.grid-finder',
-                    'installation': 'tools.maintenance',
                     'transmit.video': 'tools.video-manager',
                     'receive.messages': 'rfi.watcher-reports'}
         for owner, target in expected.items():
@@ -105,7 +104,7 @@ class FullHelpCoverageTests(unittest.TestCase):
         self.assertIn('<h4>Note</h4>', qrz)
         self.assertIn('The QRZ password is shown in plain text', qrz)
         self.assertIn('<h4>Feature availability</h4>', alert)
-        self.assertIn('Some earlier copies also show version 6.2', alert)
+        self.assertIn('Some copies of version 6.2 do not have News Feed Key Words', alert)
         for body in (qrz, alert):
             self.assertNotRegex(body, r'<b>(?:Note|Feature availability)</b><br>')
 

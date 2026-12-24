@@ -2378,8 +2378,26 @@ class DatabaseManager:
         return self._execute(op, False)
 
     def remove_watchlist(self, name: str) -> bool:
-        """Remove a watchlist and its member list. qrz contacts are untouched."""
+        """Remove a watchlist and its member list. For a 1-click preset, the qrz
+        contacts it installed (all of its qrz type) go too, including from any other
+        watchlist. Ordinary contacts (type 1) are never deleted."""
         def op(cursor, conn):
+            # The user may have added other contacts to a preset: its own type is
+            # the one most of its members have.
+            cursor.execute(
+                "SELECT q.type FROM watchlists w "
+                "JOIN watchlistMembers m ON m.watchlist_id = w.id "
+                "JOIN qrz q ON q.id = m.member_id "
+                "WHERE w.name = ? AND w.preset = 1 AND q.type > 1 "
+                "GROUP BY q.type ORDER BY COUNT(*) DESC LIMIT 1",
+                (name.strip().upper(),)
+            )
+            row = cursor.fetchone()
+            if row:
+                cursor.execute(
+                    "DELETE FROM watchlistMembers WHERE member_id IN "
+                    "(SELECT id FROM qrz WHERE type = ?)", row)
+                cursor.execute("DELETE FROM qrz WHERE type = ?", row)
             cursor.execute(
                 "DELETE FROM watchlistMembers WHERE watchlist_id = "
                 "(SELECT id FROM watchlists WHERE name = ?)",
@@ -2527,12 +2545,17 @@ class DatabaseManager:
             return row[0] if row else None
         return self._execute(op, None)
 
-    def qrz_type_exists(self, qrz_type: int) -> bool:
-        """True if any qrz contact carries the given type. Each 1-click
-        preset dataset marks its rows with a distinct type, so this detects
-        an installed preset even after its watchlist is renamed."""
+    def preset_installed(self, qrz_type: int) -> bool:
+        """True if a preset watchlist has a member of the given qrz type. Each
+        1-click preset marks its contacts with its own type, so this works after
+        a rename. The contacts alone don't count: versions before 6.3 left them
+        behind when the watchlist was deleted, which blocked a new install."""
         def op(cursor, conn):
-            cursor.execute("SELECT COUNT(*) FROM qrz WHERE type = ?", (qrz_type,))
+            cursor.execute(
+                "SELECT COUNT(*) FROM watchlists w "
+                "JOIN watchlistMembers m ON m.watchlist_id = w.id "
+                "JOIN qrz q ON q.id = m.member_id "
+                "WHERE w.preset = 1 AND q.type = ?", (qrz_type,))
             return cursor.fetchone()[0] > 0
         return self._execute(op, False)
 

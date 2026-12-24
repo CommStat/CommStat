@@ -54,8 +54,8 @@ _COL_NAME, _COL_STATUS, _COL_DESC = range(3)
 
 # One row per preset: (name shown in table, server request number, qrz.type
 # the preset's contacts carry, description). The watchlist's actual name comes
-# from the server SQL; installed detection goes by qrz.type, not name, so a
-# renamed watchlist still reads as installed.
+# from the server SQL; installed detection goes by its members' qrz.type, not
+# name, so a renamed watchlist still reads as installed.
 _CATALOG = [
     ("US Nuclear Power Plants", 32, 2, "All operating U.S. commercial nuclear power plants"),
     ("US Strategic Dams",       33, 3, "Major U.S. dams of strategic significance"),
@@ -245,13 +245,13 @@ class OneClickWatchlistsDialog(QDialog):
     # ── Status ─────────────────────────────────────────────────────────────────
 
     def _refresh_status(self) -> None:
-        """'Installed' marks go by each preset's qrz.type — watchlist names
+        """'Installed' marks go by the members' qrz.type — watchlist names
         can be edited, so a name match would break on a renamed watchlist.
         The server SQL is idempotent, so a wrong blank only costs a harmless
         re-install."""
         for row, (_name, _req, qtype, _desc) in enumerate(_CATALOG):
             try:
-                installed = self.db.qrz_type_exists(qtype)
+                installed = self.db.preset_installed(qtype)
             except Exception:
                 installed = False
             self.table.item(row, _COL_STATUS).setText("Installed" if installed else "")

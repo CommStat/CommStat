@@ -60,12 +60,12 @@
 <div class="cover">
   <h1>CommStat</h1>
   <div class="sub">User Manual</div>
-  <div class="ver">Situational-awareness companion for JS8Call &nbsp;·&nbsp; Version 6.2<br><span style="font-size:9pt">Documentation revised December 22, 2026.</span></div>
+  <div class="ver">Situational-awareness companion for JS8Call &nbsp;·&nbsp; Version 6.3<br><span style="font-size:9pt">Documentation revised December 23, 2026.</span></div>
   <img src="images/main.png" alt="CommStat main window">
   <div class="small">
     Screenshots use the <b>CommStat Classic</b> theme and show sample records only.
     No real stations or callsigns are shown. Sample senders appear as “EXAMPLE”.<br>
-    Website: commstat.app &nbsp;·&nbsp; Support: commstat@proton.me &nbsp;·&nbsp; CommStat is licensed under the GNU GPL v3.0.<br>
+    Website: commstat.app &nbsp;·&nbsp; Support: this manual and the CommStat Telegram group &nbsp;·&nbsp; CommStat is licensed under the GNU GPL v3.0.<br>
     This manual is licensed under the GNU General Public License v3.0.
   </div>
 </div>
@@ -118,7 +118,7 @@
   <li><b>Watchlists</b>: put any list of stations or places on the map.</li>
   <li><b>Optional QRZ.com lookups</b> for names and locations, with a local cache.</li>
   <li><b>RFI Watch Floor and RFI Watcher Reports</b> for groups that track Requests for Information.</li>
-  <li><b>Color themes</b>: 19 built-in themes, or make your own in the Themes Manager.</li>
+  <li><b>Color themes</b>: 22 built-in themes, or make your own in the Themes Manager.</li>
   <li><b>Spell checking</b> in the message boxes (optional).</li>
   <li><b>Everything is stored locally</b> in a database file on your own computer. No cloud account is needed.</li>
 </ul>
@@ -231,7 +231,7 @@ cp ~/Desktop/CommStat.desktop ~/.local/share/applications/</pre>
 <div class="warn"><b>Keep the CommStat folder where it is</b><br>The CommStat app in <i>Applications</i> is only a launcher: it starts the code in the CommStat folder you unzipped. If you move, rename or delete that folder, the app stops working. If you moved or renamed it, run <code>./macinstall.sh</code> again from the new location.</div>
 
 <h2>Updating CommStat</h2>
-<p>CommStat checks the CommStat server for new versions automatically while it is online, and lets you know when one is available. The launcher (<code>commstat.py</code>) installs downloaded updates itself. If you missed an update, maintenance code <b>AC1984</b> (see <a href="#tools">Tools → Maintenance</a>) fetches the latest version again. Your database (<code>traffic.db3</code>) and settings (<code>config.ini</code>) are kept.</p>
+<p>CommStat checks the CommStat server for new versions automatically while it is online, and lets you know when one is available. The launcher (<code>commstat.py</code>) installs downloaded updates itself.</p>
 <div class="note"><b>After upgrading Python</b><br>Python packages do not carry over to a new Python version. If CommStat stops starting after a Python upgrade with an error like <code>No module named 'folium'</code>, run the installer again (<code>python install.py</code>, or the Linux/Mac script).</div>
 
 <!-- ================= 4 ================= -->
@@ -308,7 +308,7 @@ cp ~/Desktop/CommStat.desktop ~/.local/share/applications/</pre>
 <p>When a matching headline arrives, the <span class="ui">News Feed Alert</span> window shows the headline and the word it matched. Click a headline to open its story in your web browser. The window stays open so you can read the other stories.</p>
 <figure class="s"><img src="images/dlg_news_alert.png"><figcaption>A News Feed Alert with sample headlines.</figcaption></figure>
 <p>A matching story is shown only once while CommStat is running. Remove all entries to turn these alerts off. New headlines need an internet connection. To change or silence the alert sound, use <span class="ui">Settings → Sound Settings</span>.</p>
-<div class="note"><b>Feature availability</b><br>Some earlier copies also show version 6.2 but do not have News Feed Key Words or the News Feed Alerts sound row. If those controls are missing, your copy predates this addition; see the Updates page on commstat.app for current release information.</div>
+<div class="note"><b>Feature availability</b><br>Some copies of version 6.2 do not have News Feed Key Words or the News Feed Alerts sound row. If those controls are missing, update CommStat; see the Updates page on commstat.app for current release information.</div>
 
 <h2>5.7 Manage Watchlists (optional)</h2>
 <p>Watchlists put people or places of interest on the map. They are explained in <a href="#watchlists">Chapter 13</a>.</p>
@@ -372,8 +372,9 @@ cp ~/Desktop/CommStat.desktop ~/.local/share/applications/</pre>
   <li><span class="ui">All Gray</span> sets every box to Unknown.</li>
 </ul>
 <h2>OTA, OTI and helpers</h2>
-<p>OTA (Over the Air) is the short text sent by radio, up to 150 characters. OTI (Over the Internet) is the full text sent to the CommStat server, up to 1500 characters. A line break counts as 2 characters. The fields shown depend on the selected rig and delivery: Maximum Reach shows both fields; Limited Reach shows OTA only; INTERNET ONLY shows OTI only. Hidden fields keep their text.</p>
+<p>OTA (Over the Air) is the short text sent by radio, up to 500 characters. OTI (Over the Internet) is the full text sent to the CommStat server, up to 1500 characters. A line break counts as 2 characters. The fields shown depend on the selected rig and delivery: Maximum Reach shows both fields; Limited Reach shows OTA only; INTERNET ONLY shows OTI only. Hidden fields keep their text.</p>
 <p>What you type in OTA is copied to the start of OTI while OTI is blank, still matches the previously copied OTA text, or starts with that text followed by a new line. Add details on a new line in OTI; changes to OTA keep those details. If you rewrite the start of OTI yourself, automatic copying stops. A change that would push your added text past the OTI limit is not copied. Check both fields before transmitting. A station that copied the OTA report by radio gets its full OTI text when it next checks in with the server.</p>
+<p>To send one full message by radio and by internet instead, untick <span class="ui">Split Mode</span> above the text box. A single Message field of up to 1500 characters replaces OTA and OTI. A long message takes longer to send by radio. Split Mode is ticked again each time you open the window, and is not shown for INTERNET ONLY.</p>
 <p>Three helper buttons:</p>
 <ul>
   <li><span class="ui">Grid Finder</span> looks up a grid square from a city or state (<a href="#tools">Chapter 14</a>).</li>
@@ -388,7 +389,7 @@ cp ~/Desktop/CommStat.desktop ~/.local/share/applications/</pre>
 <h1 id="other-tx">9. Other Transmit Tools</h1>
 
 <h2>9.1 Message (group message)</h2>
-<p><span class="ui">Transmit → Message</span> sends a free-text message (up to 1,500 characters, several lines allowed) to one of your groups. Rig, Mode and Delivery work as in the StatRep window. <span class="ui">Save Only</span> works as described above.</p>
+<p><span class="ui">Transmit → Message</span> sends a free-text message to one of your groups. Several lines are allowed. Rig, Mode, Delivery, the OTA and OTI fields and Split Mode work as in the StatRep window (Chapter 8). <span class="ui">Save Only</span> works as described above.</p>
 <figure class="s"><img src="images/dlg_send_message.png"><figcaption>Group Message.</figcaption></figure>
 
 <h2>9.2 RFI (Request for Information)</h2>
@@ -409,7 +410,7 @@ cp ~/Desktop/CommStat.desktop ~/.local/share/applications/</pre>
   <li><span class="k p">Event</span> an ongoing, developing or planned situation that could escalate, such as a planned demonstration, a growing protest or a developing security situation.</li>
   <li><span class="k m">Attack</span> a deliberate hostile act that has happened or is in progress: assault, bombing, arson, sabotage, contamination of water or food, and also radio/GPS jamming or a cyber attack that disrupts a hospital, utility or similar (use the grid square of the affected area).</li>
 </ul>
-<p>Set <span class="ui">Persistent Map Pin</span> to <b>Yes</b> to keep the incident on everyone's map until users remove it (useful for situations lasting days or weeks). The message must be 35 to 500 characters. Events show in purple and Attacks in magenta in the StatRep table and on the map.</p>
+<p>Set <span class="ui">Persistent Map Pin</span> to <b>Yes</b> to keep the incident on everyone's map until users remove it (useful for situations lasting days or weeks). The message must be at least 35 characters. The OTA and OTI fields and Split Mode work as in the StatRep window (Chapter 8). Events show in purple and Attacks in magenta in the StatRep table and on the map.</p>
 <figure class="s"><img src="images/dlg_group_incident.png"><figcaption>Group Incident.</figcaption></figure>
 
 <h2>9.5 Direct Message (internet)</h2>
@@ -418,7 +419,7 @@ cp ~/Desktop/CommStat.desktop ~/.local/share/applications/</pre>
 <figure><img src="images/dlg_internet_message.png"><figcaption>Direct Message (shown off-grid, so sending is unavailable).</figcaption></figure>
 
 <h2>9.6 Share YouTube Video</h2>
-<p>Shares a YouTube link (with title) with a group or a callsign, over the internet only. Shared videos appear in the <b>Videos</b> view and in <a href="#tools">Tools → Video Manager</a>. See the screenshot in Chapter 7.</p>
+<p>Shares a YouTube link (with title) with a group or a callsign, over the internet only. Shared videos appear in the <b>Videos</b> view and in <a href="#tools">Tools → Video Manager</a>. After you share a video, the Videos view opens to show it. See the screenshot in Chapter 7.</p>
 
 <h2>9.7 JS8 Direct Message (radio)</h2>
 <p>Sends a point-to-point JS8 directed message over the air, picking the station from a roster of callsigns CommStat has recently heard (stations drop off the roster if not heard for a while).</p>
@@ -456,7 +457,7 @@ cp ~/Desktop/CommStat.desktop ~/.local/share/applications/</pre>
 </table>
 
 <h2>10.2 Messages</h2>
-<p>Click a callsign in the Message table to open a message. The message window has the same navigation as the report window, plus <span class="ui">Reply</span>, <span class="ui">GRP Reply</span> (reply to the whole group), <span class="ui">JS8 Reply</span> and, for RFIs received over the air, <span class="ui">Forward</span>. Messages addressed to you, and messages you sent, are always shown.</p>
+<p>Click a callsign in the Message table to open a message. The message window has the same navigation as the report window, plus <span class="ui">Reply</span>, <span class="ui">GRP Reply</span> (reply to the whole group), <span class="ui">JS8 Reply</span> and, for RFIs received over the air, <span class="ui">Forward</span>. A reply starts with the original message quoted below a dashed line; type your reply above that line. Messages addressed to you, and messages you sent, are always shown.</p>
 <ul>
   <li><b>Row colors:</b> RFIs are pink, RFI replies gray and <b>Watcher Reports</b> green. Clicking the callsign of a Watcher Report opens it in <a href="#tools">RFI Watcher Reports</a> instead.</li>
   <li><b>The newest 200:</b> the table lists the newest 200 messages, and the count at the top reads, for example, <i>200 of 1,250 Messages</i>. RFI Watch Floor check-ins, check-outs and notices are also left out of this view. Click <span class="ui">Show All</span> to list everything, and <span class="ui">Show Less</span> to go back.</li>
@@ -532,8 +533,18 @@ cp ~/Desktop/CommStat.desktop ~/.local/share/applications/</pre>
   <li>Open <span class="ui">Settings → Manage Watchlists</span> and click <span class="ui">Add</span>.</li>
   <li>Type a name, choose an Object Color and Object Shape, add an optional comment, and click <span class="ui">Save</span>.</li>
 </ol>
-<figure><img src="images/add_manage_watchlists.png"><figcaption>Manage Watchlists, with one sample watchlist and a new row being added.</figcaption></figure>
-<p><span class="ui">Presets</span> opens <b>1-click Watchlists</b>: ready-made lists you can install from the CommStat server with one click (internet needed).</p>
+<figure><img src="images/add_manage_watchlists.png"><figcaption>Manage Watchlists, with one sample watchlist.</figcaption></figure>
+<h2>Watchlist presets</h2>
+<p>Presets are ready-made lists you can install from the CommStat server with one click (internet needed). Each one adds a complete watchlist, with its places and their map locations already filled in.</p>
+<ol>
+  <li>Open <span class="ui">Settings → Manage Watchlists</span> and click <span class="ui">Presets</span>. The <span class="ui">1-click Watchlists</span> window opens.</li>
+  <li>Select a list and click <span class="ui">Install</span>. When it is done, the Status column shows <i>Installed</i>.</li>
+  <li>Click <span class="ui">Close</span>, then tick the new list under <span class="ui">Map → Watchlist Overlay</span> to show it on the map.</li>
+</ol>
+<figure><img src="images/dlg_watchlist_presets.png"><figcaption>1-click Watchlists, with the ready-made lists you can install.</figcaption></figure>
+<p>The presets are US Nuclear Power Plants, US Strategic Dams, Top 25 US Refineries, Top 40 US Airports, All 50 State Capitals and 32 NFL Teams/Stadiums.</p>
+<p>An installed preset works like any other watchlist: <span class="ui">Members</span> shows its entries and <span class="ui">Edit</span> changes its name, color, shape or comment. It is stored on your computer, so it also works off-grid.</p>
+<p>To take a preset off the map, untick it under <span class="ui">Map → Watchlist Overlay</span>. If you delete it, its places are removed from your contacts too. You can install it again from the same window.</p>
 <h2>Adding members</h2>
 <ol>
   <li>Select a watchlist and click <span class="ui">Members</span>.</li>
@@ -549,7 +560,7 @@ cp ~/Desktop/CommStat.desktop ~/.local/share/applications/</pre>
 <h1 id="tools">14. The Tools Menu</h1>
 <figure class="menu"><img src="images/menu_tools.png"><figcaption>The Tools menu.</figcaption></figure>
 <h2>Export</h2>
-<p>Saves data to a <b>CSV</b> file you can open in a spreadsheet: QRZ Contacts, Status Reports, Watchlist Callsigns or Watchlist Members. A standard Save dialog asks where to put the file.</p>
+<p>Saves data to a <b>CSV</b> file you can open in a spreadsheet: QRZ Contacts, Messages, Status Reports, Watchlist Callsigns or Watchlist Members. A standard Save dialog asks where to put the file.</p>
 <h2>HamQSL Tools (online)</h2>
 <p><b>Band Conditions</b> and <b>Solar Flux</b> show current solar-terrestrial and propagation data from HamQSL (N0NBH). <b>World Map</b> shows an HF propagation map.</p>
 <h2>Brevity</h2>
@@ -565,26 +576,18 @@ cp ~/Desktop/CommStat.desktop ~/.local/share/applications/</pre>
 <div style="page-break-inside:avoid"><h2>Video Manager</h2>
 <p>Lists every shared video with <span class="ui">Play</span> (opens it in your web browser) and <span class="ui">Delete</span>.</p></div>
 <h2>Maintenance</h2>
-<p>For support use: the CommStat team may give you a short code to fix a specific problem. Type the code and click <span class="ui">Run</span> (needs the internet, except for code <b>RFI911</b>, which also works off-grid). The window no longer lists the codes. The complete, up-to-date list is on the CommStat website (the link in the window opens <span class="mono">commstat.app/maintenance.php</span>). Codes mentioned in this manual, at the time of writing:</p>
-<table>
-  <tr><th style="width:14%">Code</th><th>What it does</th></tr>
-  <tr><td>GY9875</td><td>Installs the map key so the Dark Map shows without an “API key required” watermark. Safe to run again.</td></tr>
-  <tr><td>AA3815</td><td>Refreshes all your QRZ contacts from the CommStat server. Only for users <b>without</b> a QRZ subscription; about twice a year (server data updates in January and July). Can take up to 10 minutes.</td></tr>
-  <tr><td>AC1984</td><td>Downloads the latest version of CommStat again. Can take up to 3 minutes.</td></tr>
-  <tr><td>RFI911</td><td>Turns on the <b>RFI Watch Floor</b> entry in the Tools menu (see below). Also works off-grid: it is handled on your own computer and nothing is sent to the server.</td></tr>
-  <tr><td>DY4088</td><td>Removes all installed 1-click watchlists and their members (your own watchlists are not touched). Reinstall the ones you want from Manage Watchlists → Presets.</td></tr>
-</table>
+<p>For support use: the CommStat team may give you a short code to fix a specific problem. Type the code and click <span class="ui">Run</span> (needs the internet). The CommStat server has the list of all available codes; the link in the window opens it (<span class="mono">commstat.app/maintenance.php</span>). Codes can and do change as needed, so always check that list for the current ones.</p>
 <figure class="s"><img src="images/dlg_maintenance.png"><figcaption>Maintenance.</figcaption></figure>
 <div style="page-break-inside:avoid"><h2>RFI Watcher Reports</h2>
 <p>Lists every <b>Watcher Report</b> received, with the full text of the one you select. Pick a date range with the date buttons (it starts 10 days back), and click a callsign to look the station up. <span class="ui">Print</span> saves the page as a PDF in your <i>Downloads</i> folder. Text the writer put between double asterisks, such as <code>**Roads**</code>, shows in bold here and in the PDF. The window is always in the Tools menu, and it also opens when you click the callsign of a green Watcher Report row in the Message table.</p>
 <figure><img src="images/dlg_rfi_watcher_reports.png"><figcaption>RFI Watcher Reports with a sample report.</figcaption></figure></div>
 <h2>RFI Watch Floor</h2>
-<p>A workspace for operators who watch for and answer RFIs. It is hidden until you run maintenance code <b>RFI911</b>, after which it appears at the bottom of the Tools menu. You can turn it on and open it off-grid, but creating and replying to RFIs needs an internet connection.</p>
+<p>A workspace for operators who watch for and answer RFIs. It is hidden until you turn it on with a maintenance code (see Maintenance above), after which it appears at the bottom of the Tools menu. You can open it off-grid, but creating and replying to RFIs needs an internet connection.</p>
 <ul>
-  <li><b>The list:</b> every RFI and RFI reply, each reply under the RFI it answers, plus Watcher Reports. Each RFI has a status: <b>New</b> (no replies), <b>In Process</b> (someone claimed it), <b>Answered</b> or <b>Closed</b>. The buttons along the top filter by status; <b>New</b>, <b>In Process</b> and <b>Answered</b> are the RFIs that still need attention.</li>
+  <li><b>The list:</b> every RFI and RFI reply, each reply under the RFI it answers, plus Watcher Reports. Each RFI has a status: <b>New</b> (no replies), <b>In Process</b> (someone claimed it), <b>Answered</b> or <b>Closed</b>. The buttons along the top filter by status; <b>New</b>, <b>In Process</b> and <b>Answered</b> are the RFIs that still need attention. CommStat updates the status as replies arrive, and a later reply never reopens a closed RFI. The message window of an RFI shows its status too.</li>
   <li><b>Working an RFI:</b> <span class="ui">Create RFI</span> starts a new request to the WATCHER group. Select an RFI and use <span class="ui">I Got This</span> to claim it, <span class="ui">Answer</span> to send the answer, or <span class="ui">Close RFI</span> to mark it finished. <span class="ui">Create Watcher Report</span> writes a report for the COMMSTAT group.</li>
   <li><b>Presence:</b> the panel on the right shows who is <b>On Watch</b>, who has <b>Signed Out</b>, and recent <b>Watcher Notices</b> (short updates to the WATCHER group, sent with <b>Watcher Notice</b>). <b>Hide Presence</b> and <b>Show Presence</b> turn the panel off and on, and <b>Show</b> sets how far back it looks.</li>
-  <li><b>Checking in and out:</b> <b>Check In</b> asks for the frequency you are monitoring, in MHz. Leave it blank if you only monitor over the internet. You are then on watch for 8 hours, with a reminder after 7 hours so you can check in again. <b>Check Out</b> signs you out. Both open the Message window with the text filled in, for example <code>{IN} 7.110</code> or <code>{OUT}</code>, ready to transmit; to send it over the air, pick your radio under <b>Rig</b>. Version 6.2 does not recognize the check-in messages sent by older versions, so everyone on watch should update.</li>
+  <li><b>Checking in and out:</b> <b>Check In</b> asks for the frequency you are monitoring, in MHz. Leave it blank if you only monitor over the internet. You are then on watch for 8 hours, with a reminder after 7 hours so you can check in again. <b>Check Out</b> signs you out. Both open the Message window with the text filled in, for example <code>{IN} 7.110</code> or <code>{OUT}</code>, ready to transmit; to send it over the air, pick your radio under <b>Rig</b>. Versions 6.2 and later do not recognize the check-in messages sent by older versions, so everyone on watch should update.</li>
   <li><b>Coverage:</b> the line at the top of the panel, for example <i>On Floor 9 of 24 hrs 37% coverage</i>, shows how much of that time at least one station was on watch.</li>
   <li><b>Reports and Roster:</b> <b>Reports</b> offers the <b>Activity Report</b> (what each station created, claimed and answered, its check-ins and its hours on watch) and the <b>Coverage History</b> (the coverage of each UTC day). Both can be saved as a CSV file, and the Activity Report can also be printed to a PDF. <b>Roster</b> is your own list of known watchers; they show with a star and their first name.</li>
 </ul>
@@ -619,7 +622,7 @@ cp ~/Desktop/CommStat.desktop ~/.local/share/applications/</pre>
 <p>By default CommStat saves alerts and videos sent to your callsign or to any group in your list. Tick <span class="ui">Settings → Save all Alerts</span> or <span class="ui">Save all Videos</span> to also save those sent to <i>any</i> group. Status Reports and Messages sent to any group are always saved; ones sent to a single station are saved only when addressed to you. Choose <span class="ui">Help → Saving and Filtering</span>, then click <span class="ui">Detailed Help</span> for the complete rules.</p>
 <figure class="s"><img src="images/dlg_alerts_help.png"><figcaption>Help → Saving and Filtering → Detailed Help: how saving and showing work.</figcaption></figure>
 <h2 id="themes-manager">Themes Manager</h2>
-<p><span class="ui">Settings → Themes Manager</span> chooses CommStat's colors. It comes with 19 built-in themes; <b>CommStat Classic</b> is the original look.</p>
+<p><span class="ui">Settings → Themes Manager</span> chooses CommStat's colors. It comes with 22 built-in themes; <b>CommStat Classic</b> is the original look.</p>
 <ul>
   <li><b>Choosing a theme:</b> click a theme on the left to see it in the preview, then click <span class="ui">Use This Theme</span>. A new theme takes effect when CommStat restarts, and CommStat offers to close so you can start it again. <span class="ui">Restore Classic</span> goes back to the original colors.</li>
   <li><b>Your own theme:</b> built-in themes cannot be changed. Select one and click <span class="ui">New</span> to make a copy you can edit, then click any color box in the list below the preview to change that part of the window. CommStat warns you if text would be hard to read on its background.</li>
@@ -629,6 +632,7 @@ cp ~/Desktop/CommStat.desktop ~/.local/share/applications/</pre>
 <p>When you finish editing a custom theme, click Save Changes. Module colors apply to windows opened over the main program, including reports, settings, alerts and notices. Status colors keep their meanings; the small indicator in the first column of the StatRep and Messages tables always stays bright. Action buttons such as Save, Delete and Close keep the same colors in every theme.</p>
 <p>On Windows, themes with Medium or Dark status colors also give every CommStat window a black title bar with white text.</p>
 <figure><img src="images/dlg_themes.png"><figcaption>The Themes Manager with CommStat Classic selected.</figcaption></figure>
+<div class="note"><b>Important Notice</b><br>We recognize that our choice of theme names may not appeal to everyone. If you prefer a lighter, friendlier naming convention, we have a maintenance code to replace the original theme names with more cheerful alternatives.</div>
 
 <!-- ================= 18 ================= -->
 <h1 id="trouble">18. Troubleshooting</h1>
@@ -644,7 +648,7 @@ cp ~/Desktop/CommStat.desktop ~/.local/share/applications/</pre>
   <tr><td>Online features are gray</td><td>CommStat is off-grid or has no internet. Click the header switch to ONLINE; CommStat re-checks the connection every 30 minutes.</td></tr>
   <tr><td>Dark Map shows an “API key required” watermark</td><td>Run maintenance code GY9875, or switch to the Light Map.</td></tr>
   <tr><td>A message is missing from the Message table</td><td>Only the newest 200 messages are listed, and RFI Watch Floor check-ins, check-outs and notices are left out. Click <b>Show All</b> next to the message count.</td></tr>
-  <tr><td>RFI Watch Floor is not in the Tools menu</td><td>Run maintenance code RFI911 (Tools → Maintenance). This also works off-grid.</td></tr>
+  <tr><td>RFI Watch Floor is not in the Tools menu</td><td>Turn it on with a maintenance code. The current code is in the list on the CommStat website (Tools → Maintenance has the link).</td></tr>
   <tr><td>Spell check underlines nothing</td><td>The optional spell checker is not installed. Run the installer again (<code>python install.py</code>, or the Linux/Mac script).</td></tr>
   <tr><td>A watchlist doesn't appear under Map → Watchlist Overlay</td><td>Only watchlists with at least one member are listed. Members with no grid square draw no marker.</td></tr>
 </table>
@@ -655,8 +659,8 @@ cp ~/Desktop/CommStat.desktop ~/.local/share/applications/</pre>
 <h1 id="support">19. Support, Credits and License</h1>
 <h2>Getting help</h2>
 <ul>
-  <li><b>Community:</b> the CommStat Telegram group (link under <span class="ui">About</span> in the menu bar, and on commstat.app).</li>
-  <li><b>Email:</b> commstat@proton.me for questions, comments and suggestions.</li>
+  <li><b>Community:</b> the CommStat Telegram group, for questions, comments and suggestions (link under <span class="ui">About</span> in the menu bar, and on commstat.app).</li>
+  <li><b>Documentation:</b> this manual and the Help inside CommStat.</li>
   <li><b>Website:</b> commstat.app (downloads and news). CommStat is under active development and new features are added regularly.</li>
   <li>The <span class="ui">Help</span> buttons in most windows explain that window in detail.</li>
 </ul>
@@ -665,7 +669,7 @@ cp ~/Desktop/CommStat.desktop ~/.local/share/applications/</pre>
 <h2>License</h2>
 <p>CommStat is free software licensed under the <b>GNU General Public License v3.0</b>. See the <code>LICENSE</code> file in the CommStat folder.</p>
 <p>This manual is licensed under the GNU General Public License v3.0.</p>
-<p style="margin-top:20pt;font-size:9pt;color:#666">This manual describes CommStat 6.2. Screenshots use the CommStat Classic theme and sample records. News settings and alert examples use sample entries and headlines; no live news feed is contacted for these images.</p>
+<p style="margin-top:20pt;font-size:9pt;color:#666">This manual describes CommStat 6.3. Screenshots use the CommStat Classic theme and sample records. News settings and alert examples use sample entries and headlines; no live news feed is contacted for these images.</p>
 
 </body>
 </html>
