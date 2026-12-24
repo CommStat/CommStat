@@ -1,13 +1,30 @@
 """A deleted 1-click preset can be installed again."""
+import ast
 import sqlite3
 import sys
 import tempfile
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
 
-import little_gucci
+import constants
+
+
+def database_methods(*names):
+    """The named DatabaseManager methods, read from little_gucci.py. Importing the
+    whole app would need the map and web packages, which this test does not use."""
+    tree = ast.parse((ROOT / "little_gucci.py").read_text(encoding="utf-8"))
+    manager = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == "DatabaseManager")
+    manager.body = [n for n in manager.body if isinstance(n, ast.FunctionDef) and n.name in names]
+    assert len(manager.body) == len(names), "DatabaseManager method missing or renamed"
+    scope = dict(vars(constants))
+    exec(compile(ast.Module(body=[manager], type_ignores=[]), "little_gucci.py", "exec"), scope)
+    return scope["DatabaseManager"]
+
+
+DatabaseManager = database_methods("preset_installed", "remove_watchlist", "update_watchlist")
 
 
 class PresetInstalledTests(unittest.TestCase):
@@ -20,7 +37,7 @@ class PresetInstalledTests(unittest.TestCase):
                  " object_color TEXT, object_shape TEXT, preset INTEGER DEFAULT 0)",
                  "CREATE TABLE watchlistMembers (watchlist_id INTEGER, member_id INTEGER)",
                  "INSERT INTO qrz VALUES (1, 3, 'SAMPLE DAM')")
-        self.db = little_gucci.DatabaseManager.__new__(little_gucci.DatabaseManager)
+        self.db = DatabaseManager()
         self.db.db_path = self.path
         self.db._execute = self.execute
 

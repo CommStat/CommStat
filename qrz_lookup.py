@@ -1660,7 +1660,7 @@ class StatRepDetailDialog(_DetailDialogBase):
         super().__init__(
             f"Status Report — {callsign}", record_id, callsign, internet_available, commsrvr_url,
             module_background, module_foreground, data_background, program_background,
-            program_foreground, tcp_pool, connector_manager, refresh_callback, (996, 740), parent,
+            program_foreground, tcp_pool, connector_manager, refresh_callback, (996, 668), parent,
         )
         self._title_bg = title_bar_background
         self._title_fg = title_bar_foreground
@@ -1698,7 +1698,9 @@ class StatRepDetailDialog(_DetailDialogBase):
         main.setContentsMargins(10, 8, 10, 8)
         main.setSpacing(5)
         bind_context_help(self, "receive.status-report")
-        main.addWidget(make_title_strip(self.windowTitle(), self._program_bg, self._program_fg))
+        # Title strip removed to save height; the window title shows the same text.
+        # To bring it back, uncomment this line and add 41 to the window height (668).
+        # main.addWidget(make_title_strip(self.windowTitle(), self._program_bg, self._program_fg))
 
         self.qrz_info = _QRZInfoSection(hdr_bg=self._program_bg, hdr_fg=self._program_fg, parent=self)
         self.contact_memo_edit = self.qrz_info.add_memo_row(trailing_space=6)
@@ -1738,7 +1740,32 @@ class StatRepDetailDialog(_DetailDialogBase):
         self.map_view = QWebEngineView()
         self.map_view.setFixedSize(480, 220)
         self.map_view.loadFinished.connect(self._on_map_view_load_finished)
-        lower.addWidget(self.map_view, alignment=Qt.AlignTop)
+
+        # The Pin switch sits on the map's lower-left corner. It is a sibling of the
+        # map view, not a child, so printing (map_view.grab()) leaves it out.
+        map_box = QWidget()
+        map_box.setFixedSize(480, 220)
+        self.map_view.setParent(map_box)
+        self.map_view.move(0, 0)
+        pin_box = QFrame(map_box)
+        pin_box.setObjectName("pinBox")
+        pin_box.setStyleSheet(
+            f"QFrame#pinBox {{ background-color:{self._module_bg};"
+            f" border:1px solid {COLOR_INPUT_BORDER}; border-radius:4px; }}"
+        )
+        self.pin_toggle = _ToggleSwitch()
+        self.pin_toggle.toggled.connect(self._save_pinned)
+        self.lbl_pin = QLabel("Pin")
+        self.lbl_pin.setFont(_lbl_font())
+        pin_row = QHBoxLayout(pin_box)
+        pin_row.setContentsMargins(6, 3, 8, 3)
+        pin_row.setSpacing(6)
+        pin_row.addWidget(self.pin_toggle)
+        pin_row.addWidget(self.lbl_pin)
+        pin_box.adjustSize()
+        pin_box.move(8, map_box.height() - pin_box.height() - 8)
+        pin_box.raise_()
+        lower.addWidget(map_box, alignment=Qt.AlignTop)
 
         self.comments = QTextBrowser()
         self.comments.setFont(_mono_font())
@@ -1757,19 +1784,6 @@ class StatRepDetailDialog(_DetailDialogBase):
         btn_row = QHBoxLayout()
         btn_row.setSpacing(8)
         btn_row.addWidget(make_context_help_button(self, "receive.status-report", "Status Report Details"))
-
-        self.pin_toggle = _ToggleSwitch()
-        self.pin_toggle.toggled.connect(self._save_pinned)
-        self.lbl_pin = QLabel("Pin")
-        self.lbl_pin.setFont(_lbl_font())
-        # Keep the existing action sizes within this dialog's original width.
-        # Pin remains immediately above the footer; Help leads the bottom row.
-        pin_row = QHBoxLayout()
-        pin_row.setSpacing(8)
-        pin_row.addWidget(self.pin_toggle)
-        pin_row.addWidget(self.lbl_pin)
-        pin_row.addStretch()
-        main.addLayout(pin_row)
         btn_row.addStretch()
 
         self.btn_delete = make_button("Delete", COLOR_BTN_RED)

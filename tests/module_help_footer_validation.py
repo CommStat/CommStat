@@ -18,7 +18,7 @@ import tempfile
 ROOT=Path(__file__).resolve().parents[1]
 BASELINE='35e46c749bf383285196ab8cf4546a36e5240810'
 # Windows deliberately resized since the baseline: [width, height] added.
-INTENDED_GROWTH={'StatRepDetailDialog:receive.status-report':[0,44],   # room for the contact details
+INTENDED_GROWTH={'StatRepDetailDialog:receive.status-report':[0,-28],   # title strip and Pin row removed
                  'AboutDialog:support.about':[0,-110]}   # User Manual section removed
 
 
