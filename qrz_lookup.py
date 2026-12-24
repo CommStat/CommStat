@@ -112,6 +112,11 @@ def _mono_font() -> QFont:
     return QFont("Kode Mono")
 
 
+def _coordinate(value) -> str:
+    """A latitude or longitude as text, '' if missing. 0 is a real coordinate."""
+    return "" if value is None else str(value).strip()
+
+
 def _normalize_qrz(data: dict) -> dict:
     """Normalize QRZ data to consistent display keys.
 
@@ -139,8 +144,8 @@ def _normalize_qrz(data: dict) -> dict:
         "country":  data.get("country") or "",
         "license":  data.get("class") or "",
         "grid":     grid_override or data.get("grid") or "",
-        "lat":      "" if grid_override else str(data.get("lat") or ""),
-        "lon":      "" if grid_override else str(data.get("lon") or ""),
+        "lat":      "" if grid_override else _coordinate(data.get("lat")),
+        "lon":      "" if grid_override else _coordinate(data.get("lon")),
         "email":    data.get("email") or "",
         "image":    data.get("image") or "",
         "moddate":  data.get("moddate") or "",
@@ -938,8 +943,8 @@ class _QRZInfoSection(QWidget):
             self.lbl_license.setText("")
         self.lbl_grid.setText(f'<span style="{_k}">Grid:</span> {_esc(d["grid"])}' if d["grid"] else "")
         self.lbl_lat_lon.setText(
-            f'<span style="{_k}">Lat / Lon:</span> {_esc(d["lat"])} / {_esc(d["lon"])}'
-            if d["lat"] and d["lon"] else "")
+            f'<span style="{_k}">Lat / Lon:</span> {_esc(d["lat"] or "—")} / {_esc(d["lon"] or "—")}'
+            if d["lat"] or d["lon"] else "")
 
         # Clicking the photo opens the image itself (not the QRZ profile page).
         # Only web URLs - the record's image field could hold any scheme.
