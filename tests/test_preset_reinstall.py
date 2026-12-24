@@ -5,6 +5,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from typing import Dict, Optional
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -19,7 +20,7 @@ def database_methods(*names):
     manager = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == "DatabaseManager")
     manager.body = [n for n in manager.body if isinstance(n, ast.FunctionDef) and n.name in names]
     assert len(manager.body) == len(names), "DatabaseManager method missing or renamed"
-    scope = dict(vars(constants))
+    scope = dict(vars(constants), Dict=Dict, Optional=Optional)
     exec(compile(ast.Module(body=[manager], type_ignores=[]), "little_gucci.py", "exec"), scope)
     return scope["DatabaseManager"]
 
