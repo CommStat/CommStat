@@ -35,7 +35,7 @@ def run(args):
             raise RuntimeError(name+' timed out') from error
         (out/(name+'.log')).write_text(proc.stdout+'\n'+proc.stderr)
         if proc.returncode:raise RuntimeError(f'{name} failed ({proc.returncode}); see {out/(name+".log")}')
-    from test_legacy_help_layout import differences
+    from test_legacy_help_layout import differences, drop_allowed_shrinks
     report={'baseline_commit':BASELINE,'application_root':str(root),'expected_platform':args.expected_platform,
             'modules':{},'main':{},'limitations':['Synthetic services; no operational station or radio startup',
             'Same-host/backend/font geometry comparison; not a cross-host pixel comparison']}
@@ -51,7 +51,7 @@ def run(args):
                 for label,app_root,path,extra in [('production',production,baseline,[]),('candidate',root,candidate,['--baseline',str(baseline)])]:
                     execute(f'modules-{theme}-{label}',common+['--application-root',str(app_root),'--output',str(path)]+extra)
                 old=json.loads(baseline.read_text());new=json.loads(candidate.read_text())
-                delta=differences(old,new);(out/f'modules-{theme}-differences.json').write_text(json.dumps(delta,indent=2)+'\n')
+                delta=differences(old,new);drop_allowed_shrinks(delta);(out/f'modules-{theme}-differences.json').write_text(json.dumps(delta,indent=2)+'\n')
                 assert len(old['cases'])==len(new['cases'])==14
                 assert not delta, f'{theme} legacy module layouts differ; see differences JSON'
                 report['modules'][theme]={'cases':14,'sizes_per_case':2,'differences':delta}

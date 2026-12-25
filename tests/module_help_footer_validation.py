@@ -17,6 +17,9 @@ import tempfile
 
 ROOT=Path(__file__).resolve().parents[1]
 BASELINE='35e46c749bf383285196ab8cf4546a36e5240810'
+# Windows deliberately resized since the baseline: [width, height] added.
+INTENDED_GROWTH={'StatRepDetailDialog:receive.status-report':[0,-28],   # title strip and Pin row removed
+                 'AboutDialog:support.about':[0,-110]}   # User Manual section removed
 
 
 def minimum_frame_size(baseline_actual, current_minimum):
@@ -106,7 +109,8 @@ def snapshot(args):
             body=container.layout()
             natural=[owner.width(),owner.height()]
             minimum=[max(owner.minimumWidth(),owner.minimumSizeHint().width()),max(owner.minimumHeight(),owner.minimumSizeHint().height())]
-            requested=[frame['size'] for frame in references[key]['frames']] if references else [natural,minimum]
+            growth=INTENDED_GROWTH.get(key,[0,0])
+            requested=[[a+b for a,b in zip(frame['size'],growth)] for frame in references[key]['frames']] if references else [natural,minimum]
             declarations=[]
             if not type(owner).__module__.startswith('PyQt5'):
                 tree=ast.parse(Path(module.__file__).read_text(encoding='utf-8'))
@@ -177,8 +181,10 @@ def snapshot(args):
                 if args.reference:
                     try:
                         assert frame['size']==size,frame
-                        assert natural==references[key]['natural'],(key,'Default actual size changed',references[key]['natural'],natural)
-                        assert record['declarations']==references[key]['declarations'] and record['maximum']==references[key]['maximum'],frame
+                        assert natural==[a+b for a,b in zip(references[key]['natural'],growth)],(key,'Default actual size changed',references[key]['natural'],natural)
+                        # A fixed-size window's maximum moves with its size; 16777215 is Qt's "no maximum".
+                        maximum=[a if a==16777215 else a+b for a,b in zip(references[key]['maximum'],growth)]
+                        assert record['declarations']==references[key]['declarations'] and record['maximum']==maximum,frame
                         assert footer and isinstance(footer[0],QtWidgets.QHBoxLayout),frame
                         row,n=footer;widgets=[row.itemAt(i).widget() for i in range(row.count()) if row.itemAt(i).widget()]
                         if topic!='legacy.watchfloor-help':assert widgets[0] is button,frame

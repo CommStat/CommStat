@@ -53,9 +53,9 @@ _TABLE_COLS = ["Watchlist", "Status", "Description"]
 _COL_NAME, _COL_STATUS, _COL_DESC = range(3)
 
 # One row per preset: (name shown in table, server request number, qrz.type
-# the preset's contacts carry, description). The watchlist's actual name comes
-# from the server SQL; installed detection goes by qrz.type, not name, so a
-# renamed watchlist still reads as installed.
+# the preset's contacts carry, description). The server SQL supplies the
+# watchlist's actual name and stores the same type in watchlists.preset, which is
+# what identifies the preset afterwards, whatever its name or members become.
 _CATALOG = [
     ("US Nuclear Power Plants", 32, 2, "All operating U.S. commercial nuclear power plants"),
     ("US Strategic Dams",       33, 3, "Major U.S. dams of strategic significance"),
@@ -68,6 +68,11 @@ _CATALOG = [
 # QThreads started for an install are parked here so closing the dialog
 # mid-install never destroys a still-running QThread.
 _live_threads = set()
+
+
+def preset_name(qrz_type: int) -> str:
+    """The catalog name of the preset with this qrz.type, or '' if there is none."""
+    return next((name for name, _req, qtype, _desc in _CATALOG if qtype == qrz_type), "")
 
 
 # ── Install worker ─────────────────────────────────────────────────────────────
@@ -245,13 +250,13 @@ class OneClickWatchlistsDialog(QDialog):
     # ── Status ─────────────────────────────────────────────────────────────────
 
     def _refresh_status(self) -> None:
-        """'Installed' marks go by each preset's qrz.type — watchlist names
-        can be edited, so a name match would break on a renamed watchlist.
+        """'Installed' marks go by watchlists.preset — a watchlist's name and
+        members can both be edited, so neither says which preset it is.
         The server SQL is idempotent, so a wrong blank only costs a harmless
         re-install."""
         for row, (_name, _req, qtype, _desc) in enumerate(_CATALOG):
             try:
-                installed = self.db.qrz_type_exists(qtype)
+                installed = self.db.preset_installed(qtype)
             except Exception:
                 installed = False
             self.table.item(row, _COL_STATUS).setText("Installed" if installed else "")
