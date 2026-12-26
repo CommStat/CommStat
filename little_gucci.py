@@ -1220,7 +1220,7 @@ class ConfigManager:
             'hide_internet_feed': False, 'hide_live_feed': False,
             'save_all_alerts': False, 'save_all_videos': False,
             'selected_rss_feed': list(DEFAULT_RSS_FEEDS.keys())[0],
-            'news_keywords': '',
+            'news_keywords': '', 'news_keywords_enabled': True,
             'apply_text_normalization': True,
             'unchecked_groups': '',
             'sound_alert_enabled': True,   'sound_alert_file':   sound['alert'],
@@ -1509,6 +1509,12 @@ class ConfigManager:
 
     def set_news_keywords(self, keywords: List[str]) -> None:
         self._save_setting('news_keywords', ','.join(keywords))
+
+    def get_news_keywords_enabled(self) -> bool:
+        return self.directed_config.get('news_keywords_enabled', True)
+
+    def set_news_keywords_enabled(self, value: bool) -> None:
+        self._save_setting('news_keywords_enabled', value)
 
 
 # =============================================================================
@@ -8424,7 +8430,8 @@ class MainWindow(QtWidgets.QMainWindow):
     def _watchlist_pin_icon(color: str, shape: str) -> "folium.DivIcon":
         """Build a halo icon for a watchlist pin: translucent fill only, no
         outline, as inline SVG so shapes need no plugin and render offline.
-        8x8, except the star at 12x12 (its thin points read too small at 8).
+        8x8, except the star at 12x12 (its thin points read too small at 8)
+        and the diamond at 10x10 (same area as the circle).
         Unknown colors/shapes fall back to the pink circle."""
         hex_color = WATCHLIST_OBJECT_COLORS.get(
             (color or "").upper(), WATCHLIST_OBJECT_COLORS[DEFAULT_OBJECT_COLOR])
@@ -8439,6 +8446,9 @@ class MainWindow(QtWidgets.QMainWindow):
             size = 12
             svg_shape = ('<polygon points="6,0.4 7.48,4.36 11.71,4.55 8.4,7.18 9.53,11.25 '
                          '6,8.92 2.47,11.25 3.6,7.18 0.29,4.55 4.52,4.36"')
+        elif shape == "DIAMOND":
+            size = 10
+            svg_shape = '<polygon points="5,0 10,5 5,10 0,5"'
         else:
             svg_shape = '<circle cx="4" cy="4" r="4"'
         html = (
@@ -9899,9 +9909,10 @@ window.commstatBouncePin = function(srid) {
 
     def _check_news_keywords(self) -> None:
         """Report headlines that contain one of the user's key words. Each story is
-        reported once per session; an empty key word list turns this off."""
+        reported once per session. The Disabled button in News Feed Key Words, or an
+        empty key word list, turns this off."""
         keywords = self.config.get_news_keywords()
-        if not keywords:
+        if not keywords or not self.config.get_news_keywords_enabled():
             return
         from news_alerts import find_matches
         stories = find_matches(

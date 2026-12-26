@@ -34,8 +34,8 @@ _COL_PLAY  = COLOR_BTN_CYAN
 _COL_DELETE = COLOR_BTN_RED
 _COL_CLOSE = COLOR_BTN_CLOSE
 
-# 50% wider and 40% taller than User Settings (680 x 260).
-_WIN_W = 1020
+# Default window size. The minimum is the User Settings size (680 x 260).
+_WIN_W = 800
 _WIN_H = 364
 
 _TABLE_COLS = ["Play", "Title", "From", "Target", "Date", "Delete"]

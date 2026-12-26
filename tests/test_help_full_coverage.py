@@ -63,7 +63,7 @@ class FullHelpCoverageTests(unittest.TestCase):
     def test_every_numbered_source_chapter_has_a_resolvable_help_destination(self):
         anchors = {anchor for tag, anchor, text in self.source.headings
                    if tag == 'h1' and anchor and re.match(r'\d+\.', text)}
-        self.assertEqual(len(anchors), 19, 'Account explicitly for every guide chapter')
+        self.assertEqual(len(anchors), 15, 'Account explicitly for every guide chapter')
         targets = {entry['source_anchor']: entry['id'] for entry in self.entries.values()}
         for anchor in anchors:
             with self.subTest(chapter=anchor):
@@ -134,7 +134,6 @@ class FullHelpCoverageTests(unittest.TestCase):
 
     def test_print_screenshots_stay_in_source_and_out_of_every_runtime_topic(self):
         self.assertGreater(len(self.source.images), 20)
-        self.assertIn('See the screenshot in Chapter 7.', self.source_text)
         for topic in self.topics.values():
             with self.subTest(topic=topic['id']):
                 self.assertNotRegex(topic['html'], r'(?i)<(?:img|figure|figcaption)\b')

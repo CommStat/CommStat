@@ -66,6 +66,9 @@ def settings_forms(application_root=None):
             def get_news_keywords(self):
                 if self.blocked: return forbidden()
                 return ['synthetic alert']
+            def get_news_keywords_enabled(self):
+                if self.blocked: return forbidden()
+                return True
             def get_sound_file(self, event):
                 if self.blocked: return forbidden()
                 return 'synthetic.wav'

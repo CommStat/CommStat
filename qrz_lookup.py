@@ -675,7 +675,7 @@ class _QRZInfoSection(QWidget):
         self.lbl_addr2   = QLabel(); self.lbl_addr2.setFont(_mono_font())
         self.lbl_county  = QLabel(); self.lbl_county.setFont(_mono_font())
         self.lbl_country = QLabel(); self.lbl_country.setFont(_mono_font())
-        # "Google Map" link to the right of County; opened in the system browser (no API key needed).
+        # "Google Map" link to the right of Grid; opened in the system browser (no API key needed).
         self.lbl_map = QLabel(); self.lbl_map.setFont(_mono_font())
         self.lbl_map.setTextFormat(Qt.RichText)
         self.lbl_map.setTextInteractionFlags(Qt.LinksAccessibleByMouse)
@@ -705,13 +705,13 @@ class _QRZInfoSection(QWidget):
         grid.addWidget(self.lbl_addr1,        4, 0)
         grid.addWidget(self.lbl_license,      4, 1)
         grid.addWidget(self.lbl_addr2,        5, 0)
-        grid.addWidget(self.lbl_grid,         5, 1)
-        county_row = QHBoxLayout()
-        county_row.setSpacing(16)
-        county_row.addWidget(self.lbl_county)
-        county_row.addWidget(self.lbl_map)
-        county_row.addStretch()
-        grid.addLayout(county_row,            6, 0)
+        grid_row = QHBoxLayout()
+        grid_row.setSpacing(16)
+        grid_row.addWidget(self.lbl_grid)
+        grid_row.addWidget(self.lbl_map)
+        grid_row.addStretch()
+        grid.addLayout(grid_row,              5, 1)
+        grid.addWidget(self.lbl_county,       6, 0)
         grid.addWidget(self.lbl_lat_lon,      6, 1)
         grid.addWidget(self.lbl_country,      7, 0)
         grid.setRowStretch(8, 1)
@@ -2158,14 +2158,14 @@ class StatRepDetailDialog(_DetailDialogBase):
             self.qrz_info.lbl_name.text(),
             _esc(self.qrz_info.lbl_addr1.text()),
             _esc(self.qrz_info.lbl_addr2.text()),
-            " &nbsp; ".join(t for t in (self.qrz_info.lbl_county.text(),
-                                        self.qrz_info.lbl_map.text()) if t),
+            self.qrz_info.lbl_county.text(),
             self.qrz_info.lbl_country.text(),
         ]
         qrz_right = [
             "" if self.qrz_info.lbl_last_seen.isHidden() else self.qrz_info.lbl_last_seen.text(),
             self.qrz_info.lbl_license.text(),
-            self.qrz_info.lbl_grid.text(),
+            " &nbsp; ".join(t for t in (self.qrz_info.lbl_grid.text(),
+                                        self.qrz_info.lbl_map.text()) if t),
             self.qrz_info.lbl_lat_lon.text(),
         ]
         qrz_left_block = "<br>".join(t for t in qrz_left if t)
