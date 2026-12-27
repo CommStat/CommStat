@@ -174,9 +174,9 @@ AI assistance provided by **Claude (Anthropic)** and **ChatGPT (OpenAI)**.
 
 ---
 
-## Contact
+## Support
 
-For questions, comments, or suggestions:  
-**commstat@proton.me**
+- **Documentation:** the [user manual](docs/user-manual/CommStat-User-Manual.pdf) and the Help inside CommStat
+- **Community:** the CommStat Telegram group, linked under **About** in the menu bar
 
 Website: **https://commstat.app/**

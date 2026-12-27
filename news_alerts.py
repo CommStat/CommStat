@@ -297,7 +297,7 @@ class NewsAlertDialog(QDialog):
     at its smallest size and can be made larger."""
 
     _BG_IMAGE = "00-news-alert.png"
-    _WIDTH, _HEIGHT, _BANNER_H = 580, 480, 190
+    _WIDTH, _HEIGHT, _BANNER_H = 580, 480, 150
 
     def __init__(self, parent=None, **link_colors):
         """link_colors: live theme colors for the Off-Grid notice (see open_external_url)."""

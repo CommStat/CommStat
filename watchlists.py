@@ -57,6 +57,27 @@ _COL_NAME, _COL_COUNT, _COL_ACTIVE, _COL_OBJCOLOR, _COL_OBJSHAPE, _COL_COMMENT =
 _SHAPE_GLYPHS = {"CIRCLE": "●", "SQUARE": "■", "TRIANGLE": "▲", "STAR": "★"}
 
 
+def _delete_question(name: str, scope: dict) -> str:
+    """The delete prompt. Deleting a 1-click preset also deletes its contacts, so
+    it says which ones and what else that changes."""
+    question = f"Delete watchlist '{name}'?"
+    if scope["preset"] == 0:
+        return question
+    if scope["preset"] == 1:
+        return (f"{question}\n\nThis preset was installed by an older version, so its"
+                " contacts will stay in your contacts list.")
+    # Deferred import keeps this module importable standalone.
+    from one_click_watchlists import preset_name
+    dataset = preset_name(scope["preset"]) or "this preset"
+    count = scope["contacts"]
+    contacts = "1 contact" if count == 1 else f"all {count} contacts"
+    text = (f"{question}\n\nThis also deletes {contacts} of the preset"
+            f" '{dataset}' from your contacts list and from every watchlist.")
+    if scope["other_lists"]:
+        text += "\n\nOther watchlists that will lose contacts:\n" + "\n".join(scope["other_lists"])
+    return text + "\n\nYour other contacts are not deleted."
+
+
 # ── Dialog ─────────────────────────────────────────────────────────────────────
 
 class WatchlistsDialog(QDialog):
@@ -404,7 +425,12 @@ class WatchlistsDialog(QDialog):
         name = name_item.text() if name_item else ""
         if not name:
             return
-        if not confirm(self, "Delete Watchlist", f"Delete watchlist '{name}'?",
+        scope = self.db.get_preset_delete_scope(name)
+        if scope is None:
+            QMessageBox.critical(
+                self, "Error", "Could not check what would be deleted. Nothing was deleted.")
+            return
+        if not confirm(self, "Delete Watchlist", _delete_question(name, scope),
                        no_label="Cancel"):
             return
         if not self.db.remove_watchlist(name):

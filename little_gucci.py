@@ -2377,9 +2377,49 @@ class DatabaseManager:
             return cursor.rowcount > 0
         return self._execute(op, False)
 
-    def remove_watchlist(self, name: str) -> bool:
-        """Remove a watchlist and its member list. qrz contacts are untouched."""
+    def get_preset_delete_scope(self, name: str) -> Optional[Dict]:
+        """What remove_watchlist would delete besides the list itself: 'preset'
+        (watchlists.preset), 'contacts' (how many qrz contacts) and 'other_lists'
+        (names of other watchlists that contain any of them). None if the lookup
+        failed or there is no such watchlist."""
         def op(cursor, conn):
+            cursor.execute("SELECT id, preset FROM watchlists WHERE name = ?",
+                           (name.strip().upper(),))
+            row = cursor.fetchone()
+            if not row:
+                return None
+            watchlist_id, preset = row[0], row[1] or 0
+            scope = {"preset": preset, "contacts": 0, "other_lists": []}
+            if preset > 1:
+                cursor.execute("SELECT COUNT(*) FROM qrz WHERE type = ?", (preset,))
+                scope["contacts"] = cursor.fetchone()[0]
+                cursor.execute(
+                    "SELECT DISTINCT w.name FROM watchlists w "
+                    "JOIN watchlistMembers m ON m.watchlist_id = w.id "
+                    "JOIN qrz q ON q.id = m.member_id "
+                    "WHERE q.type = ? AND w.id <> ? ORDER BY w.name",
+                    (preset, watchlist_id))
+                scope["other_lists"] = [r[0] for r in cursor.fetchall()]
+            return scope
+        return self._execute(op, None)
+
+    def remove_watchlist(self, name: str) -> bool:
+        """Remove a watchlist and its member list. For a 1-click preset, the qrz
+        contacts it installed go too, including from any other watchlist.
+
+        watchlists.preset says which contacts those are: it holds their qrz.type
+        (2 and up). Never work it out from the members, which the user can change.
+        0 is the user's own list and 1 a preset installed before 6.3 whose dataset
+        is unknown; both keep every contact."""
+        def op(cursor, conn):
+            cursor.execute("SELECT preset FROM watchlists WHERE name = ?",
+                           (name.strip().upper(),))
+            row = cursor.fetchone()
+            if row and (row[0] or 0) > 1:
+                cursor.execute(
+                    "DELETE FROM watchlistMembers WHERE member_id IN "
+                    "(SELECT id FROM qrz WHERE type = ?)", row)
+                cursor.execute("DELETE FROM qrz WHERE type = ?", row)
             cursor.execute(
                 "DELETE FROM watchlistMembers WHERE watchlist_id = "
                 "(SELECT id FROM watchlists WHERE name = ?)",
@@ -2527,12 +2567,12 @@ class DatabaseManager:
             return row[0] if row else None
         return self._execute(op, None)
 
-    def qrz_type_exists(self, qrz_type: int) -> bool:
-        """True if any qrz contact carries the given type. Each 1-click
-        preset dataset marks its rows with a distinct type, so this detects
-        an installed preset even after its watchlist is renamed."""
+    def preset_installed(self, qrz_type: int) -> bool:
+        """True if the 1-click preset whose contacts have this qrz.type is installed.
+        Goes by watchlists.preset, so renaming the list or changing its members
+        makes no difference."""
         def op(cursor, conn):
-            cursor.execute("SELECT COUNT(*) FROM qrz WHERE type = ?", (qrz_type,))
+            cursor.execute("SELECT COUNT(*) FROM watchlists WHERE preset = ?", (qrz_type,))
             return cursor.fetchone()[0] > 0
         return self._execute(op, False)
 

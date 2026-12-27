@@ -68,12 +68,19 @@ class PDFExportTests(unittest.TestCase):
             block = block.next()
         self.assertEqual(len(set(pages[:3])), 1, pages)
 
-    def test_symlink_and_directory_rejected(self):
+    def test_symlink_rejected(self):
         target = self.root/'original'; target.write_text('keep')
-        self.path.symlink_to(target)
+        try:
+            self.path.symlink_to(target)
+        except OSError as error:
+            if os.name == 'nt' and getattr(error, 'winerror', None) == 1314:
+                self.skipTest('Windows account lacks the privilege to create symbolic links (WinError 1314)')
+            raise
         with self.assertRaises(ValueError):
             help_export.export_help_pdf(TOPICS, self.path, META, overwrite=True)
         self.assertEqual(target.read_text(), 'keep')
+
+    def test_directory_rejected(self):
         with self.assertRaises(ValueError):
             help_export.export_help_pdf(TOPICS, self.root, META, overwrite=True)
 

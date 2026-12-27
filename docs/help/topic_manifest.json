@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "app_version": "6.3",
-  "help_revision": "2026-12-22-full4",
+  "help_revision": "2026-12-23-full5",
   "attribution": "This manual is licensed under the GNU General Public License v3.0.",
   "topics": [
     {
@@ -589,7 +589,7 @@
         "watchlists.one-click",
         "watchlists.overlay"
       ],
-      "source_end_text": "Adding members"
+      "source_end_text": "Watchlist presets"
     },
     {
       "id": "watchlists.one-click",
@@ -607,8 +607,7 @@
         "modes.online-offgrid",
         "watchlists.members"
       ],
-      "source_heading": "Creating a watchlist",
-      "source_start_text": "Presets opens"
+      "source_heading": "Watchlist presets"
     },
     {
       "id": "watchlists.members",
@@ -794,8 +793,7 @@
         "WATCHER",
         "check in",
         "check out",
-        "I Got This",
-        "RFI911"
+        "I Got This"
       ],
       "prerequisites": [],
       "related": [
