@@ -16,7 +16,19 @@ from typing import Dict
 # Application Identity
 # =============================================================================
 
-VERSION = "6.2"
+VERSION = "6.3"
+
+# theme names to consider
+# 1. DNA Gone Rogue
+# 2. Insane Asylum
+# 3. Napalm Nightmare
+# 4. Chemical Madness
+# 5. Conspiracy Theory
+# 6. Psychotic Breakdown
+# 7. Genetic Anarchy
+# 8. Twisted Experiment
+# 9. Synthetic Insanity
+# 10. Absolute Chaos
 
 # Identifies CommStat in outbound HTTP requests (User-Agent) and the QRZ XML "agent" field.
 USER_AGENT = f"CommStat/{VERSION}"
@@ -25,9 +37,8 @@ USER_AGENT = f"CommStat/{VERSION}"
 COMMSRVR_URL = base64.b64decode("aHR0cHM6Ly9jb21tc3RhdC5hcHA=").decode()
 DATAFEED_URL = COMMSRVR_URL + "/datafeed-808585.php"
 
-# Links shown in the menu-bar About dialog.
+# Link shown in the menu-bar About dialog.
 TELEGRAM_INVITE_URL = "https://t.me/+3k3n7O8a1yI1N2E5"
-USER_MANUAL_URL = COMMSRVR_URL + "/help.php"
 
 # When True, MainWindow._resolve_dialog_class() re-imports a dialog's module
 # from disk every time it's opened, instead of reusing the cached import —
@@ -164,7 +175,7 @@ WATCHLIST_OBJECT_COLORS: Dict[str, str] = {
     'WHITE':  '#FFFFFF',
     'YELLOW': '#ffff00',
 }
-WATCHLIST_OBJECT_SHAPES = ['CIRCLE', 'SQUARE', 'TRIANGLE', 'STAR']
+WATCHLIST_OBJECT_SHAPES = ['CIRCLE', 'SQUARE', 'TRIANGLE', 'STAR', 'DIAMOND']
 DEFAULT_OBJECT_COLOR = 'PINK'
 DEFAULT_OBJECT_SHAPE = 'CIRCLE'
 
@@ -356,11 +367,20 @@ DEFAULT_RSS_FEEDS: Dict[str, str] = {
 # The Watch Floor's Check In / Check Out / Watcher Notice / Watcher Report go out
 # as plain group messages. Watcher Reports are saved with rfi = 4, the rest with
 # rfi = 3, so Data Manager's "Delete RFI Messages" (rfi > 0) clears them along
-# with RFIs (1) and replies (2).
+# with RFIs (1, 5, 6, 7) and replies (2).
 # rfi_watch_floor.py reads check-ins and check-outs back with watch_presence().
 
 RFI_SYSTEM_MESSAGE = 3
 RFI_WATCHER_REPORT = 4
+
+# An original RFI carries its own status in messages.rfi. It is sent and received
+# as RFI_NEW; rfi_status.update_rfi_statuses() moves it on as replies arrive.
+RFI_NEW = 1
+RFI_REPLY = 2
+RFI_IN_PROCESS = 5          # claimed, not answered yet
+RFI_ANSWERED = 6
+RFI_CLOSED = 7
+RFI_REQUESTS = (RFI_NEW, RFI_IN_PROCESS, RFI_ANSWERED, RFI_CLOSED)   # every original RFI
 
 WATCH_FLOOR_GROUP = "WATCHER"
 WATCH_CHECKIN_TAG = "{IN}"

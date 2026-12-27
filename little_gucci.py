@@ -97,7 +97,7 @@ import functools
 from id_utils import parse_message_datetime
 from text_utils import base_callsign, title_case
 import theme
-from constants import RFI_SYSTEM_MESSAGE, RFI_WATCHER_REPORT
+from constants import RFI_NEW, RFI_REPLY, RFI_REQUESTS, RFI_SYSTEM_MESSAGE, RFI_WATCHER_REPORT
 from constants import COLOR_INPUT_BG, COLOR_SELECTION_BG, COLOR_SELECTION_FG, COLOR_GRID_LINE, COLOR_LINK, COLOR_TOOLTIP_BG, COLOR_TOOLTIP_FG, APP_TOOLTIP_QSS
 from constants import (
     COLOR_BTN_CLOSE, COLOR_BTN_CYAN, COLOR_BTN_GRAY, COLOR_BTN_GREEN, COLOR_BTN_HELP,
@@ -111,6 +111,7 @@ from constants import (
     WATCHLIST_OBJECT_COLORS, WINDOW_SIZE, WINDOW_TITLE, scope_db_text_for_code,
 )
 from db_utils import db_connect
+from rfi_status import update_rfi_statuses
 from ssl_utils import create_verified_ssl_context
 import netguard
 
@@ -758,7 +759,8 @@ class ClickableLabel(QtWidgets.QLabel):
         super().mousePressEvent(event)
 
 
-from ui_helpers import UpperCaseLineEdit, message_tooltip, plain_tooltip
+from help_center import show_context_help, bind_context_help, register_detailed_help, make_context_help_button
+from ui_helpers import UpperCaseLineEdit, message_tooltip, plain_tooltip, make_title_strip
 
 
 class _FilterHeader(QtWidgets.QHeaderView):
@@ -1218,7 +1220,7 @@ class ConfigManager:
             'hide_internet_feed': False, 'hide_live_feed': False,
             'save_all_alerts': False, 'save_all_videos': False,
             'selected_rss_feed': list(DEFAULT_RSS_FEEDS.keys())[0],
-            'news_keywords': '',
+            'news_keywords': '', 'news_keywords_enabled': True,
             'apply_text_normalization': True,
             'unchecked_groups': '',
             'sound_alert_enabled': True,   'sound_alert_file':   sound['alert'],
@@ -1507,6 +1509,12 @@ class ConfigManager:
 
     def set_news_keywords(self, keywords: List[str]) -> None:
         self._save_setting('news_keywords', ','.join(keywords))
+
+    def get_news_keywords_enabled(self) -> bool:
+        return self.directed_config.get('news_keywords_enabled', True)
+
+    def set_news_keywords_enabled(self, value: bool) -> None:
+        self._save_setting('news_keywords_enabled', value)
 
 
 # =============================================================================
@@ -1873,6 +1881,12 @@ class DatabaseManager:
         except sqlite3.Error as error:
             print(f"Database error: {error}")
             return default
+
+    def update_rfi_statuses(self) -> int:
+        """Bring every stored RFI status up to date with its replies (see rfi_status.py).
+        Runs at startup, so RFIs saved before 6.3 are right without the server or new
+        traffic. Returns how many changed; on an error nothing is changed."""
+        return self._execute(lambda cursor, conn: update_rfi_statuses(conn), 0)
 
     def get_statrep_data(
         self,
@@ -2369,9 +2383,49 @@ class DatabaseManager:
             return cursor.rowcount > 0
         return self._execute(op, False)
 
-    def remove_watchlist(self, name: str) -> bool:
-        """Remove a watchlist and its member list. qrz contacts are untouched."""
+    def get_preset_delete_scope(self, name: str) -> Optional[Dict]:
+        """What remove_watchlist would delete besides the list itself: 'preset'
+        (watchlists.preset), 'contacts' (how many qrz contacts) and 'other_lists'
+        (names of other watchlists that contain any of them). None if the lookup
+        failed or there is no such watchlist."""
         def op(cursor, conn):
+            cursor.execute("SELECT id, preset FROM watchlists WHERE name = ?",
+                           (name.strip().upper(),))
+            row = cursor.fetchone()
+            if not row:
+                return None
+            watchlist_id, preset = row[0], row[1] or 0
+            scope = {"preset": preset, "contacts": 0, "other_lists": []}
+            if preset > 1:
+                cursor.execute("SELECT COUNT(*) FROM qrz WHERE type = ?", (preset,))
+                scope["contacts"] = cursor.fetchone()[0]
+                cursor.execute(
+                    "SELECT DISTINCT w.name FROM watchlists w "
+                    "JOIN watchlistMembers m ON m.watchlist_id = w.id "
+                    "JOIN qrz q ON q.id = m.member_id "
+                    "WHERE q.type = ? AND w.id <> ? ORDER BY w.name",
+                    (preset, watchlist_id))
+                scope["other_lists"] = [r[0] for r in cursor.fetchall()]
+            return scope
+        return self._execute(op, None)
+
+    def remove_watchlist(self, name: str) -> bool:
+        """Remove a watchlist and its member list. For a 1-click preset, the qrz
+        contacts it installed go too, including from any other watchlist.
+
+        watchlists.preset says which contacts those are: it holds their qrz.type
+        (2 and up). Never work it out from the members, which the user can change.
+        0 is the user's own list and 1 a preset installed before 6.3 whose dataset
+        is unknown; both keep every contact."""
+        def op(cursor, conn):
+            cursor.execute("SELECT preset FROM watchlists WHERE name = ?",
+                           (name.strip().upper(),))
+            row = cursor.fetchone()
+            if row and (row[0] or 0) > 1:
+                cursor.execute(
+                    "DELETE FROM watchlistMembers WHERE member_id IN "
+                    "(SELECT id FROM qrz WHERE type = ?)", row)
+                cursor.execute("DELETE FROM qrz WHERE type = ?", row)
             cursor.execute(
                 "DELETE FROM watchlistMembers WHERE watchlist_id = "
                 "(SELECT id FROM watchlists WHERE name = ?)",
@@ -2519,12 +2573,12 @@ class DatabaseManager:
             return row[0] if row else None
         return self._execute(op, None)
 
-    def qrz_type_exists(self, qrz_type: int) -> bool:
-        """True if any qrz contact carries the given type. Each 1-click
-        preset dataset marks its rows with a distinct type, so this detects
-        an installed preset even after its watchlist is renamed."""
+    def preset_installed(self, qrz_type: int) -> bool:
+        """True if the 1-click preset whose contacts have this qrz.type is installed.
+        Goes by watchlists.preset, so renaming the list or changing its members
+        makes no difference."""
         def op(cursor, conn):
-            cursor.execute("SELECT COUNT(*) FROM qrz WHERE type = ?", (qrz_type,))
+            cursor.execute("SELECT COUNT(*) FROM watchlists WHERE preset = ?", (qrz_type,))
             return cursor.fetchone()[0] > 0
         return self._execute(op, False)
 
@@ -2665,6 +2719,18 @@ class DatabaseManager:
         Excludes the memo column."""
         def op(cursor, conn):
             cursor.execute("SELECT * FROM statrep ORDER BY datetime DESC")
+            columns = [d[0] for d in cursor.description]
+            keep_indices = [i for i, c in enumerate(columns) if c != "memo"]
+            kept_columns = [columns[i] for i in keep_indices]
+            rows = [tuple(row[i] for i in keep_indices) for row in cursor.fetchall()]
+            return kept_columns, rows
+        return self._execute(op, ([], []))
+
+    def get_messages_export_data(self) -> Tuple[List[str], List[Tuple]]:
+        """Return (column_names, rows) for every messages row, for CSV export.
+        Excludes the memo column, if the table has one."""
+        def op(cursor, conn):
+            cursor.execute("SELECT * FROM messages ORDER BY datetime DESC")
             columns = [d[0] for d in cursor.description]
             keep_indices = [i for i, c in enumerate(columns) if c != "memo"]
             kept_columns = [columns[i] for i in keep_indices]
@@ -3585,6 +3651,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self._setup_map_widget()
         self._setup_message_table()
         self._setup_contacts_widget()
+        self._setup_context_help()
         self._setup_timers()
 
         # Single Ctrl+C shortcut for all tables — dispatches by focused viewport
@@ -3608,6 +3675,56 @@ class MainWindow(QtWidgets.QMainWindow):
         # _load_initial_data) instead of blocking __init__/show() on the
         # connectivity probe, DB queries, and full map render.
         QTimer.singleShot(0, self._load_initial_data)
+
+    def _setup_context_help(self) -> None:
+        """Keep F1 context without adding controls to the main workspace."""
+        bind_context_help(self, "tour.main")
+        for widget, topic in (
+            (self.statrep_table, "receive.status-report"),
+            (self.message_table, "receive.messages"),
+            (self.contacts_table, "contacts.qrz"),
+            (self.map_widget, "map.overlays"),
+            (self.feed_text, "tour.main"),
+            (self.custom_filter_bar, "map.custom-filter"),
+            (self.network_toggle_btn, "modes.online-offgrid"),
+            (self.feed_combo, "settings.news-keywords"),
+        ):
+            widget.setProperty("helpTopic", topic)
+        register_detailed_help(self, "settings.saving", self._on_alerts_messages_help)
+        register_detailed_help(self, "map.filters", self._on_map_filter_details)
+        register_detailed_help(self, "map.custom-filter", self._on_map_filter_details)
+
+    def _setup_help_menu(self) -> None:
+        """One discoverable menu for the main window's instructions."""
+        self.help_menu = _MenuBarMenu("Help", self.menubar)
+        self.menubar.addMenu(self.help_menu)
+        self._help_topic_actions = {}
+        entries = (
+            ("Main Window Guide", "tour.main"),
+            ("Received Status Reports", "receive.status-report"),
+            ("Received Messages", "receive.messages"),
+            ("Contacts", "contacts.qrz"),
+            ("Maps and Overlays", "map.overlays"),
+            ("Map and Media Views", "receive.views"),
+            ("Map and Table Filters", "map.filters"),
+            ("Custom Filtering", "map.custom-filter"),
+            ("News Alerts", "news.feed-alerts"),
+            ("Online and Off-Grid", "modes.online-offgrid"),
+            ("Saving and Filtering", "settings.saving"),
+        )
+        for label, topic in entries:
+            action = QtWidgets.QAction(label, self)
+            action.setProperty("helpTopic", topic)
+            action.triggered.connect(lambda _checked=False, target=topic: show_context_help(self, target))
+            self.help_menu.addAction(action)
+            self._help_topic_actions[topic] = action
+        self.help_menu.addSeparator()
+        contents = QtWidgets.QAction("All Help Topics", self)
+        contents.triggered.connect(lambda: show_context_help(self))
+        self.help_menu.addAction(contents)
+        self._help_contents_action = contents
+        self.actions["help_center"] = self.help_menu.menuAction()
+        self._fix_plain_menu_indent(self.help_menu)
 
     def _load_initial_data(self) -> None:
         """Run once the window is visible and the event loop has started:
@@ -4141,10 +4258,6 @@ class MainWindow(QtWidgets.QMainWindow):
         self.save_all_videos_action.triggered.connect(self._on_toggle_save_all_videos)
         self.menu.addAction(self.save_all_videos_action)
 
-        alerts_messages_help = QtWidgets.QAction("Help", self)
-        alerts_messages_help.triggered.connect(self._on_alerts_messages_help)
-        self.menu.addAction(alerts_messages_help)
-
         # Populate group checkboxes (will be called after menu setup)
         # Deferred to after db initialization in __init__
 
@@ -4392,6 +4505,7 @@ class MainWindow(QtWidgets.QMainWindow):
 
         # Export section - dump database tables to CSV
         add_section_header(self.tools_menu, "Export")
+        create_action(self.tools_menu, "Messages", "export_messages", self._on_export_messages)
         create_action(self.tools_menu, "QRZ Contacts", "export_contacts", self._on_export_contacts)
         create_action(self.tools_menu, "Status Reports", "export_statreps", self._on_export_statreps)
         create_action(self.tools_menu, "Watchlist Callsigns", "export_watchlist_callsigns", self._on_export_watchlist_callsigns)
@@ -4468,6 +4582,8 @@ class MainWindow(QtWidgets.QMainWindow):
 
         self._fix_plain_menu_indent(self.websites_menu)
 
+        self._setup_help_menu()
+        bind_context_help(self, "tour.main")
         create_action(self.menubar, "About", "about", self._on_about)
         # close() rather than qApp.quit() so Exit runs the same closeEvent path
         # as the title-bar X: timers stopped, TCP pool disconnected, position
@@ -4911,6 +5027,9 @@ class MainWindow(QtWidgets.QMainWindow):
         # Help / Close pinned far right, using the app's standard dialog button
         # colors (pink Help, gray Close - see ui_helpers.make_button callers).
         self._cf_help_btn = QtWidgets.QPushButton("Help")
+        self._cf_help_btn.setProperty("helpTopic", "map.custom-filter")
+        self._cf_help_btn.setToolTip("Help with Custom Filtering (F1)")
+        self._cf_help_btn.setAccessibleName("Help with Custom Filtering")
         self._cf_close_btn = QtWidgets.QPushButton("Close")
         row.addWidget(self._cf_help_btn)
         row.addWidget(self._cf_close_btn)
@@ -4927,7 +5046,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self._cf_clear_btn.clicked.connect(self._on_clear_custom_filter)
         connect_single(self._cf_save_btn, self._on_save_custom_filter)
         connect_single(self._cf_delete_btn, self._on_delete_custom_filter)
-        self._cf_help_btn.clicked.connect(lambda _c: self._on_map_filter_help())
+        self._cf_help_btn.clicked.connect(lambda _c: show_context_help(self, "map.custom-filter"))
         self._cf_close_btn.clicked.connect(lambda _c: self._on_map_filter_set("off"))
         for btn, _color in self._cf_action_buttons:
             btn.setFixedSize(60, 22)
@@ -6551,6 +6670,12 @@ class MainWindow(QtWidgets.QMainWindow):
                         text_len = notes.start() if notes else len(stored)
                         assignments.append("comments = ? || substr(COALESCE(comments, ''), ?)")
                         values += [value, text_len + 1]
+                    elif column == "rfi":
+                        # The server's copy of an RFI is always new: keep the status
+                        # its replies have given it here.
+                        assignments.append(
+                            f"rfi = CASE WHEN rfi IN {RFI_REQUESTS} AND ? = {RFI_NEW} THEN rfi ELSE ? END")
+                        values += [value, value]
                     else:
                         assignments.append(f"{column} = ?")
                         values.append(value)
@@ -6559,6 +6684,8 @@ class MainWindow(QtWidgets.QMainWindow):
                     f"WHERE id = ? AND (global_id IS NULL OR global_id = 0)",
                     (*values, row_id)
                 )
+                if (full_text or {}).get("rfi") in (RFI_NEW, RFI_REPLY) and cur.rowcount:
+                    update_rfi_statuses(conn)   # it can be matched by its global ID now
                 conn.commit()
             if full_text and cur.rowcount:
                 # Tells _handle_commsrvr_data_messages to reload the table
@@ -6634,6 +6761,8 @@ class MainWindow(QtWidgets.QMainWindow):
             with db_connect() as conn:
                 cur = conn.execute(query, tuple(data.values()))
                 new_row_id = cur.lastrowid
+                if table == "messages" and data.get('rfi') in (RFI_NEW, RFI_REPLY):
+                    update_rfi_statuses(conn)
                 conn.commit()
             self._insert_state.last_row_id = new_row_id
             print(f"{ConsoleColors.SUCCESS}[{rig_name}] Added {msg_type.upper()} {data.get(id_field, '')}{extra_info} from: {from_callsign} (Global ID: {data.get('global_id', 0)}){ConsoleColors.RESET}")
@@ -8301,7 +8430,8 @@ class MainWindow(QtWidgets.QMainWindow):
     def _watchlist_pin_icon(color: str, shape: str) -> "folium.DivIcon":
         """Build a halo icon for a watchlist pin: translucent fill only, no
         outline, as inline SVG so shapes need no plugin and render offline.
-        8x8, except the star at 12x12 (its thin points read too small at 8).
+        8x8, except the star at 12x12 (its thin points read too small at 8)
+        and the diamond at 10x10 (same area as the circle).
         Unknown colors/shapes fall back to the pink circle."""
         hex_color = WATCHLIST_OBJECT_COLORS.get(
             (color or "").upper(), WATCHLIST_OBJECT_COLORS[DEFAULT_OBJECT_COLOR])
@@ -8316,6 +8446,9 @@ class MainWindow(QtWidgets.QMainWindow):
             size = 12
             svg_shape = ('<polygon points="6,0.4 7.48,4.36 11.71,4.55 8.4,7.18 9.53,11.25 '
                          '6,8.92 2.47,11.25 3.6,7.18 0.29,4.55 4.52,4.36"')
+        elif shape == "DIAMOND":
+            size = 10
+            svg_shape = '<polygon points="5,0 10,5 5,10 0,5"'
         else:
             svg_shape = '<circle cx="4" cy="4" r="4"'
         html = (
@@ -9383,6 +9516,10 @@ window.commstatBouncePin = function(srid) {
         """Export all qrz table rows to a CSV file (Tools > Export menu)."""
         self._export_csv("Export QRZ Contacts", "qrz_contacts", self.db.get_qrz_export_data)
 
+    def _on_export_messages(self) -> None:
+        """Export all messages table rows to a CSV file (Tools > Export menu)."""
+        self._export_csv("Export Messages", "messages", self.db.get_messages_export_data)
+
     def _on_export_statreps(self) -> None:
         """Export all statrep table rows to a CSV file (Tools > Export menu)."""
         self._export_csv("Export Status Reports", "status_reports", self.db.get_statrep_export_data)
@@ -9517,9 +9654,9 @@ window.commstatBouncePin = function(srid) {
 
         Same dialog as QRZ Lookup; only the window/strip title differs so it
         matches the menu item that opened it."""
-        self._open_qrz_dialog("Direct Message")
+        self._open_qrz_dialog("Direct Message", help_topic="transmit.direct-message")
 
-    def _open_qrz_dialog(self, title: str = "QRZ Lookup") -> None:
+    def _open_qrz_dialog(self, title: str = "QRZ Lookup", help_topic: str = "contacts.qrz") -> None:
         QRZLookupDialogCls = self._resolve_dialog_class("qrz_lookup", "QRZLookupDialog")
         dlg = QRZLookupDialogCls(
             module_background=self.config.get_color('module_background'),
@@ -9529,6 +9666,7 @@ window.commstatBouncePin = function(srid) {
             refresh_callback=self._load_message_data,
             parent=self,
             title=title,
+            help_topic=help_topic,
         )
         dlg.exec_()
         dlg.deleteLater()  # parented to the main window; free it once closed
@@ -9771,9 +9909,10 @@ window.commstatBouncePin = function(srid) {
 
     def _check_news_keywords(self) -> None:
         """Report headlines that contain one of the user's key words. Each story is
-        reported once per session; an empty key word list turns this off."""
+        reported once per session. The Disabled button in News Feed Key Words, or an
+        empty key word list, turns this off."""
         keywords = self.config.get_news_keywords()
-        if not keywords:
+        if not keywords or not self.config.get_news_keywords_enabled():
             return
         from news_alerts import find_matches
         stories = find_matches(
@@ -9941,6 +10080,7 @@ window.commstatBouncePin = function(srid) {
         feed_label.setStyleSheet(
             f"QLabel {{ color:{panel_fg}; font-family:'Kode Mono'; font-size:13px; font-weight:bold; }}"
         )
+        bind_context_help(dialog, "settings.news-keywords")
         layout.addWidget(feed_label)
 
         # Headlines list: Kode Mono, alternating row colors, long headlines wrap
@@ -9978,6 +10118,7 @@ window.commstatBouncePin = function(srid) {
         # Close button: standard gray, lower right (as in every module)
         from ui_helpers import make_button
         close_row = QtWidgets.QHBoxLayout()
+        close_row.addWidget(make_context_help_button(dialog, "settings.news-keywords", "News Headlines"))
         close_row.addStretch()
         close_btn = make_button("Close", COLOR_BTN_CLOSE, 80)
         close_btn.clicked.connect(dialog.accept)
@@ -10054,10 +10195,15 @@ window.commstatBouncePin = function(srid) {
         dialog.exec_()
         dialog.deleteLater()  # parented to the main window; free it once closed
 
+    def _on_video_shared(self) -> None:
+        """Show the operator's own video once it is saved, as receivers see it."""
+        self._update_video_button_indicator()
+        self._trigger_show_videos()
+
     def _on_share_video(self) -> None:
         """Open Share Video window."""
         Cls = self._resolve_dialog_class("video", "VideoDialog")
-        dialog = Cls(self._update_video_button_indicator, parent=self)
+        dialog = Cls(self._on_video_shared, parent=self)
         dialog.exec_()
         dialog.deleteLater()  # parented to the main window; free it once closed
 
@@ -10099,7 +10245,11 @@ window.commstatBouncePin = function(srid) {
         self._save_map_position(callback=self._load_map)
 
     def _on_map_filter_help(self) -> None:
-        """Open the Map Filter help module from the map's dropdown."""
+        """Open general filtering instructions from the map's Help entry."""
+        show_context_help(self, "map.filters")
+
+    def _on_map_filter_details(self) -> None:
+        """Retain the existing in-depth map/filter operating instructions."""
         show = self._resolve_dialog_class("about", "show_map_filter_help")
         show(self, **self._help_theme_colors())
 
@@ -10490,10 +10640,10 @@ window.commstatBouncePin = function(srid) {
             rfi_value = int(row_data[11]) if is_message_table and len(row_data) > 11 and row_data[11] else 0
         except (ValueError, TypeError):
             rfi_value = 0
-        # Highlighted message rows: RFI (1) pink, RFI reply (2) gray, Watcher Report (4) green,
+        # Highlighted message rows: RFI (any status) pink, RFI reply (2) gray, Watcher Report (4) green,
         # at the theme's status level (bright / medium / dark).
         rfi_colors = theme.rfi_row_colors()
-        rfi_row_color = {1: rfi_colors["rfi"], 2: rfi_colors["reply"],
+        rfi_row_color = {**dict.fromkeys(RFI_REQUESTS, rfi_colors["rfi"]), RFI_REPLY: rfi_colors["reply"],
                          RFI_WATCHER_REPORT: rfi_colors["report"]}.get(rfi_value)
         row_is_rfi = rfi_row_color is not None
 
@@ -12488,6 +12638,7 @@ window.commstatBouncePin = function(srid) {
         layout.setContentsMargins(15, 15, 15, 15)
         layout.setSpacing(10)
 
+        bind_context_help(dialog, "tools.hamqsl")
         layout.addWidget(make_title_strip(
             title, self.config.get_color('menu_background'), self.config.get_color('menu_foreground')
         ))
@@ -12506,6 +12657,7 @@ window.commstatBouncePin = function(srid) {
         # Close button row (bottom right)
         btn_row = QtWidgets.QHBoxLayout()
         btn_row.setSpacing(8)
+        btn_row.addWidget(make_context_help_button(dialog, "tools.hamqsl", title))
         btn_row.addStretch()
         close_btn = make_button("Close", COLOR_BTN_CLOSE, 80)
         close_btn.clicked.connect(dialog.accept)
@@ -12641,6 +12793,7 @@ def main() -> None:
     config = ConfigManager()
 
     db = DatabaseManager()
+    db.update_rfi_statuses()   # before any window reads them or a rig connects
 
     # Create and show main window
     window = MainWindow(config, db)

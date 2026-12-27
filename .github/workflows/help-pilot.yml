@@ -1,0 +1,157 @@
+name: Help checks
+
+on:
+  pull_request:
+    paths:
+      - '*.py'
+      - 'docs/help/**'
+      - 'docs/user-manual/**'
+      - 'tools/**'
+      - 'tests/**'
+      - '.github/workflows/help-pilot.yml'
+  push:
+    branches: [main]
+    paths:
+      - '*.py'
+      - 'docs/help/**'
+      - 'docs/user-manual/**'
+      - 'tools/**'
+      - 'tests/**'
+      - '.github/workflows/help-pilot.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  offline-help:
+    name: Offline Help (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    env:
+      QT_QPA_PLATFORM: offscreen
+      PYTHONDONTWRITEBYTECODE: '1'
+      PYTHONUNBUFFERED: '1'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.12'
+      - name: Install test dependencies
+        run: python -m pip install PyQt5==5.15.11 lxml==6.2.1 pandas==2.3.3 pypdfium2==5.13.0
+      - name: Pin validated macOS Qt runtime
+        if: runner.os == 'macOS'
+        run: python -m pip install PyQt5-Qt5==5.15.18
+      - name: Use Windows native font and paint backend for isolated tests
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: '"QT_QPA_PLATFORM=windows" >> $env:GITHUB_ENV'
+      - name: Install Linux desktop regression dependencies
+        if: runner.os == 'Linux'
+        run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends desktop-file-utils libglib2.0-bin
+      - name: Check generated Help content
+        run: python tools/build_help_topics.py --check
+      - name: Run isolated Help regressions
+        run: python -m unittest discover -s tests -v
+
+  native-packages:
+    name: Native Help and packages (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            platform: windows
+          - os: ubuntu-latest
+            platform: xcb
+          - os: macos-15-intel
+            platform: cocoa
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    env:
+      QT_QPA_PLATFORM: ${{ matrix.platform }}
+      PYTHONDONTWRITEBYTECODE: '1'
+      PYTHONUNBUFFERED: '1'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.12'
+      - name: Install validation dependencies
+        run: python -m pip install PyQt5==5.15.11 pandas==2.3.3
+      - name: Pin validated macOS Qt runtime
+        if: runner.os == 'macOS'
+        run: python -m pip install PyQt5-Qt5==5.15.18
+      - name: Install Linux X11 desktop dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends xvfb openbox xdotool x11-utils libegl1 libgl1 libx11-xcb1 libxkbcommon-x11-0 libxcb-xinerama0 libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-render-util0 libxcb-shape0 libxcb-randr0 libxcb-sync1 libxcb-xfixes0 libxcb-util1 libsm6 libice6 fonts-dejavu-core
+          HELP_QT_PLUGIN=$(python -c 'from PyQt5.QtCore import QLibraryInfo; print(QLibraryInfo.location(QLibraryInfo.PluginsPath))')
+          ldd "$HELP_QT_PLUGIN/platforms/libqxcb.so"
+      - name: Validate Windows native GUI and candidate packages
+        if: runner.os == 'Windows'
+        run: |
+          $env:HELP_VALIDATION_DIR = Join-Path $env:RUNNER_TEMP 'help-validation'
+          $env:COMMSTAT_JS8_LAYOUT_EVIDENCE_DIR = Join-Path $env:HELP_VALIDATION_DIR 'js8-layout'
+          python tests/test_js8_connectors_layout.py --fixture
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Remove-Item Env:COMMSTAT_JS8_LAYOUT_EVIDENCE_DIR
+          python tests/module_help_footer_validation.py --expected-platform windows --output "$env:HELP_VALIDATION_DIR/module-footers"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tests/production_help_layout_validation.py --expected-platform windows --output "$env:HELP_VALIDATION_DIR/production-layout"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tests/native_help_validation.py --expected-platform windows --output "$env:HELP_VALIDATION_DIR/native"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tests/main_help_layout_validation.py --expected-platform windows --output "$env:HELP_VALIDATION_DIR/main-layout"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tools/build_help_candidate.py --ref HEAD --base 9b4223b8430878cbe70d82134f35f14f9adc2dc6 --output "$env:HELP_VALIDATION_DIR/packages" --validate --native-validator tests/native_help_validation.py --expected-platform windows
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Validate macOS native GUI and candidate packages
+        if: runner.os == 'macOS'
+        run: |
+          export HELP_VALIDATION_DIR="$RUNNER_TEMP/help-validation"
+          COMMSTAT_JS8_LAYOUT_EVIDENCE_DIR="$HELP_VALIDATION_DIR/js8-layout" python tests/test_js8_connectors_layout.py --fixture
+          python tests/module_help_footer_validation.py --expected-platform cocoa --output "$HELP_VALIDATION_DIR/module-footers"
+          python tests/production_help_layout_validation.py --expected-platform cocoa --output "$HELP_VALIDATION_DIR/production-layout"
+          python tests/native_help_validation.py --expected-platform cocoa --output "$HELP_VALIDATION_DIR/native"
+          python tests/main_help_layout_validation.py --expected-platform cocoa --output "$HELP_VALIDATION_DIR/main-layout"
+          python tools/build_help_candidate.py --ref HEAD --base 9b4223b8430878cbe70d82134f35f14f9adc2dc6 --output "$HELP_VALIDATION_DIR/packages" --validate --native-validator tests/native_help_validation.py --expected-platform cocoa
+      - name: Validate Linux native X11 GUI and candidate packages
+        if: runner.os == 'Linux'
+        run: |
+          export HELP_VALIDATION_DIR="$RUNNER_TEMP/help-validation"
+          xvfb-run -a -s '-screen 0 1600x1200x24' bash -e -c '
+            openbox > "$RUNNER_TEMP/help-openbox.log" 2>&1 &
+            HELP_WM_READY=0
+            for attempt in {1..50}; do
+              if xprop -root _NET_SUPPORTING_WM_CHECK | grep -q "window id #"; then HELP_WM_READY=1; break; fi
+              sleep 0.1
+            done
+            test "$HELP_WM_READY" = 1 || { cat "$RUNNER_TEMP/help-openbox.log"; exit 1; }
+            COMMSTAT_JS8_LAYOUT_EVIDENCE_DIR="$HELP_VALIDATION_DIR/js8-layout" python tests/test_js8_connectors_layout.py --fixture
+            python tests/module_help_footer_validation.py --expected-platform xcb --output "$HELP_VALIDATION_DIR/module-footers"
+            python tests/production_help_layout_validation.py --expected-platform xcb --output "$HELP_VALIDATION_DIR/production-layout"
+            python tests/native_help_validation.py --expected-platform xcb --output "$HELP_VALIDATION_DIR/native"
+            python tests/main_help_layout_validation.py --expected-platform xcb --output "$HELP_VALIDATION_DIR/main-layout"
+            python tools/build_help_candidate.py --ref HEAD --base 9b4223b8430878cbe70d82134f35f14f9adc2dc6 --output "$HELP_VALIDATION_DIR/packages" --validate --native-validator tests/native_help_validation.py --expected-platform xcb
+          '
+      - name: Preserve validation evidence and unshipped candidates
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: help-validation-${{ matrix.os }}-${{ github.event.pull_request.head.sha || github.sha }}
+          path: ${{ runner.temp }}/help-validation/
+          if-no-files-found: error
+          retention-days: 14

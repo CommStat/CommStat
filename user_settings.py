@@ -11,6 +11,7 @@ Editing is done inline directly in the table row.
 
 from typing import Optional
 
+from help_center import bind_context_help, reuse_help_button
 from PyQt5 import QtGui
 from PyQt5.QtCore import Qt
 from PyQt5.QtWidgets import (
@@ -125,6 +126,7 @@ class UserSettingsDialog(QDialog):
 
         # ── Title ─────────────────────────────────────────────────────────────
         title_lbl = make_title_strip("User Settings")
+        bind_context_help(self, 'setup.user')
         body.addWidget(title_lbl)
 
         # ── Table ─────────────────────────────────────────────────────────────
@@ -184,7 +186,7 @@ class UserSettingsDialog(QDialog):
         self.btn_delete.clicked.connect(self._on_delete)
         self.btn_save.clicked.connect(lambda: self._exit_edit_mode(save=True))
         self.btn_cancel.clicked.connect(lambda: self._exit_edit_mode(save=False))
-        self.btn_help.clicked.connect(self._on_help)
+        reuse_help_button(self, self.btn_help, self._on_help)
         self.btn_close.clicked.connect(self.accept)
 
         btn_row.addWidget(self.btn_help)

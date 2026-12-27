@@ -13,6 +13,7 @@ immediately via SoundPlayer.reload(event).
 import os
 from typing import List
 
+from help_center import bind_context_help, make_context_help_button
 from PyQt5 import QtGui
 from PyQt5.QtCore import Qt
 from PyQt5.QtWidgets import (
@@ -84,6 +85,7 @@ class SoundSettingsDialog(QDialog):
         body.setSpacing(10)
 
         title_lbl = make_title_strip("Sound Settings")
+        bind_context_help(self, "settings.sounds")
         body.addWidget(title_lbl)
 
         self.table = QTableWidget(len(_ROWS), len(_TABLE_COLS))
@@ -119,6 +121,8 @@ class SoundSettingsDialog(QDialog):
         body.addWidget(tip_lbl)
 
         btn_row = QHBoxLayout()
+        self.btn_help = make_context_help_button(self, "settings.sounds", "Sound Settings")
+        btn_row.addWidget(self.btn_help)
         btn_row.addStretch()
         self.btn_close = make_button("Close", _COL_CLOSE, 80)
         self.btn_close.clicked.connect(self.accept)

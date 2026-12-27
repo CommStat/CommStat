@@ -18,6 +18,7 @@ from constants import COLOR_NOTE_TEXT
 from constants import COLOR_COUNTER_TEXT
 from constants import DEFAULT_COLORS, COLOR_BTN_BLUE, COLOR_BTN_RED, SPEED_OPTIONS
 from transmit_base import RigDialogMixin
+from help_center import bind_context_help, make_context_help_button
 from ui_helpers import (
     make_button, make_input, make_combobox, make_title_strip, show_error, UpperCaseLineEdit,
     apply_standard_dialog_chrome, connect_single, open_external_url,
@@ -84,6 +85,7 @@ class JS8SMSDialog(RigDialogMixin, QDialog):
         layout.setContentsMargins(15, 15, 15, 15)
 
         # Title
+        bind_context_help(self, "transmit.js8-sms")
         layout.addWidget(make_title_strip("JS8 SMS"))
         layout.addSpacing(7)
 
@@ -187,6 +189,8 @@ class JS8SMSDialog(RigDialogMixin, QDialog):
 
         # Button row
         btn_row = QtWidgets.QHBoxLayout()
+        self.btn_help = make_context_help_button(self, "transmit.js8-sms", "JS8 SMS")
+        btn_row.addWidget(self.btn_help)
         btn_row.setSpacing(8)
         btn_row.addStretch()
 

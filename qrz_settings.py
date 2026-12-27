@@ -21,6 +21,7 @@ import urllib.error
 import xml.etree.ElementTree as ET
 from typing import Optional, Tuple
 
+from help_center import bind_context_help, make_context_help_button
 from PyQt5 import QtGui, QtWidgets
 from PyQt5.QtCore import Qt, QObject, pyqtSignal
 from PyQt5.QtWidgets import (
@@ -204,6 +205,7 @@ class QRZSettingsDialog(QDialog):
 
         # ── Title ─────────────────────────────────────────────────────────────
         title_lbl = make_title_strip("QRZ Subscription Settings")
+        bind_context_help(self, "settings.qrz")
         body.addWidget(title_lbl)
 
         # ── Table ─────────────────────────────────────────────────────────────
@@ -243,7 +245,10 @@ class QRZSettingsDialog(QDialog):
 
         # ── Action buttons ────────────────────────────────────────────────────
         btn_row = QHBoxLayout()
-        btn_row.setSpacing(8)
+        self.btn_help = make_context_help_button(self, "settings.qrz", "QRZ Settings")
+        btn_row.addWidget(self.btn_help)
+        # Six 80px controls fit the existing 520px dialog and 15px margins.
+        btn_row.setSpacing(2)
 
         self.btn_add    = make_button("Add",    _COL_ADD,    80)
         self.btn_edit   = make_button("Edit",   _COL_EDIT,   80)
@@ -276,7 +281,6 @@ class QRZSettingsDialog(QDialog):
         btn_row.addWidget(self.btn_cancel)
         btn_row.addStretch()
         btn_row.addWidget(self.btn_close)
-        body.addLayout(btn_row)
 
         # ── Test status label (shown after a test runs) ────────────────────────
         self.test_status_lbl = QLabel("")
@@ -287,6 +291,7 @@ class QRZSettingsDialog(QDialog):
         )
         self.test_status_lbl.setVisible(False)
         body.addWidget(self.test_status_lbl)
+        body.addLayout(btn_row)
 
     # ── Data loading ───────────────────────────────────────────────────────────
 

@@ -13,6 +13,7 @@ matching headlines; clicking one opens its story in the web browser.
 import re
 from typing import Dict, List, Optional, Set, Tuple
 
+from help_center import bind_context_help, make_context_help_button
 from PyQt5 import QtGui
 from PyQt5.QtCore import Qt
 from PyQt5.QtGui import QPixmap
@@ -26,7 +27,7 @@ from constants import (
     COLOR_INPUT_BORDER, COLOR_NOTE_TEXT, COLOR_SELECTION_BG, COLOR_SELECTION_FG,
 )
 from ui_helpers import (
-    accept_and_restore_foreground, apply_standard_dialog_chrome, confirm,
+    accept_and_restore_foreground, apply_standard_dialog_chrome, button_qss, confirm,
     get_foreground_window, make_button, make_input, make_title_strip,
     open_external_url, show_info, DIALOG_TABLE_QSS,
 )
@@ -82,7 +83,8 @@ def find_matches(headlines: List[str], links: Dict[str, str],
 
 class NewsKeywordsDialog(QDialog):
     """Add, edit and delete the key words watched for in the news feed, with
-    inline row editing. Every change is saved right away."""
+    inline row editing, and turn the search on or off. Every change is saved
+    right away."""
 
     def __init__(self, config, parent=None):
         super().__init__(parent)
@@ -92,8 +94,9 @@ class NewsKeywordsDialog(QDialog):
         self._adding: bool = False
         self._input: Optional[QLineEdit] = None
 
-        apply_standard_dialog_chrome(self, _KEYWORDS_TITLE, 520, 420)
+        apply_standard_dialog_chrome(self, _KEYWORDS_TITLE, 620, 420)
         self._setup_ui()
+        self._show_enabled()
         self._load()
 
     def _setup_ui(self) -> None:
@@ -104,6 +107,7 @@ class NewsKeywordsDialog(QDialog):
         body = QVBoxLayout(self)
         body.setContentsMargins(15, 15, 15, 15)
         body.setSpacing(10)
+        bind_context_help(self, "settings.news-keywords")
         body.addWidget(make_title_strip(_KEYWORDS_TITLE))
 
         self.table = QTableWidget(0, 1)
@@ -134,10 +138,11 @@ class NewsKeywordsDialog(QDialog):
         self.btn_delete = make_button("Delete", COLOR_BTN_RED,   80)
         self.btn_save   = make_button("Save",   COLOR_BTN_GREEN, 80)
         self.btn_cancel = make_button("Cancel", COLOR_BTN_CLOSE, 80)
+        self.btn_enabled = make_button("Enabled", COLOR_BTN_GREEN, 100)
         self.btn_close  = make_button("Close",  COLOR_BTN_CLOSE, 80)
         # Enter in the input saves; no button may take it as the dialog's default.
-        for button in (self.btn_add, self.btn_edit, self.btn_delete,
-                       self.btn_save, self.btn_cancel, self.btn_close):
+        for button in (self.btn_add, self.btn_edit, self.btn_delete, self.btn_save,
+                       self.btn_cancel, self.btn_enabled, self.btn_close):
             button.setAutoDefault(False)
 
         self.btn_add.clicked.connect(self._on_add)
@@ -145,12 +150,15 @@ class NewsKeywordsDialog(QDialog):
         self.btn_delete.clicked.connect(self._on_delete)
         self.btn_save.clicked.connect(self._on_save)
         self.btn_cancel.clicked.connect(self._load)
+        self.btn_enabled.clicked.connect(self._on_toggle_enabled)
         self.btn_close.clicked.connect(self.accept)
 
         btn_row = QHBoxLayout()
+        self.btn_help = make_context_help_button(self, "settings.news-keywords", "News Feed Key Words")
+        btn_row.addWidget(self.btn_help)
         btn_row.setSpacing(8)
         for button in (self.btn_add, self.btn_edit, self.btn_delete,
-                       self.btn_save, self.btn_cancel):
+                       self.btn_save, self.btn_cancel, self.btn_enabled):
             btn_row.addWidget(button)
         btn_row.addStretch()
         btn_row.addWidget(self.btn_close)
@@ -180,6 +188,16 @@ class NewsKeywordsDialog(QDialog):
         self.btn_edit.setEnabled(has_selection)
         self.btn_delete.setEnabled(has_selection)
         self.btn_close.setEnabled(not editing)
+
+    def _show_enabled(self) -> None:
+        """Show on the button whether the news feed is being searched."""
+        enabled = self.config.get_news_keywords_enabled()
+        self.btn_enabled.setText("Enabled" if enabled else "Disabled")
+        self.btn_enabled.setStyleSheet(button_qss(COLOR_BTN_GREEN if enabled else COLOR_BTN_RED))
+
+    def _on_toggle_enabled(self) -> None:
+        self.config.set_news_keywords_enabled(not self.config.get_news_keywords_enabled())
+        self._show_enabled()
 
     def _start_edit(self, row: int, adding: bool) -> None:
         self._edit_row = row
@@ -293,7 +311,7 @@ class NewsAlertDialog(QDialog):
     at its smallest size and can be made larger."""
 
     _BG_IMAGE = "00-news-alert.png"
-    _WIDTH, _HEIGHT, _BANNER_H = 580, 480, 190
+    _WIDTH, _HEIGHT, _BANNER_H = 580, 480, 150
 
     def __init__(self, parent=None, **link_colors):
         """link_colors: live theme colors for the Off-Grid notice (see open_external_url)."""
@@ -323,6 +341,7 @@ class NewsAlertDialog(QDialog):
         hint = QLabel("Click a headline to open the story.")
         hint.setStyleSheet(
             f"QLabel {{ font-family:Roboto; font-size:13px; color:{_PANEL_FG}; }}")
+        bind_context_help(self, "news.feed-alerts")
         inner.addWidget(hint)
 
         # List rows are always plain text: headlines come from the internet.
@@ -350,6 +369,8 @@ class NewsAlertDialog(QDialog):
         inner.addWidget(self.list)
 
         btn_row = QHBoxLayout()
+        self.btn_help = make_context_help_button(self, "news.feed-alerts", "News Feed Alerts")
+        btn_row.addWidget(self.btn_help)
         btn_row.addStretch()
         self.btn_close = make_button("Close", COLOR_BTN_CLOSE, 80)
         self.btn_close.clicked.connect(

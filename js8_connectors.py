@@ -19,6 +19,7 @@ from PyQt5.QtWidgets import (
     QHeaderView, QMessageBox, QAbstractItemView, QWidget, QCheckBox,
 )
 
+from help_center import bind_context_help, make_context_help_button, show_context_help
 from connector_manager import ConnectorManager, DEFAULT_SERVER, DEFAULT_TCP_PORT
 import theme
 from constants import COLOR_NOTE_TEXT
@@ -103,6 +104,7 @@ class JS8ConnectorsDialog(QDialog):
 
         # ── Title ─────────────────────────────────────────────────────────────
         title_lbl = make_title_strip("JS8 Connectors")
+        bind_context_help(self, "setup.js8-connectors")
         body.addWidget(title_lbl)
 
         # ── Table ─────────────────────────────────────────────────────────────
@@ -130,12 +132,13 @@ class JS8ConnectorsDialog(QDialog):
         self.table.setStyleSheet(DIALOG_TABLE_QSS)
         self.table.selectionModel().selectionChanged.connect(self._on_selection_changed)
         self.table.doubleClicked.connect(self._on_edit)
-        body.addWidget(self.table)
+        body.addWidget(self.table, 1)
 
         # ── Action buttons ────────────────────────────────────────────────────
         btn_row = QHBoxLayout()
         btn_row.setSpacing(8)
 
+        self.btn_help = make_context_help_button(self, "setup.js8-connectors", "JS8 Connectors")
         self.btn_add       = make_button("Add",       _COL_ADD,       80)
         self.btn_edit      = make_button("Edit",      _COL_EDIT,      80)
         self.btn_delete    = make_button("Delete",    _COL_DELETE,    80)
@@ -159,6 +162,7 @@ class JS8ConnectorsDialog(QDialog):
         self.btn_cancel.clicked.connect(lambda: self._exit_edit_mode(save=False))
         self.btn_close.clicked.connect(self.accept)
 
+        btn_row.addWidget(self.btn_help)
         btn_row.addWidget(self.btn_add)
         btn_row.addWidget(self.btn_edit)
         btn_row.addWidget(self.btn_delete)
@@ -167,7 +171,6 @@ class JS8ConnectorsDialog(QDialog):
         btn_row.addWidget(self.btn_cancel)
         btn_row.addStretch()
         btn_row.addWidget(self.btn_close)
-        body.addLayout(btn_row)
 
         # ── Tip / Note ────────────────────────────────────────────────────────
         tip_lbl = QLabel(
@@ -180,14 +183,17 @@ class JS8ConnectorsDialog(QDialog):
             f" <span style='color:{_PANEL_FG}'>Each connector requires a unique IP address and port combination</span><br>"
             f"<b><span style='color:{COLOR_NOTE_TEXT}'>Auto:</span></b>"
             f" <span style='color:{_PANEL_FG}'>Uncheck to keep CommStat from auto-connecting at startup; use Reconnect on demand</span><br>"
-            f"<b><span style='color:{COLOR_NOTE_TEXT}'>RF Ack:</span></b>"
+            f"<b><a href='help:setup.js8-connectors.rf-ack' style='color:{COLOR_NOTE_TEXT}'>RF Ack</a>:</b>"
             f" <span style='color:{_PANEL_FG}'>Uncheck to stop auto-transmitting an RF acknowledgment for STATREPs received on this connector</span>"
         )
         tip_lbl.setWordWrap(True)
+        tip_lbl.setTextInteractionFlags(Qt.LinksAccessibleByMouse | Qt.LinksAccessibleByKeyboard)
+        tip_lbl.linkActivated.connect(lambda _link: show_context_help(self, "setup.js8-connectors.rf-ack"))
         tip_lbl.setStyleSheet(
             f"QLabel {{ font-family:Roboto; font-size:13px; color:{_PANEL_FG}; }}"
         )
         body.addWidget(tip_lbl)
+        body.addLayout(btn_row)
 
     # ── Data loading ───────────────────────────────────────────────────────────
 
@@ -275,6 +281,8 @@ class JS8ConnectorsDialog(QDialog):
         self._iw_state   = make_input(placeholder="e.g. TX", max_len=2)
         self._iw_auto    = self._make_checkbox()
         self._iw_rf_ack  = self._make_checkbox()
+        self._iw_rf_ack.setProperty("helpTopic", "setup.js8-connectors.rf-ack")
+        self._iw_rf_ack.setToolTip("Allow RF acknowledgments for received status reports. Press F1 for RF Ack help.")
         self._iw_comment = make_input(placeholder="Optional Description", max_len=60)
 
         # Default Auto/RF Ack = checked for a new row; for an edit, read from the underlying DB row.
