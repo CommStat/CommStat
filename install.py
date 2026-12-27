@@ -175,7 +175,9 @@ COMMON_PACKAGES = [
 # The Qt packages come from pip on Windows and macOS. On Linux/Raspberry Pi they are
 # left to the distribution's own packages (python3-pyqt5, python3-pyqt5.qtwebengine),
 # because pip has no PyQt5 wheels for ARM and the distro build matches the system Qt.
-QT_PACKAGES = ["PyQt5", "PyQtWebEngine"]
+# Pinned: PyQt5 5.15.12 and 5.15.13 (December 2026) crash on Windows as soon as the
+# map page loads (access violation in Qt5Core.dll). Test a newer version before unpinning.
+QT_PACKAGES = ["PyQt5==5.15.11", "PyQtWebEngine==5.15.7"]
 
 # Nice to have: CommStat starts without them (the import is guarded), so a failed
 # install is reported but does not stop the installation.

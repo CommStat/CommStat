@@ -339,10 +339,11 @@ not just who has reported in.</p>
 <b>@GROUP</b> targets your station listens for; a watchlist is just a map
 overlay and never affects which messages you receive.</p>
 
-<p>Each watchlist has its own <b>Object Color</b> (Yellow, Orange, Pink, Purple or Blue) and
-<b>Object Shape</b> (Circle, Square, or Triangle), set in
-<b>Settings &rarr; Manage Watchlists</b>. With five colors and three shapes you
-can give up to fifteen watchlists a distinct look on the same map.</p>
+<p>Each watchlist has its own <b>Object Color</b> (Black, Blue, Cyan, Gray, Green,
+Orange, Pink, Purple, Red, Teal, White or Yellow) and <b>Object Shape</b>
+(Circle, Square, Triangle, Star or Diamond), set in
+<b>Settings &rarr; Manage Watchlists</b>. With twelve colors and five shapes you
+can give up to 60 watchlists a distinct look on the same map.</p>
 
 <p style="background-color:#FFF6DA; padding:8px;">
 <b>Watchlist objects never expire.</b> They ignore the date range, the group

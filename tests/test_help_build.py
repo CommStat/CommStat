@@ -27,7 +27,7 @@ class HelpBuildTests(unittest.TestCase):
                 path.write_bytes(source.replace(b"\r\n", b"\n").replace(b"\n", b"\r\n"))
                 windows = self.builder.build()
             self.assertEqual(unix, windows)
-            self.assertNotIn("David Kane", windows)
+            self.assertIn("Copyright © 2026 David Kane (W6MZT).", windows)
             self.assertNotIn("Claude", windows)
             self.assertIn("General Public License v3.0", windows)
 
@@ -40,6 +40,20 @@ class HelpBuildTests(unittest.TestCase):
 
         with patch.object(Path, "read_text", explicit_encoding):
             self.builder.build()
+
+    def test_missing_or_duplicate_supplemental_source_fails_the_build(self):
+        source = self.builder.SOURCE.read_text(encoding='utf-8')
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / 'manual.html'
+            for changed in (
+                source.replace('id="setup-ready"', 'id="removed-setup-ready"'),
+                source.replace('</body>', '<p id="setup-ready">Duplicate</p></body>'),
+            ):
+                with self.subTest(source=changed[-80:]):
+                    path.write_text(changed, encoding='utf-8')
+                    with patch.object(self.builder, 'SOURCE', path):
+                        with self.assertRaisesRegex(ValueError, 'Missing or duplicate supplemental source: setup-ready'):
+                            self.builder.build()
 
 
 if __name__ == "__main__":

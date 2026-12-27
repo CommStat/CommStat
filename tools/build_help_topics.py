@@ -4,7 +4,6 @@ import argparse
 from copy import deepcopy
 import hashlib
 import json
-import re
 from pathlib import Path
 from lxml import html, etree
 
@@ -30,6 +29,32 @@ def source_heading(tree, entry):
     return found[0]
 
 
+def table_row_blocks(tree, entry):
+    # A topic explained in one table row, for example a part of the main window.
+    found = tree.xpath('//tr[@id=$anchor]', anchor=entry['source_anchor'])
+    if len(found) != 1:
+        raise ValueError('Missing or duplicate source table row: ' + entry['source_anchor'])
+    block = deepcopy(found[0].findall('td')[-1])
+    block.tag = 'div'
+    block.tail = None
+    return [block]
+
+
+def supplemental_blocks(tree, anchors):
+    """Copy shared manual prose outside a topic's normal heading boundaries."""
+    blocks = []
+    for anchor in anchors:
+        found = tree.xpath('//*[@id=$anchor]', anchor=anchor)
+        if len(found) != 1:
+            raise ValueError('Missing or duplicate supplemental source: ' + anchor)
+        block = deepcopy(found[0])
+        block.tail = None
+        if block.tag == 'span':
+            block.tag = 'p'
+        blocks.append(block)
+    return blocks
+
+
 def build():
     # Normalize checkout line endings so Windows produces the same content hash.
     source = SOURCE.read_text(encoding='utf-8').encode('utf-8')
@@ -40,18 +65,25 @@ def build():
         node.drop_tag()
     ids = {}
     for entry in manifest['topics']:
+        if entry.get('source_table_row'):
+            ids.setdefault(entry['source_anchor'], entry['id'])
+            continue
         heading = source_heading(tree, entry)
         ids.setdefault(entry['source_anchor'], entry['id'])
         if heading.get('id'):
             ids.setdefault(heading.get('id'), entry['id'])
     topics = []
     for entry in manifest['topics']:
-        heading = source_heading(tree, entry)
-        rank = int(heading.tag[1])
+        if entry.get('source_table_row'):
+            siblings, rank = table_row_blocks(tree, entry), 0
+        else:
+            heading = source_heading(tree, entry)
+            siblings, rank = heading.itersiblings(), int(heading.tag[1])
         container = html.Element('div')
+        container.extend(supplemental_blocks(tree, entry.get('source_prepend_anchors', [])))
         started = not entry.get('source_start_text')
         ended = not entry.get('source_end_text')
-        for sibling in heading.itersiblings():
+        for sibling in siblings:
             if entry.get('source_end_text') and entry['source_end_text'] in plain_text(sibling):
                 ended = True
                 break
@@ -71,6 +103,7 @@ def build():
             raise ValueError('Missing source start text: ' + entry['id'])
         if not ended:
             raise ValueError('Missing source end text: ' + entry['id'])
+        container.extend(supplemental_blocks(tree, entry.get('source_append_anchors', [])))
         for node in list(container.iterdescendants()):
             if not isinstance(node.tag, str) or node.tag in ('figure', 'img', 'figcaption', 'script', 'style'):
                 parent = node.getparent()
@@ -116,10 +149,6 @@ def build():
             if not plain_text(node) and not len(node):
                 node.drop_tree()
         content = ''.join(html.tostring(child, encoding='unicode') for child in container).strip()
-        # The application version contains no screenshots; remove print-only cues.
-        content = re.sub(r'\s*See the screenshot in Chapter \d+\.', '', content)
-        content = content.replace('entry in the Tools menu (see below)',
-                                  'entry in the Tools menu (see <a href="help:rfi.watch-floor">RFI Watch Floor</a>)')
         if entry.get('source_intro_only'):
             links = html.Element('ul')
             titles = {item['id']: item['title'] for item in manifest['topics']}

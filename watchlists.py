@@ -54,7 +54,8 @@ _WIN_H = 450   # 360 + 25%
 _TABLE_COLS = ["Watchlist Name", "Members", "Active", "Object Color", "Object Shape", "Comment"]
 _COL_NAME, _COL_COUNT, _COL_ACTIVE, _COL_OBJCOLOR, _COL_OBJSHAPE, _COL_COMMENT = range(6)
 
-_SHAPE_GLYPHS = {"CIRCLE": "●", "SQUARE": "■", "TRIANGLE": "▲", "STAR": "★"}
+_SHAPE_GLYPHS = {"CIRCLE": "●", "SQUARE": "■", "TRIANGLE": "▲", "STAR": "★",
+                 "DIAMOND": "◆"}
 
 
 def _delete_question(name: str, scope: dict) -> str:

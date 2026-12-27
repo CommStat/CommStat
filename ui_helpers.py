@@ -41,8 +41,8 @@ from db_utils import db_connect
 
 # ── Button ─────────────────────────────────────────────────────────────────────
 
-def make_button(label: str, color: str, min_w: int = 90) -> QPushButton:
-    """Standard styled action button: Roboto Bold 15px, colored background.
+def button_qss(color: str) -> str:
+    """Style sheet of the standard action button in *color*.
 
     Hover is a darker shade of *color* and pressed a darker one still
     (Qt style sheets have no opacity property, so the shades are computed).
@@ -52,9 +52,7 @@ def make_button(label: str, color: str, min_w: int = 90) -> QPushButton:
         hover, pressed = base.darker(125).name(), base.darker(150).name()
     else:
         hover = pressed = color
-    b = QPushButton(label)
-    b.setMinimumWidth(min_w)
-    b.setStyleSheet(
+    return (
         f"QPushButton {{ background-color:{color}; color:#ffffff; border:none;"
         f" padding:6px 14px; border-radius:4px; font-family:{FONT_ROBOTO_STACK}; font-size:15px;"
         f" font-weight:bold; }}"
@@ -62,6 +60,13 @@ def make_button(label: str, color: str, min_w: int = 90) -> QPushButton:
         f"QPushButton:pressed {{ background-color:{pressed}; }}"
         f"QPushButton:disabled {{ background-color:#cccccc; color:#888888; }}"
     )
+
+
+def make_button(label: str, color: str, min_w: int = 90) -> QPushButton:
+    """Standard styled action button: Roboto Bold 15px, colored background."""
+    b = QPushButton(label)
+    b.setMinimumWidth(min_w)
+    b.setStyleSheet(button_qss(color))
     return b
 
 
