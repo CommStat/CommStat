@@ -40,6 +40,21 @@ def table_row_blocks(tree, entry):
     return [block]
 
 
+def supplemental_blocks(tree, anchors):
+    """Copy shared manual prose outside a topic's normal heading boundaries."""
+    blocks = []
+    for anchor in anchors:
+        found = tree.xpath('//*[@id=$anchor]', anchor=anchor)
+        if len(found) != 1:
+            raise ValueError('Missing or duplicate supplemental source: ' + anchor)
+        block = deepcopy(found[0])
+        block.tail = None
+        if block.tag == 'span':
+            block.tag = 'p'
+        blocks.append(block)
+    return blocks
+
+
 def build():
     # Normalize checkout line endings so Windows produces the same content hash.
     source = SOURCE.read_text(encoding='utf-8').encode('utf-8')
@@ -65,6 +80,7 @@ def build():
             heading = source_heading(tree, entry)
             siblings, rank = heading.itersiblings(), int(heading.tag[1])
         container = html.Element('div')
+        container.extend(supplemental_blocks(tree, entry.get('source_prepend_anchors', [])))
         started = not entry.get('source_start_text')
         ended = not entry.get('source_end_text')
         for sibling in siblings:
@@ -87,6 +103,7 @@ def build():
             raise ValueError('Missing source start text: ' + entry['id'])
         if not ended:
             raise ValueError('Missing source end text: ' + entry['id'])
+        container.extend(supplemental_blocks(tree, entry.get('source_append_anchors', [])))
         for node in list(container.iterdescendants()):
             if not isinstance(node.tag, str) or node.tag in ('figure', 'img', 'figcaption', 'script', 'style'):
                 parent = node.getparent()

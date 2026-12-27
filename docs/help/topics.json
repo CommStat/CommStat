@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
   "app_version": "6.3",
-  "help_revision": "2026-12-26-full7",
+  "help_revision": "2026-12-27-full8",
   "attribution": "This manual is licensed under the GNU General Public License v3.0.",
-  "source_sha256": "7d5447c82d07e2396ac72f5a03e7d20ad8101b497a28207274574d43bd2d4f0e",
+  "source_sha256": "913af5e3d89ec27692ce8e0c96547ffd693d9f9df35b11b346378db901c2c86f",
   "topics": [
     {
       "id": "introduction",
@@ -14,7 +14,7 @@
         "tour.main",
         "installation"
       ],
-      "html": "<p>CommStat is a free companion program for <b>JS8Call</b>, the keyboard-to-keyboard HF digital mode. It does not replace JS8Call and it is not a chat program. It sits beside JS8Call, watches the traffic, and turns structured reports into one shared picture: who is active, when they last reported, what their local conditions are, and where they are on a map.</p>\n<p>CommStat can carry traffic three ways:</p>\n<table>\n  <tr><th>Mode</th><th>How it works</th></tr>\n  <tr><td><b>Radio</b></td><td>Reports and messages go over the air through JS8Call. No internet needed.</td></tr>\n  <tr><td><b>Internet</b></td><td>Reports and messages go to other CommStat operators through the CommStat server, for example over Starlink or home broadband. No radio needed.</td></tr>\n  <tr><td><b>Hybrid</b></td><td>Both at once. Every report travels by radio and by internet. If one path is down, the other still gets it through. When both arrive, the duplicate is discarded automatically.</td></tr>\n</table>\n\n<h2>Main features</h2>\n<ul>\n  <li><b>Status Reports (StatReps)</b> using the AmRRON 5.1 form: twelve color-coded categories (power, water, medical, comms, travel, internet, fuel, food, crime, civil, weather, and an overall map pin).</li>\n  <li><b>Group messages, alerts, incidents and Requests for Information (RFIs)</b>.</li>\n  <li><b>Live map</b> of reporting stations, with offline map tiles so it works with no internet, plus optional weather radar, earthquake and wildfire overlays.</li>\n  <li><b>Up to three JS8Call radios at once</b>, each on its own TCP port.</li>\n  <li><b>Direct messages</b> over the internet, and <b>JS8 direct messages, email and SMS</b> over the air (email and SMS through the APRS gateway).</li>\n  <li><b>Watchlists</b>: put any list of stations or places on the map.</li>\n  <li><b>Optional QRZ.com lookups</b> for names and locations, with a local cache.</li>\n  <li><b>RFI Watch Floor and RFI Watcher Reports</b> for groups that track Requests for Information.</li>\n  <li><b>Color themes</b>: choose from the built-in themes, or make your own in the Themes Manager.</li>\n  <li><b>Spell checking</b> in the message boxes (optional).</li>\n  <li><b>Everything is stored locally</b> in a database file on your own computer. No cloud account is needed.</li>\n</ul>\n<div><h4>Note</h4><p>You need an amateur radio license (FCC or your country's equivalent) and a callsign to use CommStat, because it connects licensed operators.</p></div>\n<p>CommStat was created by members of AmRRON, with design input from AmRRON, MPURN and PrepperNet. It is used by emergency-communications groups, preparedness networks, regional and national nets, field exercises, portable operators and individual stations. It runs in the home shack, in a vehicle, on a field laptop or on a Raspberry Pi.</p>"
+      "html": "<p><b>How to read this manual.</b> <a href=\"help:requirements\">Chapters 2 to 5</a> get CommStat installed and talking to JS8Call. Do those in order the first time. The rest of the manual is a reference: jump to whatever feature you need.</p><p>Menu paths are written like <span>Settings → User Settings</span>, meaning “open the Settings menu, then click User Settings”.</p><p>CommStat is a free companion program for <b>JS8Call</b>, the keyboard-to-keyboard HF digital mode. It does not replace JS8Call and it is not a chat program. It sits beside JS8Call, watches the traffic, and turns structured reports into one shared picture: who is active, when they last reported, what their local conditions are, and where they are on a map.</p>\n<p>CommStat can carry traffic three ways:</p>\n<table>\n  <tr><th>Mode</th><th>How it works</th></tr>\n  <tr><td><b>Radio</b></td><td>Reports and messages go over the air through JS8Call. No internet needed.</td></tr>\n  <tr><td><b>Internet</b></td><td>Reports and messages go to other CommStat operators through the CommStat server, for example over Starlink or home broadband. No radio needed.</td></tr>\n  <tr><td><b>Hybrid</b></td><td>Both at once. Every report travels by radio and by internet. If one path is down, the other still gets it through. When both arrive, the duplicate is discarded automatically.</td></tr>\n</table>\n\n<h2>Main features</h2>\n<ul>\n  <li><b>Status Reports (StatReps)</b> using the AmRRON 5.1 form: twelve color-coded categories (power, water, medical, comms, travel, internet, fuel, food, crime, civil, weather, and an overall map pin).</li>\n  <li><b>Group messages, alerts, incidents and Requests for Information (RFIs)</b>.</li>\n  <li><b>Live map</b> of reporting stations, with offline map tiles so it works with no internet, plus optional weather radar, earthquake and wildfire overlays.</li>\n  <li><b>Up to three JS8Call radios at once</b>, each on its own TCP port.</li>\n  <li><b>Direct messages</b> over the internet, and <b>JS8 direct messages, email and SMS</b> over the air (email and SMS through the APRS gateway).</li>\n  <li><b>Watchlists</b>: put any list of stations or places on the map.</li>\n  <li><b>Optional QRZ.com lookups</b> for names and locations, with a local cache.</li>\n  <li><b>RFI Watch Floor and RFI Watcher Reports</b> for groups that track Requests for Information.</li>\n  <li><b>Color themes</b>: choose from the built-in themes, or make your own in the Themes Manager.</li>\n  <li><b>Spell checking</b> in the message boxes (optional).</li>\n  <li><b>Everything is stored locally</b> in a database file on your own computer. No cloud account is needed.</li>\n</ul>\n<div><h4>Note</h4><p>You need an amateur radio license (FCC or your country's equivalent) and a callsign to use CommStat, because it connects licensed operators.</p></div>\n<p>CommStat was created by members of AmRRON, with design input from AmRRON, MPURN and PrepperNet. It is used by emergency-communications groups, preparedness networks, regional and national nets, field exercises, portable operators and individual stations. It runs in the home shack, in a vehicle, on a field laptop or on a Raspberry Pi.</p>"
     },
     {
       "id": "requirements",
@@ -74,7 +74,7 @@
         "settings.themes",
         "settings.saving"
       ],
-      "html": "<p>When CommStat starts for the first time, the black <b>Live Feed</b> panel tells you what still needs setting up, for example <i>[User Settings NOT Found] Go to Settings → User Settings</i>. Work down the <b>Settings</b> menu from top to bottom:</p><ul><li><a href=\"help:setup.user\">User Settings</a></li><li><a href=\"help:setup.groups\">Manage Groups</a></li><li><a href=\"help:setup.js8-connectors\">JS8 Connectors</a></li><li><a href=\"help:settings.qrz\">QRZ Settings</a></li><li><a href=\"help:settings.sounds\">Sound Settings</a></li><li><a href=\"help:settings.news-keywords\">News Feed Key Words</a></li><li><a href=\"help:watchlists.manage\">Managing Watchlists</a></li><li><a href=\"help:settings.themes\">Themes Manager</a></li><li><a href=\"help:settings.saving\">Saving Alerts, Messages and Videos</a></li></ul>"
+      "html": "<p>When CommStat starts for the first time, the black <b>Live Feed</b> panel tells you what still needs setting up, for example <i>[User Settings NOT Found] Go to Settings → User Settings</i>. Work down the <b>Settings</b> menu from top to bottom:</p><ul><li><a href=\"help:setup.user\">User Settings</a></li><li><a href=\"help:setup.groups\">Manage Groups</a></li><li><a href=\"help:setup.js8-connectors\">JS8 Connectors (for radio)</a></li><li><a href=\"help:settings.qrz\">QRZ Settings</a></li><li><a href=\"help:settings.sounds\">Sound Settings</a></li><li><a href=\"help:settings.news-keywords\">News Feed Key Words</a></li><li><a href=\"help:watchlists.manage\">Managing Watchlists</a></li><li><a href=\"help:settings.themes\">Themes Manager</a></li><li><a href=\"help:settings.saving\">Saving Alerts, Messages and Videos</a></li></ul>"
     },
     {
       "id": "setup.user",
@@ -106,7 +106,7 @@
     },
     {
       "id": "setup.js8-connectors",
-      "title": "JS8 Connectors",
+      "title": "JS8 Connectors (for radio)",
       "keywords": [
         "rig",
         "connector",
@@ -120,7 +120,7 @@
         "setup.js8-connectors.rf-ack",
         "troubleshooting.connectivity"
       ],
-      "html": "<p>A <b>connector</b> links CommStat to one copy of JS8Call. Open <b>Settings → JS8 Connectors</b>, click <b>Add</b>, and fill in:</p>\n<table>\n  <tr><th>Column</th><th>Meaning</th></tr>\n  <tr><td>Rig Name</td><td>Any name you like for this radio, for example <i>IC-7300</i> or <i>40m Rig</i>. It appears in the Rig dropdown of every send window and in the status bar.</td></tr>\n  <tr><td>Server</td><td>The address of the computer running JS8Call. Use <code>127.0.0.1</code> when JS8Call is on the same computer.</td></tr>\n  <tr><td>Port</td><td>JS8Call's TCP Server Port (usually <code>2442</code>).</td></tr>\n  <tr><td>State</td><td>Optional state abbreviation for this station.</td></tr>\n  <tr><td>Status</td><td>Live, read-only: Connected, Disconnected or Disabled.</td></tr>\n  <tr><td>Auto</td><td>Ticked = connect automatically when CommStat starts. Untick it to connect only when you click <b>Reconnect</b>.</td></tr>\n  <tr><td>RF Ack</td><td>Ticked = CommStat automatically transmits a short over-the-air acknowledgement when it receives a StatRep on this rig. Untick to stop those automatic transmissions.</td></tr>\n  <tr><td>Comment</td><td>Optional description.</td></tr>\n</table>\n<p>The <b>Reconnect</b> button reconnects the selected connector. You can add up to three connectors.</p>"
+      "html": "<p>A <b>connector</b> links CommStat to one copy of JS8Call. Open <b>Settings → JS8 Connectors</b>, click <b>Add</b>, and fill in:</p>\n<table>\n  <tr><th>Column</th><th>Meaning</th></tr>\n  <tr><td>Rig Name</td><td>Any name you like for this radio, for example <i>IC-7300</i> or <i>40m Rig</i>. It appears in the Rig dropdown of every send window and in the status bar.</td></tr>\n  <tr><td>Server</td><td>The address of the computer running JS8Call. Use <code>127.0.0.1</code> when JS8Call is on the same computer.</td></tr>\n  <tr><td>Port</td><td>JS8Call's TCP Server Port (usually <code>2442</code>).</td></tr>\n  <tr><td>State</td><td>Optional state abbreviation for this station.</td></tr>\n  <tr><td>Status</td><td>Live, read-only: Connected, Disconnected or Disabled.</td></tr>\n  <tr><td>Auto</td><td>Ticked = connect automatically when CommStat starts. Untick it to connect only when you click <b>Reconnect</b>.</td></tr>\n  <tr><td>RF Ack</td><td>Ticked = CommStat automatically transmits a short over-the-air acknowledgement when it receives a StatRep on this rig. Untick to stop those automatic transmissions.</td></tr>\n  <tr><td>Comment</td><td>Optional description.</td></tr>\n</table>\n<p>The <b>Reconnect</b> button reconnects the selected connector. You can add up to three connectors.</p>\n\n<div><b>Ready to go</b><br>Once User Settings, Groups and at least one JS8 Connector are set, the connector status at the bottom right of the window should turn green (<b>Connected</b>) and incoming JS8Call traffic starts appearing.</div>"
     },
     {
       "id": "setup.js8-connectors.rf-ack",
@@ -381,12 +381,12 @@
       ],
       "prerequisites": [
         "setup.user",
-        "setup.groups",
-        "setup.js8-connectors"
+        "setup.groups"
       ],
       "related": [
         "modes.online-offgrid",
-        "setup.js8-connectors.rf-ack"
+        "setup.js8-connectors.rf-ack",
+        "setup.js8-connectors"
       ],
       "html": "<p>The Status Report (StatRep) is CommStat's core feature. Open <b>Transmit → Status Report</b>.</p>\n<h4>Top row: how it is sent</h4>\n<table>\n  <tr><th>Field</th><th>Meaning</th></tr>\n  <tr><td>Rig</td><td>Which JS8 connector (radio) to transmit on. <b>INTERNET ONLY</b> sends without a radio; it is listed while CommStat is online. The Message, Alert and Incident windows offer it too.</td></tr>\n  <tr><td>Mode</td><td>JS8 speed. Changing it here also re-tunes the rig. <b>Slow</b> 8 WPM, <b>Normal</b> 16 WPM, <b>Fast</b> 24 WPM, <b>Turbo</b> 40 WPM, <b>Ultra</b> 60 WPM (Ultra needs JS8Call 3.0.1 or newer). Slower modes get through weaker conditions.</td></tr>\n  <tr><td>Freq</td><td>Read live from the rig; change frequency in JS8Call.</td></tr>\n  <tr><td>Delivery</td><td><b>Maximum Reach</b> = radio and internet. <b>Limited Reach</b> = radio only.</td></tr>\n  <tr><td>Scope</td><td>The area the report describes: <b>My QTH</b> (your location), <b>Community</b>, <b>County</b> or <b>Region</b>.</td></tr>\n</table>\n\n<h4>Who it goes to</h4>\n<p><b>From</b> is filled in automatically with the callsign of the rig you choose, and <b>Grid</b> with your grid square (check it if you are operating away from home). Send the report either to a <b>Group</b> or to one station's <b>Callsign</b>, not both: picking a group clears the callsign box, and typing a callsign clears the group. In the Callsign box, letters are capitalized as you type, and the arrow at its right end opens your <b>Favorites</b> list (see <a href=\"help:contacts.qrz\">Chapter 12</a>).</p>\n\n<h4>The twelve condition boxes</h4>\n<p>Set each category to one of:</p>\n<p><span>Green</span> Normal <span>Yellow</span> Limited <span>Red</span> Collapsed / none <span>Unknown</span> Don't know</p>\n<p>The categories are <b>Map Pin</b>, Power, Water, Medical, Comms, Travel, Internet, Fuel, Food, Crime, Civil and Weather. <b>Map Pin</b> sets the color of your pin on everyone's map; it automatically follows the worst color among the other eleven until you set it yourself.</p>\n<ul>\n  <li><b>All Green</b> sets every box to green in one click. An all-green report is sent over the air as a single <code>+</code> character, which saves a lot of transmit time, and is expanded automatically at the other end.</li>\n  <li><b>All Gray</b> sets every box to Unknown.</li>\n</ul>\n\n<h4>OTA, OTI and helpers</h4>\n<p>OTA (Over the Air) is the short text sent by radio, up to 500 characters. OTI (Over the Internet) is the full text sent to the CommStat server, up to 1500 characters. A line break counts as 2 characters. The fields shown depend on the selected rig and delivery: Maximum Reach shows both fields; Limited Reach shows OTA only; INTERNET ONLY shows OTI only. Hidden fields keep their text.</p>\n<p>What you type in OTA is copied to the start of OTI while OTI is blank, still matches the previously copied OTA text, or starts with that text followed by a new line. Add details on a new line in OTI; changes to OTA keep those details. If you rewrite the start of OTI yourself, automatic copying stops. A change that would push your added text past the OTI limit is not copied. Check both fields before transmitting. A station that copied the OTA report by radio gets its full OTI text when it next checks in with the server.</p>\n<p>Three helper buttons:</p>\n<ul>\n  <li><b>Grid Finder</b> looks up a grid square from a city or state (<a href=\"help:tools.grid-finder\">Chapter 11</a>).</li>\n  <li><b>Brevity</b> builds an 8-character brevity code and puts it into the remarks (<a href=\"help:tools.brevity\">Chapter 11</a>).</li>\n  <li><b>Help</b> shows a summary of this window.</li>\n</ul>\n<div><b>Spell check</b><br>When the optional spell checker is installed, misspelled words in the Remarks and message boxes (Status Report, Message, RFI, Alert, Incident, Direct Message and JS8 Direct Message) are underlined in red. Right-click a word for suggestions, or choose <b>Add to Dictionary</b> to stop it being marked. Callsigns, grid squares, times and @GROUP names are never checked. The words you add are saved in <code>spell_words.txt</code> in the CommStat folder. Without the spell checker the boxes work as normal.</div>\n\n<h4>Split Mode</h4>\n<p>Radio is slow and the internet is fast. At Slow speed (8 WPM), a 500-character message takes roughly 12 minutes to send by radio, and a 1500-character message more than 35. <b>Split Mode</b> lets you send a short version by radio and the full version by internet with one click of <b>Transmit</b>. The frequency is tied up for less time, and nobody who has internet misses the details.</p>\n<ul>\n  <li><b>Ticked</b> (the normal setting): the OTA text goes by radio and the OTI text goes by internet.</li>\n  <li><b>Unticked</b>: a single Message field of up to 1500 characters replaces OTA and OTI. The same full text goes by radio and by internet, or by radio only with Limited Reach.</li>\n</ul>\n<p>Untick it when stations without internet need every word, because the radio text is all they receive. A long message ties up the frequency, so use a faster Mode if conditions allow.</p>\n<p>The <b>Split Mode</b> checkbox is above the text box in the StatRep, Message and Incident windows. When you untick it, the Message field starts with whatever is in OTI. It is ticked again each time you open the window, and is not shown for INTERNET ONLY.</p>\n\n<h4>Save first, then transmit</h4>\n<p><b>Transmit</b> sends the report now. <b>Save Only</b> stores it without sending so you can check it: it appears in the StatRep table; click it to see how it will look, then click <b>Transmit</b> in that window. The form re-opens with your entries so you can make last changes. It then goes out as a new report and the saved copy is deleted. The same “Save Only” workflow exists in the Message and Alert windows.</p>"
     },
@@ -400,13 +400,13 @@
       ],
       "prerequisites": [
         "setup.user",
-        "setup.groups",
-        "setup.js8-connectors"
+        "setup.groups"
       ],
       "related": [
         "modes.online-offgrid",
         "receive.messages",
-        "transmit.status-report"
+        "transmit.status-report",
+        "setup.js8-connectors"
       ],
       "html": "<p><b>Transmit → Message</b> sends a free-text message to one of your groups. Several lines are allowed. Rig, Mode, Delivery, the OTA and OTI fields and Split Mode work as in the StatRep window (<a href=\"help:transmit.status-report\">Section 7.1</a>). <b>Save Only</b> works as described above.</p>"
     },
@@ -436,12 +436,12 @@
       ],
       "prerequisites": [
         "setup.user",
-        "setup.groups",
-        "setup.js8-connectors"
+        "setup.groups"
       ],
       "related": [
         "modes.online-offgrid",
-        "receive.messages"
+        "receive.messages",
+        "setup.js8-connectors"
       ],
       "html": "<p><b>Transmit → Alert</b> sends an alert with a <b>Title</b> (up to 30 characters) and a <b>Message</b> (up to 195 characters) to a group or a single callsign. Alerts appear in the <b>Alerts</b> panel (bottom-button <b>Alerts</b>).</p>"
     },
@@ -455,13 +455,13 @@
       ],
       "prerequisites": [
         "setup.user",
-        "setup.groups",
-        "setup.js8-connectors"
+        "setup.groups"
       ],
       "related": [
         "modes.online-offgrid",
         "receive.messages",
-        "transmit.status-report"
+        "transmit.status-report",
+        "setup.js8-connectors"
       ],
       "html": "<p>An Incident is a location-based report, tied to a grid square, of one of two types:</p>\n<ul>\n  <li><span>Event</span> an ongoing, developing or planned situation that could escalate, such as a planned demonstration, a growing protest or a developing security situation.</li>\n  <li><span>Attack</span> a deliberate hostile act that has happened or is in progress: assault, bombing, arson, sabotage, contamination of water or food, and also radio/GPS jamming or a cyber attack that disrupts a hospital, utility or similar (use the grid square of the affected area).</li>\n</ul>\n<p>Set <b>Persistent Map Pin</b> to <b>Yes</b> to keep the incident on everyone's map until users remove it (useful for situations lasting days or weeks). The message must be at least 35 characters. The OTA and OTI fields and Split Mode work as in the StatRep window (<a href=\"help:transmit.status-report\">Section 7.1</a>). Events show in purple and Attacks in magenta in the StatRep table and on the map.</p>"
     },
@@ -929,7 +929,7 @@
         "installation",
         "troubleshooting.connectivity"
       ],
-      "html": "<h2>Getting help</h2>\n<ul>\n  <li><b>Community:</b> the CommStat <a href=\"https://t.me/+3k3n7O8a1yI1N2E5\">Telegram group</a>, for questions, comments and suggestions (link under <b>About</b> in the menu bar, and on <a href=\"https://commstat.app/\">commstat.app</a>).</li>\n  <li><b>Documentation:</b> this manual and the Help inside CommStat.</li>\n  <li><b>Website:</b> <a href=\"https://commstat.app/\">commstat.app</a> (downloads and news). CommStat is under active development and new features are added regularly.</li>\n  <li>The <b>Help</b> buttons in most windows explain that window in detail.</li>\n</ul>\n\n<h2>Credits</h2>\n<p>CommStat (current version) is by Manuel G. Ochoa (N0DDK), with the window title crediting N0DDK &amp; N1MAG. It is derived from earlier CommStat projects created by Daniel M. Hurd (W5DMH), the original CommStatOne Python version, and expanded by Rich W. Whittington (KD9DSS), who added the AmRRON StatRep 5.1 form and offline maps, and wrote the RFI Watch Floor and RFI Watcher Reports. Special credit to L. Hutchinson (M0IAX) for the JS8CallAPISupport script that enables message transmission. The original design incorporated concepts and workflows developed with AmRRON, MPURN and PrepperNet; references to these organizations are historical and descriptive only.</p>\n\n<h2>License</h2>\n<p>CommStat is free software licensed under the <b>GNU General Public License v3.0</b>. See the <code>LICENSE</code> file in the CommStat folder.</p>\n<p>This manual is licensed under the GNU General Public License v3.0.</p>"
+      "html": "<h2>Getting help</h2>\n<ul>\n  <li><b>Community:</b> the CommStat <a href=\"https://t.me/+3k3n7O8a1yI1N2E5\">Telegram group</a>, for questions, comments and suggestions (link under <b>About</b> in the menu bar, and on <a href=\"https://commstat.app/\">commstat.app</a>).</li>\n  <li><b>Documentation:</b> this manual and the Help inside CommStat.</li>\n  <li><b>Website:</b> <a href=\"https://commstat.app/\">commstat.app</a> (downloads and news). CommStat is under active development and new features are added regularly.</li>\n  <li>The <b>Help</b> buttons in most windows explain that window in detail.</li>\n</ul>\n\n<h2>Credits</h2>\n<p>CommStat (current version) is by Manuel G. Ochoa (N0DDK), with the window title crediting N0DDK &amp; N1MAG. It is derived from earlier CommStat projects created by Daniel M. Hurd (W5DMH), the original CommStatOne Python version, and expanded by Rich W. Whittington (KD9DSS), who added the AmRRON StatRep 5.1 form and offline maps, and wrote the RFI Watch Floor and RFI Watcher Reports. Special credit to L. Hutchinson (M0IAX) for the JS8CallAPISupport script that enables message transmission. The original design incorporated concepts and workflows developed with AmRRON, MPURN and PrepperNet; references to these organizations are historical and descriptive only.</p>\n\n<h2>License</h2>\n<p>CommStat is free software licensed under the <b>GNU General Public License v3.0</b>. See the <code>LICENSE</code> file in the CommStat folder.</p>\n<p>This manual is licensed under the GNU General Public License v3.0.</p>\n<p>Copyright © 2026 David Kane (W6MZT).</p><p>CommStat and this manual are licensed under the GNU General Public License v3.0. The full license text is available at <a href=\"https://www.gnu.org/licenses/\">gnu.org/licenses</a>.</p>"
     }
   ]
 }

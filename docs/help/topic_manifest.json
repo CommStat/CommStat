@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "app_version": "6.3",
-  "help_revision": "2026-12-26-full7",
+  "help_revision": "2026-12-27-full8",
   "attribution": "This manual is licensed under the GNU General Public License v3.0.",
   "topics": [
     {
@@ -13,6 +13,10 @@
       "related": [
         "tour.main",
         "installation"
+      ],
+      "source_prepend_anchors": [
+        "guide-reading-order",
+        "guide-menu-paths"
       ]
     },
     {
@@ -106,7 +110,7 @@
     },
     {
       "id": "setup.js8-connectors",
-      "title": "JS8 Connectors",
+      "title": "JS8 Connectors (for radio)",
       "source_anchor": "js8-connectors",
       "keywords": [
         "rig",
@@ -121,7 +125,10 @@
         "setup.js8-connectors.rf-ack",
         "troubleshooting.connectivity"
       ],
-      "source_end_text": "RF Ack: automatic radio acknowledgement"
+      "source_end_text": "RF Ack: automatic radio acknowledgement",
+      "source_append_anchors": [
+        "setup-ready"
+      ]
     },
     {
       "id": "setup.js8-connectors.rf-ack",
@@ -399,12 +406,12 @@
       ],
       "prerequisites": [
         "setup.user",
-        "setup.groups",
-        "setup.js8-connectors"
+        "setup.groups"
       ],
       "related": [
         "modes.online-offgrid",
-        "setup.js8-connectors.rf-ack"
+        "setup.js8-connectors.rf-ack",
+        "setup.js8-connectors"
       ]
     },
     {
@@ -418,13 +425,13 @@
       ],
       "prerequisites": [
         "setup.user",
-        "setup.groups",
-        "setup.js8-connectors"
+        "setup.groups"
       ],
       "related": [
         "modes.online-offgrid",
         "receive.messages",
-        "transmit.status-report"
+        "transmit.status-report",
+        "setup.js8-connectors"
       ],
       "source_heading": "7.2 Message"
     },
@@ -456,12 +463,12 @@
       ],
       "prerequisites": [
         "setup.user",
-        "setup.groups",
-        "setup.js8-connectors"
+        "setup.groups"
       ],
       "related": [
         "modes.online-offgrid",
-        "receive.messages"
+        "receive.messages",
+        "setup.js8-connectors"
       ],
       "source_heading": "7.4 Alert"
     },
@@ -476,13 +483,13 @@
       ],
       "prerequisites": [
         "setup.user",
-        "setup.groups",
-        "setup.js8-connectors"
+        "setup.groups"
       ],
       "related": [
         "modes.online-offgrid",
         "receive.messages",
-        "transmit.status-report"
+        "transmit.status-report",
+        "setup.js8-connectors"
       ],
       "source_heading": "7.5 Incident (Event or Attack)"
     },
@@ -976,6 +983,10 @@
       "related": [
         "installation",
         "troubleshooting.connectivity"
+      ],
+      "source_append_anchors": [
+        "manual-copyright",
+        "manual-license"
       ]
     }
   ],

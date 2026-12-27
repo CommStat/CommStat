@@ -108,6 +108,37 @@ class FullHelpCoverageTests(unittest.TestCase):
         for body in (qrz, alert):
             self.assertNotRegex(body, r'<b>(?:Note|Feature availability)</b><br>')
 
+    def test_first_install_guidance_and_setup_confirmation_are_bundled(self):
+        introduction = Markup(self.topics['introduction']['html'])
+        for source_block in self.source.blocks:
+            if source_block.startswith(('How to read this manual.', 'Menu paths are written like')):
+                self.assertIn(source_block, introduction.blocks)
+        self.assertIn('help:requirements', introduction.links)
+        connectors = self.topics['setup.js8-connectors']['html']
+        self.assertIn('Ready to go', connectors)
+        self.assertIn('Once User Settings, Groups and at least one JS8 Connector are set', connectors)
+        self.assertIn('incoming JS8Call traffic starts appearing', connectors)
+        self.assertNotIn('The QRZ password', connectors)
+        self.assertNotIn('Ready to go', self.topics['setup.js8-connectors.rf-ack']['html'])
+
+    def test_manual_credit_and_license_link_supplement_existing_software_credits(self):
+        support = self.topics['support.about']['html']
+        self.assertIn('Copyright © 2026 David Kane (W6MZT).', support)
+        self.assertIn('https://www.gnu.org/licenses/', Markup(support).links)
+        self.assertIn('Manuel G. Ochoa (N0DDK)', support)
+        self.assertIn('N0DDK &amp; N1MAG', support)
+
+    def test_internet_capable_tools_do_not_require_radio_setup(self):
+        for key in ('transmit.status-report', 'transmit.group-message',
+                    'transmit.alert', 'transmit.incident'):
+            with self.subTest(topic=key):
+                self.assertNotIn('setup.js8-connectors', self.topics[key]['prerequisites'])
+                self.assertIn('setup.js8-connectors', self.topics[key]['related'])
+        self.assertIn('for radio', self.topics['setup.js8-connectors']['title'])
+        for key in ('transmit.js8-direct', 'transmit.js8-email', 'transmit.js8-sms'):
+            with self.subTest(topic=key):
+                self.assertIn('setup.js8-connectors', self.topics[key]['prerequisites'])
+
     def test_news_keyword_and_alert_instructions_have_distinct_boundaries(self):
         keywords = self.topics['settings.news-keywords']['html']
         alerts = self.topics['news.feed-alerts']['html']

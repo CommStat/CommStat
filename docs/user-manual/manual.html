@@ -65,8 +65,8 @@
   <img src="images/main.png" alt="CommStat main window">
   <div class="small">
     <b>CommStat User Manual</b><br>
-    Copyright © 2026 David Kane (W6MZT).<br>
-    CommStat and this manual are licensed under the GNU General Public License v3.0. The full license text is available at <a href="https://www.gnu.org/licenses/">gnu.org/licenses</a>.<br>
+    <span id="manual-copyright">Copyright © 2026 David Kane (W6MZT).</span><br>
+    <span id="manual-license">CommStat and this manual are licensed under the GNU General Public License v3.0. The full license text is available at <a href="https://www.gnu.org/licenses/">gnu.org/licenses</a>.</span><br>
     The cover photo on the PDF and Word editions and the Copy / Paste picture show CommStat in use during real events. All callsigns that identify real people have been blurred or replaced to protect their privacy. The other screenshots use the CommStat Classic theme and sample records, with sample senders shown as “EXAMPLE”.<br>
     Website: <a href="https://commstat.app">https://commstat.app</a><br>
     Telegram support: <a href="https://t.me/+3k3n7O8a1yI1N2E5">https://t.me/+3k3n7O8a1yI1N2E5</a><br>
@@ -94,8 +94,8 @@
   <li><a href="#trouble">Troubleshooting</a></li>
   <li><a href="#support">Support, Credits and License</a></li>
 </ol>
-<p style="margin-top:24pt"><b>How to read this manual.</b> <a href="#req">Chapters 2 to 5</a> get CommStat installed and talking to JS8Call. Do those in order the first time. The rest of the manual is a reference: jump to whatever feature you need.</p>
-<p>Menu paths are written like <span class="ui">Settings → User Settings</span>, meaning “open the Settings menu, then click User Settings”.</p>
+<p id="guide-reading-order" style="margin-top:24pt"><b>How to read this manual.</b> <a href="#req">Chapters 2 to 5</a> get CommStat installed and talking to JS8Call. Do those in order the first time. The rest of the manual is a reference: jump to whatever feature you need.</p>
+<p id="guide-menu-paths">Menu paths are written like <span class="ui">Settings → User Settings</span>, meaning “open the Settings menu, then click User Settings”.</p>
 </div>
 
 <!-- ================= 1 ================= -->
@@ -284,7 +284,7 @@ cp ~/Desktop/CommStat.desktop ~/.local/share/applications/</pre>
 
 <h4 id="rf-ack">RF Ack: automatic radio acknowledgement</h4>
 <p>RF Ack enables an automatic short radio acknowledgement when this connector receives a Status Report. New connectors have RF Ack ticked by default. Untick it before saving if automatic radio acknowledgements are not wanted. Leave it unticked if this station should only receive. Changing Auto controls connection at startup; it does not control RF Ack. Reading Help never changes either setting or transmits an acknowledgement.</p>
-<div class="tip"><b>Ready to go</b><br>Once User Settings, Groups and at least one JS8 Connector are set, the connector status at the bottom right of the window should turn green (<b>Connected</b>) and incoming JS8Call traffic starts appearing.</div>
+<div id="setup-ready" class="tip"><b>Ready to go</b><br>Once User Settings, Groups and at least one JS8 Connector are set, the connector status at the bottom right of the window should turn green (<b>Connected</b>) and incoming JS8Call traffic starts appearing.</div>
 
 <h3>5.4 QRZ Settings (optional)</h3>
 <p>Only fill this in if you have a <b>paid QRZ.com XML Data subscription</b>; otherwise skip it. Enter your QRZ username and password, set Enabled to Yes, click <b>Save</b>, then <b>Test</b> to check the login works.</p>
