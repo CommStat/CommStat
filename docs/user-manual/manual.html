@@ -67,7 +67,7 @@
     <b>CommStat User Manual</b><br>
     Copyright © 2026 David Kane (W6MZT).<br>
     CommStat and this manual are licensed under the GNU General Public License v3.0. The full license text is available at <a href="https://www.gnu.org/licenses/">gnu.org/licenses</a>.<br>
-    The cover photo on the PDF and Word editions and the Copy / Paste picture show CommStat in use during real events. All callsigns that identify real people have been blurred to protect their privacy. The other screenshots use the CommStat Classic theme and sample records, with sample senders shown as “EXAMPLE”.<br>
+    The cover photo on the PDF and Word editions and the Copy / Paste picture show CommStat in use during real events. All callsigns that identify real people have been blurred or replaced to protect their privacy. The other screenshots use the CommStat Classic theme and sample records, with sample senders shown as “EXAMPLE”.<br>
     Website: <a href="https://commstat.app">https://commstat.app</a><br>
     Telegram support: <a href="https://t.me/+3k3n7O8a1yI1N2E5">https://t.me/+3k3n7O8a1yI1N2E5</a><br>
     CommStat has a large following, and there is always someone available to help out. Join the Telegram group to ask questions and get help from other users.
@@ -424,7 +424,13 @@ cp ~/Desktop/CommStat.desktop ~/.local/share/applications/</pre>
 <h2>Copy / Paste</h2>
 <p>Click any cell in the StatRep table or the Message table. The cell turns blue and its contents are copied to your clipboard automatically. You can then paste the text into a message, a report or any other program with <b>Ctrl+V</b> (<b>Command+V</b> on a Mac).</p>
 <p>Two columns do something else when clicked: a <b>From</b> callsign opens the report or message, and a <b>TID</b> number in the StatRep table makes that station's pin bounce on the map. To copy one of these, right-click it and choose <b>Copy</b>.</p>
-<figure class="s"><img src="images/messages-copy-paste.png" alt="The Message table with one cell selected. Its text is now on the clipboard"><figcaption>The Message table with one cell selected. Its text is now on the clipboard.</figcaption></figure>
+<figure class="s"><img src="images/messages-copy-paste.png" alt="The Message table with one cell selected. Its text is now on the clipboard"><figcaption>The Message table with one cell selected. Its text is now on the clipboard. In this sample, your callsign is EXAMPLE1.</figcaption></figure>
+<p><b>Bold text</b> in the Message table has a meaning.</p>
+<ul>
+  <li><b>From:</b> the station's contact details are in your local database. This is also true in the StatRep table.</li>
+  <li><b>To:</b> your own callsign is bold so that it stands out. It is a message to you.</li>
+  <li><b>GID:</b> you sent this message, and CommStat has learned that it was delivered.</li>
+</ul>
 
 <!-- ================= 7 ================= -->
 <h1 id="transmit">7. Transmitting Data</h1>
