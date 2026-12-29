@@ -147,11 +147,11 @@ the <b>Contacts</b> table.</li>
 """
 
 
-WINDOW_WIDTH = 700
+WINDOW_WIDTH = 780
 # Window height without the OTA/OTI fields, which change with the delivery method
-BASE_HEIGHT = 490
-BASE_HEIGHT_FORWARD = BASE_HEIGHT - 180  # Shorter: no editable status grid to fit
-OTI_HEIGHT = 106  # keeps the window near 700 px for small laptop screens
+BASE_HEIGHT = 400
+BASE_HEIGHT_FORWARD = 310  # Shorter: no editable status grid to fit
+OTI_HEIGHT = 106  # keeps the window short enough for small laptop screens
 NEWLINE_PLACEHOLDER = "||"
 
 _DATA_BG    = DEFAULT_COLORS.get("data_background",     "#F8F6F4")
@@ -540,21 +540,23 @@ class StatRepDialog(RigDialogMixin, QDialog):
 
         layout.addLayout(header_grid)
 
-        # ── Status grid (4 columns x 3 rows) ────────────────────────────
+        # ── Status grid (4 columns x 3 rows, label left of each dropdown) ──
         status_grid = QtWidgets.QGridLayout()
-        status_grid.setSpacing(8)
-        for col in range(4):
-            status_grid.setColumnStretch(col, 1)
+        status_grid.setContentsMargins(0, 0, 0, 0)
+        status_grid.setHorizontalSpacing(6)
+        status_grid.setVerticalSpacing(8)
 
         for i, (label, name) in enumerate(STATUS_CATEGORIES):
-            label_row = (i // 4) * 2
-            combo_row = label_row + 1
-            col = i % 4
+            row = i // 4
+            col = (i % 4) * 2  # each category takes a label and a dropdown column
 
             cell_label = QtWidgets.QLabel(f"{label}:")
             cell_label.setFont(label_font())
-            cell_label.setAlignment(Qt.AlignCenter)
-            status_grid.addWidget(cell_label, label_row, col)
+            cell_label.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+            if col:
+                cell_label.setContentsMargins(10, 0, 0, 0)  # gap between pairs
+            status_grid.addWidget(cell_label, row, col)
+            status_grid.setColumnStretch(col + 1, 1)
 
             combo = self._create_status_combo()
             self.status_combos[name] = combo
@@ -567,7 +569,7 @@ class StatRepDialog(RigDialogMixin, QDialog):
                 combo.currentTextChanged.connect(
                     lambda _t, n=name: self._on_status_combo_changed(n)
                 )
-            status_grid.addWidget(combo, combo_row, col)
+            status_grid.addWidget(combo, row, col + 1)
 
         self.status_grid_widget = QtWidgets.QWidget()
         self.status_grid_widget.setLayout(status_grid)
@@ -642,7 +644,7 @@ class StatRepDialog(RigDialogMixin, QDialog):
         """Create a status dropdown with color-coded options."""
         # compact: a 4x3 grid of these has to fit the fixed-size window
         combo = make_combobox(STATUS_OPTIONS, list_popup=True, compact=True)
-        combo.setMinimumWidth(130)
+        combo.setMinimumWidth(105)
         combo.setMinimumHeight(28)
         combo.setProperty("base_qss", combo.styleSheet())
 
